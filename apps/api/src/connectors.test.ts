@@ -11,7 +11,7 @@ import type { CollectJobData, CollectQueue, CrawlQueue } from "./queue.js";
 
 const url = process.env.DATABASE_URL;
 const d = url ? describe : describe.skip;
-const ORIGIN = "http://localhost:3000";
+const ORIGIN = "http://localhost:3010";
 const PASSWORD = "correct-horse-battery";
 const KEY = Buffer.alloc(32, 5);
 const GSC = "https://www.googleapis.com/auth/webmasters.readonly";

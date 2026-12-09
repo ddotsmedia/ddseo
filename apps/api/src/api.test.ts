@@ -7,7 +7,7 @@ import { createApp } from "./app.js";
 
 const url = process.env.DATABASE_URL;
 const d = url ? describe : describe.skip;
-const ORIGIN = "http://localhost:3000";
+const ORIGIN = "http://localhost:3010";
 const PASSWORD = "correct-horse-battery";
 
 d("api: auth + tenant isolation (runtime role)", () => {

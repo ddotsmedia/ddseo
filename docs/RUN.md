@@ -30,6 +30,13 @@ Owner saw only "Choose a project to see its overview." Make the local app a usab
 - Design: clean SaaS look, Tailwind, Inter + IBM Plex Sans Arabic, light theme, severity chips, empty states that say the next step.
 - Verify: Playwright headless smoke test — sign in → Overview shows seeded counts → Site Health shows rows → finding detail → /ar is RTL; save screenshots to docs/private/screens/. Then print "LOCAL READY v2: http://localhost:3000 — demo@ddseo.local / Demo12345!". Commit + push.
 
+## NOW-3 — polish from owner's screenshot (2026-12-09; do next)
+- AI readiness list: human labels + one-line meaning instead of rule ids (e.g. "AI bots can read the page"); add per-bot rows (GPTBot, ClaudeBot, PerplexityBot, Google-Extended, CCBot, meta-externalagent, meta-externalfetcher: allowed/blocked/unknown); a check with no applicable pages shows "Not applicable", not "Pass".
+- Top actions: show severity chip + pages affected instead of the raw priority number (all show 60 without traffic data).
+- Top bar: EN/AR toggle and user menu (email, sign-out) must be visible top-right; layout uses full width (sidebar + fluid content, max ~1280px, left-aligned with the sidebar), not a narrow centered column.
+- Run crawl on the seeded loopback project: disable the button with "Sample project — create your own project to crawl a real site"; real projects crawl normally.
+- Re-run the Playwright smoke test, update screenshots, commit + push, print "LOCAL READY v3".
+
 ## S0 Readiness
 - Repo exists (owner created https://github.com/ddotsmedia/ddseo, 2026-12-09). If no .git: `git init -b main`, `git remote add origin https://github.com/ddotsmedia/ddseo.git`, commit all, `git push -u origin main`. If push is denied, log BLOCKED once and continue building. Secrets VPS_HOST/VPS_USER/VPS_SSH_KEY via `gh secret set` if available (else BLOCKERS.md).
 - Fill docs/benchmarks/*.csv: 300 keywords (150 AR/150 EN, UAE), 60 prompts, 30 UAE/GCC domains. Mark status "draft — owner review".

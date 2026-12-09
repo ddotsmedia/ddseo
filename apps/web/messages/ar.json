@@ -184,5 +184,47 @@
   },
   "signInUi": {
     "demoHint": "الحساب التجريبي: demo@ddseo.local"
+  },
+  "ai": {
+    "ai-bot-meta-noindex": {
+      "label": "زواحف الذكاء الاصطناعي تقرأ الصفحة",
+      "meaning": "لا توجد صفحة تطلب من زواحف الذكاء الاصطناعي تجاهلها (noindex لكل زاحف)."
+    },
+    "robots-txt-error": {
+      "label": "ملف robots.txt متاح",
+      "meaning": "يستجيب robots.txt دون خطأ 4xx/5xx فيمكن قراءة قواعد الزواحف."
+    },
+    "schema-json-invalid": {
+      "label": "البيانات المنظمة قابلة للقراءة",
+      "meaning": "JSON-LD في الصفحة صالح وتقرؤه الآلات."
+    },
+    "schema-organization-missing": {
+      "label": "بيانات المنظمة في الصفحة الرئيسية",
+      "meaning": "تعرّف الصفحة الرئيسية بالنشاط (Organization أو LocalBusiness)."
+    },
+    "main-text-missing": {
+      "label": "النص الرئيسي موجود في HTML الخام",
+      "meaning": "محتوى الصفحة مقروء دون تشغيل JavaScript."
+    },
+    "extract-question-headings-missing": {
+      "label": "المقالات بعناوين على شكل أسئلة",
+      "meaning": "صفحات المقالات تصوغ العناوين كأسئلة يمكن استخراج الإجابات منها."
+    },
+    "summary-block-missing": {
+      "label": "المقالات تبدأ بملخص",
+      "meaning": "صفحات المقالات تعرض ملخصًا قصيرًا في الأعلى."
+    },
+    "product-schema-incomplete": {
+      "label": "بيانات المنتج مكتملة",
+      "meaning": "صفحات المنتجات تعلن السعر والتوفر والعلامة ومعرّفًا."
+    },
+    "notApplicable": "لا ينطبق",
+    "botsTitle": "وصول زواحف الذكاء الاصطناعي (robots.txt)",
+    "allowed": "مسموح",
+    "blocked": "محظور",
+    "unknown": "غير معروف",
+    "botsNote": "غير معروف يعني تعذّر قراءة robots.txt؛ ولا يُعرض أبدًا على أنه مسموح.",
+    "pages": "{n} صفحة",
+    "sampleProject": "مشروع تجريبي — أنشئ مشروعك لزحف موقع حقيقي"
   }
 }

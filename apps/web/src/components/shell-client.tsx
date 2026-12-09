@@ -1,6 +1,6 @@
 "use client";
 import { useRouter, usePathname } from "next/navigation";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { setCtx } from "@/lib/client";
 
 export function ProjectSwitcher({ org, current, projects, label }: { org: string; current?: string; projects: { id: string; name: string }[]; label: string }) {
@@ -20,6 +20,8 @@ export function LocaleToggle({ locale, label }: { locale: string; label: string 
 }
 
 export function UserMenu({ locale, label, signOut }: { locale: string; label: string; signOut: string }) {
+  const [email, setEmail] = useState<string | null>(null);
+  useEffect(() => { fetch("/api/auth/get-session", { credentials: "include" }).then((r) => r.json()).then((s) => setEmail(s?.user?.email ?? null)).catch(() => {}); }, []);
   async function out() {
     await fetch("/api/auth/sign-out", { method: "POST", credentials: "include", headers: { "content-type": "application/json" }, body: "{}" });
     document.cookie = "ddseo_ctx=; path=/; max-age=0";
@@ -27,8 +29,9 @@ export function UserMenu({ locale, label, signOut }: { locale: string; label: st
   }
   return (
     <details className="relative">
-      <summary className="btn btn-ghost cursor-pointer list-none">{label}</summary>
-      <div className="absolute end-0 z-10 mt-1 w-40 rounded-lg border border-[var(--border)] bg-[var(--surface)] p-1 shadow">
+      <summary className="btn btn-ghost cursor-pointer list-none">{email ?? label}</summary>
+      <div className="absolute end-0 z-10 mt-1 w-56 rounded-lg border border-[var(--border)] bg-[var(--surface)] p-1 shadow">
+        {email && <p className="break-all px-3 py-1 text-xs text-[var(--muted)]">{email}</p>}
         <button onClick={out} className="w-full rounded px-3 py-2 text-start text-sm hover:bg-slate-100">{signOut}</button>
       </div>
     </details>

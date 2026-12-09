@@ -184,5 +184,47 @@
   },
   "signInUi": {
     "demoHint": "Demo account: demo@ddseo.local"
+  },
+  "ai": {
+    "ai-bot-meta-noindex": {
+      "label": "AI bots can read the page",
+      "meaning": "No page tells AI crawlers to skip it (meta robots noindex per bot)."
+    },
+    "robots-txt-error": {
+      "label": "robots.txt is reachable",
+      "meaning": "robots.txt answers without a 4xx/5xx error, so crawler rules can be read."
+    },
+    "schema-json-invalid": {
+      "label": "Structured data parses",
+      "meaning": "JSON-LD on the page is valid JSON that machines can read."
+    },
+    "schema-organization-missing": {
+      "label": "Organization data on the home page",
+      "meaning": "The start page declares who the business is (Organization or LocalBusiness)."
+    },
+    "main-text-missing": {
+      "label": "Main text is in the raw HTML",
+      "meaning": "The page content is readable without running JavaScript."
+    },
+    "extract-question-headings-missing": {
+      "label": "Articles use question headings",
+      "meaning": "Article pages phrase headings as questions that answers can be lifted from."
+    },
+    "summary-block-missing": {
+      "label": "Articles open with a summary",
+      "meaning": "Article pages give a short summary near the top."
+    },
+    "product-schema-incomplete": {
+      "label": "Product data is complete",
+      "meaning": "Product pages declare price, availability, brand and an identifier."
+    },
+    "notApplicable": "Not applicable",
+    "botsTitle": "AI crawler access (robots.txt)",
+    "allowed": "Allowed",
+    "blocked": "Blocked",
+    "unknown": "Unknown",
+    "botsNote": "Unknown means robots.txt could not be read; it is never shown as allowed.",
+    "pages": "{n, plural, one {# page} other {# pages}}",
+    "sampleProject": "Sample project — create your own project to crawl a real site"
   }
 }

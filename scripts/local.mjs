@@ -7,6 +7,11 @@ const run = (cmd, args, o = {}) => spawnSync(cmd, args, { stdio: "inherit", shel
 const sh = (cmd) => { const r = spawnSync(cmd, { shell: true, encoding: "utf8" }); return (r.stdout ?? "").trim(); };
 const must = (r, what) => { if (r.status !== 0) { console.error(`local: ${what} failed`); process.exit(1); } };
 
+// 0) never use a host port that another local container publishes
+const PORTS = [3010, 3001];
+const published = spawnSync("docker", ["ps", "--format", "{{.Names}} {{.Ports}}"], { encoding: "utf8", shell: process.platform === "win32" }).stdout ?? "";
+for (const l of published.split(String.fromCharCode(10))) for (const p of PORTS) if (new RegExp(`:${p}->`).test(l) && !l.startsWith("ddseo-")) { console.error(`local: port ${p} is published by another container (${l.split(" ")[0]}); not starting`); process.exit(1); }
+
 // 1) .env
 if (!existsSync(".env")) {
   copyFileSync(".env.example", ".env");
@@ -16,8 +21,8 @@ if (!existsSync(".env")) {
   set("DB_OWNER_URL", "postgres://ddseo_owner:devowner@localhost:5440/ddseo");
   set("TOKEN_ENC_KEY", randomBytes(32).toString("hex"));
   set("BETTER_AUTH_SECRET", randomBytes(32).toString("hex"));
-  set("API_PORT", "3001"); set("WEB_URL", "http://localhost:3000"); set("API_URL", "http://localhost:3001");
-  set("BETTER_AUTH_URL", "http://localhost:3000"); set("WEB_ORIGINS", "http://localhost:3000");
+  set("API_PORT", "3001"); set("WEB_URL", "http://localhost:3010"); set("API_URL", "http://localhost:3001");
+  set("BETTER_AUTH_URL", "http://localhost:3010"); set("WEB_ORIGINS", "http://localhost:3010");
   set("API_INTERNAL_URL", "http://127.0.0.1:3001");
   writeFileSync(".env", t);
   console.log("local: created .env");
@@ -50,8 +55,8 @@ const procs = [
 // 6) demo user via the API, then membership
 const base = "http://127.0.0.1:3001";
 for (let i = 0; i < 90; i++) { try { if ((await fetch(`${base}/api/health`)).ok) break; } catch {} await new Promise((r) => setTimeout(r, 1000)); }
-await fetch(`${base}/api/auth/sign-up/email`, { method: "POST", headers: { "content-type": "application/json", origin: "http://localhost:3000" }, body: JSON.stringify({ email: "demo@ddseo.local", password: "Demo12345!", name: "Demo" }) }).catch(() => {});
+await fetch(`${base}/api/auth/sign-up/email`, { method: "POST", headers: { "content-type": "application/json", origin: "http://localhost:3010" }, body: JSON.stringify({ email: "demo@ddseo.local", password: "Demo12345!", name: "Demo" }) }).catch(() => {});
 run("pnpm", ["--filter", "@ddseo/worker", "seed", "member", "demo@ddseo.local"]);
-console.log("local: api http://localhost:3001, web http://localhost:3000 — demo@ddseo.local / Demo12345!");
+console.log("local: api http://localhost:3001, web http://localhost:3010 — demo@ddseo.local / Demo12345!");
 const stop = () => procs.forEach((p) => p.kill());
 process.on("SIGINT", stop); process.on("SIGTERM", stop);

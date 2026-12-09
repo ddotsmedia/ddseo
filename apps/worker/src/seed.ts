@@ -1,4 +1,5 @@
 import pg from "pg";
+import { checkAiBots } from "@ddseo/crawler";
 import { startFixtureSite } from "@ddseo/crawler/testing";
 import { RULESET_VERSION } from "@ddseo/audit-rules";
 import { createOrganisation, withTenant, closePool } from "@ddseo/db";
@@ -14,8 +15,9 @@ const ORG = "DDSEO Demo";
 const admin = new pg.Client({ connectionString: process.env.SEED_ADMIN_URL ?? "postgres://postgres:devsuper@localhost:5440/ddseo" });
 
 async function data() {
-  if ((await admin.query("SELECT 1 FROM organisations WHERE name = $1 AND is_demo", [ORG])).rowCount) return console.log("seed: demo data present");
+  const existing = (await admin.query("SELECT id FROM organisations WHERE name = $1 AND is_demo", [ORG])).rows[0];
   const site = await startFixtureSite();
+  if (existing) { await backfillBots(existing.id, site.origin); await site.close(); return console.log("seed: demo data present"); }
   try {
     const orgId = await createOrganisation(ORG, { isDemo: true });
     // Loopback is allowed only here: the target is the in-process fixture server, never a user-supplied URL.
@@ -35,6 +37,18 @@ async function data() {
     });
     console.log("seed: done", r);
   } finally { await site.close(); }
+}
+
+/** Older seeds predate per-bot observations: derive them from the fixture's robots.txt once. */
+async function backfillBots(orgId: string, origin: string) {
+  const proj = (await admin.query("SELECT id FROM projects WHERE org_id = $1 AND is_demo LIMIT 1", [orgId])).rows[0];
+  if (!proj || (await admin.query("SELECT 1 FROM observations WHERE project_id = $1 AND subject_type = 'ai_bot_access'", [proj.id])).rowCount) return;
+  const res = await fetch(origin + "/robots.txt");
+  for (const b of checkAiBots(res.ok ? await res.text() : null, origin)) {
+    await admin.query(
+      "INSERT INTO observations (org_id, project_id, subject_type, subject_id, info_class, source, method, observed_at, source_version, status, value) VALUES ($1,$2,'ai_bot_access',$3,'observed','ddseo-crawler','crawl_http',now(),'seed',$4,$5)",
+      [orgId, proj.id, b.bot, b.status === "unknown" ? "no_data" : "ok", b.status === "unknown" ? null : JSON.stringify({ access: b.status })]);
+  }
 }
 
 async function member(email: string) {

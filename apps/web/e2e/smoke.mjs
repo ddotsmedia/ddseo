@@ -1,13 +1,13 @@
 // Headless smoke test against the running local app (pnpm local). Screenshots go to docs/private/screens/.
 import { chromium } from "playwright";
 import { mkdirSync } from "node:fs";
-const BASE = process.env.WEB_URL ?? "http://localhost:3000";
+const BASE = process.env.WEB_URL ?? "http://localhost:3010";
 const OUT = new URL("../../../docs/private/screens/", import.meta.url).pathname.replace(/^\/([A-Z]:)/, "$1");
 mkdirSync(OUT, { recursive: true });
 const fail = (m) => { console.error("SMOKE FAIL:", m); process.exit(1); };
 const ok = (c, m) => { if (!c) fail(m); console.log("ok -", m); };
 
-const browser = await chromium.launch({ args: ["--host-resolver-rules=MAP localhost [::1]"] }) // another local container may hold 127.0.0.1:3000; Next listens on ::;
+const browser = await chromium.launch();
 const page = await (await browser.newContext({ viewport: { width: 1280, height: 900 } })).newPage();
 await page.goto(`${BASE}/en`);
 await page.waitForURL(/\/en\/sign-in/);
@@ -21,6 +21,11 @@ await page.waitForSelector("text=Open findings by severity");
 const body = await page.innerText("body");
 ok(/Critical|High|Medium/.test(body) && /\d/.test(body), "Overview shows seeded severity counts");
 ok(body.includes("Sample data"), "Overview shows Sample data badge");
+ok(body.includes("AI bots can read the page") && body.includes("GPTBot") && body.includes("meta-externalfetcher"), "AI checks show labels and per-bot rows");
+ok(body.includes("Not applicable"), "inapplicable checks say Not applicable");
+ok(await page.locator("button:disabled", { hasText: "Run crawl" }).count() === 1 && body.includes("Sample project"), "Run crawl disabled on the sample project");
+await page.waitForSelector("header >> text=demo@ddseo.local", { timeout: 10000 }).catch(() => {});
+ok(await page.locator("header >> text=demo@ddseo.local").count() >= 1, "top bar shows the user email top-right");
 ok(body.includes("Top actions by priority") && body.includes("AI readiness checks"), "Overview shows actions and AI checks");
 await page.screenshot({ path: OUT + "2-overview.png", fullPage: true });
 

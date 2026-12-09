@@ -122,7 +122,7 @@ export class WorkController {
 
   @Get("projects/:projectId/actions")
   listActions(@Tenant() t: TenantCtx, @Param("projectId", ParseUUIDPipe) projectId: string) {
-    return this.tx(t, async (db) => (await db.query("SELECT id, title, finding_id, owner_user_id, due_date, effort, priority_score, technical_status, outcome_status FROM actions WHERE project_id = $1 ORDER BY coalesce(priority_override, priority_score) DESC, created_at", [projectId])).rows);
+    return this.tx(t, async (db) => (await db.query("SELECT a.id, a.title, a.finding_id, a.owner_user_id, a.due_date, a.effort, a.priority_score, a.technical_status, a.outcome_status, f.severity, f.affected_count FROM actions a LEFT JOIN findings f ON f.id = a.finding_id WHERE a.project_id = $1 ORDER BY coalesce(a.priority_override, a.priority_score) DESC, array_position(ARRAY['critical','high','medium','low'], f.severity), f.affected_count DESC NULLS LAST, a.created_at", [projectId])).rows);
   }
 
   @Get("actions/:id")

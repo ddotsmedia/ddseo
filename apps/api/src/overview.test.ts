@@ -8,7 +8,7 @@ import type { CollectQueue, CrawlQueue } from "./queue.js";
 
 const url = process.env.DATABASE_URL;
 const d = url ? describe : describe.skip;
-const ORIGIN = "http://localhost:3000";
+const ORIGIN = "http://localhost:3010";
 const PASSWORD = "correct-horse-battery";
 
 d("api: overview (blocks carry info class; missing data is null, not zero)", () => {

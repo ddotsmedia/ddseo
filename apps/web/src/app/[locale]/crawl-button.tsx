@@ -5,7 +5,7 @@ import { useTranslations } from "next-intl";
 import { get, post } from "@/lib/client";
 
 /** Enqueues a crawl and polls its status until it ends, then refreshes the page. */
-export function CrawlButton({ org, project, activeRun, activeStatus }: { org: string; project: string; activeRun?: string; activeStatus?: string }) {
+export function CrawlButton({ org, project, activeRun, activeStatus, disabledReason }: { org: string; project: string; activeRun?: string; activeStatus?: string; disabledReason?: string }) {
   const t = useTranslations("overview");
   const router = useRouter();
   const [run, setRun] = useState<string | undefined>(activeStatus === "queued" || activeStatus === "running" ? activeRun : undefined);
@@ -30,7 +30,8 @@ export function CrawlButton({ org, project, activeRun, activeStatus }: { org: st
   }
   return (
     <div className="flex items-center gap-3">
-      <button className="btn" disabled={!!run} onClick={start}>{t("runCrawl")}</button>
+      <button className="btn" disabled={!!run || !!disabledReason} title={disabledReason} onClick={start}>{t("runCrawl")}</button>
+      {disabledReason && <span className="max-w-xs text-xs text-[var(--muted)]">{disabledReason}</span>}
       {run && <span role="status" className="text-sm text-[var(--muted)]">{t("crawling", { status: status ?? "queued" })}</span>}
       {failed && <span role="alert" className="text-sm text-red-600">{t("crawlFailed")}</span>}
     </div>

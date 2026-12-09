@@ -1,5 +1,5 @@
 import { withTenant } from "@ddseo/db";
-import { crawl, checkExternalLinks, externalOutlinks, checkHttpToHttps, tlsDaysLeft, type GuardOptions, type CrawlCheckpoint, type SiteProbeFns } from "@ddseo/crawler";
+import { crawl, checkAiBots, checkExternalLinks, externalOutlinks, checkHttpToHttps, tlsDaysLeft, type GuardOptions, type CrawlCheckpoint, type SiteProbeFns } from "@ddseo/crawler";
 import { putEvidence, type EvidenceRef, type StorageProvider } from "@ddseo/shared";
 import { runAudit, templateKey, RULESET_VERSION, freezeSnapshot, type Finding, type AuditContext } from "@ddseo/audit-rules";
 import { savePage, loadPages, tempRedirectStreaks, purgeExpiredEvidence } from "./repo.js";
@@ -62,6 +62,16 @@ export async function runCrawlJob(orgId: string, runId: string, o: RunOptions = 
       siteProbes.tlsDaysLeft = validTo ? tlsDaysLeft(validTo) : null;
     }
   }
+  // Per-AI-bot robots.txt access (observed). Unknown = no robots.txt evidence: stored as no_data with no value.
+  const botRows = checkAiBots(summary.robotsTxt, origin);
+  await t(async (db) => {
+    for (const b of botRows) {
+      await db.query(
+        `INSERT INTO observations (org_id, project_id, subject_type, subject_id, info_class, source, method, observed_at, source_version, status, value)
+         VALUES ($1,$2,'ai_bot_access',$3,'observed','ddseo-crawler','crawl_http',now(),$4,$5,$6)`,
+        [orgId, run.project_id, b.bot, runId, b.status === "unknown" ? "no_data" : "ok", b.status === "unknown" ? null : JSON.stringify({ access: b.status })]);
+    }
+  });
   const findings = runAudit(pages, summary.sitemapUrls, undefined, summary.robotsStatus, summary.robotsBlocked, externalStatus, siteProbes);
   await t(async (db) => {
     await persistFindings(db, orgId, run.project_id, runId, findings, new Set(pages.filter((p) => p.fetchStatus === "ok").map((p) => p.url)), summary.sitemapUrls.length > 0);

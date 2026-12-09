@@ -6,21 +6,24 @@ import { SeverityChip, StatusChip } from "@/components/chips";
 import { CrawlButton } from "./crawl-button";
 
 type Overview = {
+  crawlable: boolean;
+  aiBots: { bot: string; access: "allowed" | "blocked" | "unknown" }[];
   project: { name: string; root_url: string };
   isDemo: boolean;
   lastCrawl: { pages_crawled: number; finished_at: string | null } | null;
   latestRun: { id: string; status: string } | null;
   findings: { bySeverity: Record<string, number> };
-  aiReadiness: { ruleId: string; status: "pass" | "fail" | "unknown"; affected: number }[];
+  aiReadiness: { ruleId: string; status: "pass" | "fail" | "unknown" | "not_applicable"; affected: number }[];
   blockers: { id: string; rule_id: string; severity: string; template_key: string; affected_count: number; title: string | null }[];
 };
-type Action = { id: string; title: string; priority_score: number; technical_status: string };
+type Action = { id: string; title: string; priority_score: number; technical_status: string; severity: string | null; affected_count: number | null };
 
 export default async function Overview({ params }: { params: Promise<{ locale: string }> }) {
   const { locale } = await params;
   setRequestLocale(locale);
   const t = await getTranslations("overview");
   const ct = await getTranslations("common");
+  const at = await getTranslations("ai");
   const { org, project } = await resolveCtx();
   if (!org || !project) return <p className="text-[var(--muted)]">{t("body")}</p>;
   const [res, acts] = await Promise.all([apiGet<Overview>(`/api/projects/${project}/overview`, org), apiGet<Action[]>(`/api/projects/${project}/actions`, org)]);
@@ -44,7 +47,7 @@ export default async function Overview({ params }: { params: Promise<{ locale: s
             <dt className="text-[var(--muted)]">{t("status")}</dt><dd>{o.latestRun?.status ?? "—"}</dd>
           </dl>
         </div>
-        <CrawlButton org={org} project={project} activeRun={o.latestRun?.id} activeStatus={o.latestRun?.status} />
+        <CrawlButton org={org} project={project} activeRun={o.latestRun?.id} activeStatus={o.latestRun?.status} disabledReason={o.crawlable ? undefined : at("sampleProject")} />
       </div>
 
       <div>
@@ -69,7 +72,10 @@ export default async function Overview({ params }: { params: Promise<{ locale: s
           {top.length === 0 ? <p className="text-sm text-[var(--muted)]">{t("noActions")}</p> : (
             <ol className="grid gap-1 text-sm">
               {top.map((a) => (
-                <li key={a.id} className="flex justify-between gap-3 border-b border-[var(--border)] py-1.5"><span>{a.title}</span><span className="text-[var(--muted)]">{a.priority_score}</span></li>
+                <li key={a.id} className="flex items-center justify-between gap-3 border-b border-[var(--border)] py-1.5">
+                  <span className="flex items-center gap-2">{a.severity && <SeverityChip severity={a.severity} />}{a.title}</span>
+                  {a.affected_count != null && <span className="shrink-0 text-[var(--muted)]">{at("pages", { n: a.affected_count })}</span>}
+                </li>
               ))}
             </ol>
           )}
@@ -80,13 +86,25 @@ export default async function Overview({ params }: { params: Promise<{ locale: s
           <ul className="grid gap-1 text-sm">
             {o.aiReadiness.map((c) => (
               <li key={c.ruleId} className="flex items-center justify-between gap-3 border-b border-[var(--border)] py-1.5">
-                <span>{c.ruleId}{c.affected ? ` (${c.affected})` : ""}</span>
-                <StatusChip kind={c.status} label={t(c.status)} />
+                <span><span className="block">{at(`${c.ruleId}.label`)}{c.affected ? ` (${c.affected})` : ""}</span><span className="block text-xs text-[var(--muted)]">{at(`${c.ruleId}.meaning`)}</span></span>
+                <StatusChip kind={c.status === "not_applicable" ? "unknown" : c.status} label={c.status === "not_applicable" ? at("notApplicable") : t(c.status)} />
               </li>
             ))}
           </ul>
           {o.aiReadiness.every((c) => c.status === "unknown") && <p className="mt-2 text-xs text-[var(--muted)]">{t("runFirst")}</p>}
         </div>
+      </div>
+
+      <div className="card">
+        <h2 className="mb-2 font-medium">{at("botsTitle")}</h2>
+        <ul className="grid gap-1 text-sm sm:grid-cols-2 sm:gap-x-8">
+          {o.aiBots.map((b) => (
+            <li key={b.bot} className="flex items-center justify-between gap-3 border-b border-[var(--border)] py-1.5">
+              <span>{b.bot}</span><StatusChip kind={b.access === "allowed" ? "pass" : b.access === "blocked" ? "fail" : "unknown"} label={at(b.access)} />
+            </li>
+          ))}
+        </ul>
+        <p className="mt-2 text-xs text-[var(--muted)]">{at("botsNote")}</p>
       </div>
 
       <div className="card">

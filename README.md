@@ -29,6 +29,6 @@ Manual `deploy` workflow only, after the Phase 0 read-only VPS audit (docs/vps-a
 ## Run locally
 1. Install Node 22, pnpm 10 and Docker Desktop; run `pnpm install`.
 2. `pnpm local` creates `.env`, starts Postgres/Redis (project `ddseo-dev`), migrates, seeds demo data, then starts api, worker and web.
-3. Open http://localhost:3000 and sign in with `demo@ddseo.local` / `Demo12345!`.
-4. Google, Resend, R2 and PSI keys are optional; without them those features show "not connected".
+3. Open http://localhost:3010 and sign in with `demo@ddseo.local` / `Demo12345!`.
+4. Ports: web 3010, API 3001 (chosen to avoid other local containers; `pnpm local` refuses to start if another container publishes them). Google, Resend, R2 and PSI keys are optional; without them those features show "not connected".
 5. Stop with Ctrl+C; data persists in the `ddseo_dev_pg` Docker volume.

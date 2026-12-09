@@ -8,7 +8,7 @@ import type { CrawlJobData, CrawlQueue } from "./queue.js";
 
 const url = process.env.DATABASE_URL;
 const d = url ? describe : describe.skip;
-const ORIGIN = "http://localhost:3000";
+const ORIGIN = "http://localhost:3010";
 const PASSWORD = "correct-horse-battery";
 
 d("api: crawl runs, findings, actions, validations (tenant isolation)", () => {

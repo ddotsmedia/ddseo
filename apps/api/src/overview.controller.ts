@@ -67,7 +67,19 @@ export class OverviewController {
     const latestRun = (await db.query("SELECT id, status, pages_crawled, max_pages, started_at, finished_at, created_at FROM crawl_runs WHERE project_id = $1 ORDER BY created_at DESC LIMIT 1", [projectId])).rows[0] ?? null;
     const openRules = new Map((await db.query<{ rule_id: string; n: number }>(
       "SELECT rule_id, count(*)::int AS n FROM findings WHERE project_id = $1 AND state IN ('open','in_action') GROUP BY rule_id", [projectId])).rows.map((r) => [r.rule_id, r.n]));
-    const aiReadiness = AI_READINESS.map((ruleId) => ({ ruleId, status: !lastCrawl ? "unknown" : openRules.has(ruleId) ? "fail" : "pass", affected: openRules.get(ruleId) ?? 0 }));
+    // Applicability: a check with no relevant pages is "not_applicable", never "pass".
+    const app = lastCrawl ? (await db.query<{ ok: number; articles: number; products: number }>(
+      `SELECT count(*) FILTER (WHERE fetch_status = 'ok')::int AS ok,
+              count(*) FILTER (WHERE fetch_status = 'ok' AND EXISTS (SELECT 1 FROM jsonb_array_elements(schema_blocks) b WHERE b->'types' ?| ARRAY['Article','BlogPosting','NewsArticle']))::int AS articles,
+              count(*) FILTER (WHERE fetch_status = 'ok' AND EXISTS (SELECT 1 FROM jsonb_array_elements(schema_blocks) b WHERE b->'product' IS NOT NULL AND b->>'product' <> 'null'))::int AS products
+         FROM crawl_pages WHERE crawl_run_id = $1`, [lastCrawl.id])).rows[0]! : null;
+    const applicable = (ruleId: string) => !app ? true : ruleId === "product-schema-incomplete" ? app.products > 0
+      : ["extract-question-headings-missing", "summary-block-missing"].includes(ruleId) ? app.articles > 0 : app.ok > 0;
+    const aiReadiness = AI_READINESS.map((ruleId) => ({ ruleId, status: !lastCrawl ? "unknown" : openRules.has(ruleId) ? "fail" : applicable(ruleId) ? "pass" : "not_applicable", affected: openRules.get(ruleId) ?? 0 }));
+    const aiBots = (await db.query<{ bot: string; status: string; access: string | null }>(
+      `SELECT DISTINCT ON (subject_id) subject_id AS bot, status, value->>'access' AS access FROM observations
+        WHERE project_id = $1 AND subject_type = 'ai_bot_access' ORDER BY subject_id, observed_at DESC`, [projectId])).rows
+      .map((r) => ({ bot: r.bot, access: r.status === "ok" && r.access ? r.access : "unknown" }));
     const blockers = (await db.query(
       "SELECT id, rule_id, severity, template_key, affected_count, evidence->>'title' AS title FROM findings WHERE project_id = $1 AND state IN ('open','in_action') AND rule_id = ANY($2) AND severity IN ('critical','high') ORDER BY affected_count DESC LIMIT 10",
       [projectId, [...INDEXABILITY_BLOCKER_IDS]])).rows;
@@ -83,6 +95,8 @@ export class OverviewController {
       findings,
       latestRun,
       aiReadiness,
+      aiBots,
+      crawlable: !/^(localhost|127.|[?::1]?$|0.0.0.0)/i.test(new URL(project.root_url).hostname),
       blockers,
       search,
       analytics,

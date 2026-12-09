@@ -29,7 +29,7 @@ export async function Shell({ locale, children }: { locale: string; children: Re
         </nav>
       </aside>
       <div className="min-w-0 flex-1">
-        <header className="flex flex-wrap items-center gap-3 border-b border-[var(--border)] bg-[var(--surface)] px-4 py-2.5">
+        <header className="sticky top-0 z-20 flex items-center gap-3 border-b border-[var(--border)] bg-[var(--surface)] px-6 py-2.5">
           {org && projects?.ok && projects.data.length > 0
             ? <ProjectSwitcher org={org} current={project} projects={projects.data} label={t("shell.project")} />
             : <span className="text-sm text-[var(--muted)]">{t("shell.noProjects")}</span>}
@@ -38,7 +38,7 @@ export async function Shell({ locale, children }: { locale: string; children: Re
             <UserMenu locale={locale} label={t("shell.user")} signOut={t("shell.signOut")} />
           </div>
         </header>
-        <main className="mx-auto max-w-6xl px-4 py-6">{children}</main>
+        <main className="w-full max-w-[1280px] px-6 py-6">{children}</main>
       </div>
     </div>
   );

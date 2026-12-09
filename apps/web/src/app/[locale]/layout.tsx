@@ -27,7 +27,7 @@ export default async function LocaleLayout({ children, params }: { children: Rea
     <html lang={locale} dir={dir} className={`${inter.variable} ${arabic.variable}`}>
       <body>
         <NextIntlClientProvider>
-          {signedIn ? <Shell locale={locale}>{children}</Shell> : <main className="mx-auto max-w-6xl px-4 py-10">{children}</main>}
+          {signedIn ? <Shell locale={locale}>{children}</Shell> : <main className="mx-auto max-w-md px-4 py-16">{children}</main>}
         </NextIntlClientProvider>
       </body>
     </html>
