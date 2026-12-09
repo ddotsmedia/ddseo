@@ -175,7 +175,8 @@
     "confirmArchive": "Archive",
     "archiveFailed": "Could not archive.",
     "notFound": "Project not found.",
-    "alreadyArchived": "This project is archived."
+    "alreadyArchived": "This project is archived.",
+    "creating": "Creating…"
   },
   "reportsUi": {
     "title": "Reports",

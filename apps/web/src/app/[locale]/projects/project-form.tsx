@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import { post, setCtx } from "@/lib/client";
@@ -9,10 +9,16 @@ export function ProjectForm({ org }: { org: string }) {
   const router = useRouter();
   const locale = useLocale();
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [saving, setSaving] = useState(false);
+  const inFlight = useRef(false);   // state updates are async: a ref stops a fast double-click from sending two requests
   async function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    const form = e.currentTarget;
-    const f = new FormData(e.currentTarget);
+    if (inFlight.current) return;
+    inFlight.current = true; setSaving(true);
+    try { await save(e.currentTarget); } finally { inFlight.current = false; setSaving(false); }
+  }
+  async function save(form: HTMLFormElement) {
+    const f = new FormData(form);
     const raw = String(f.get("domain")).trim();
     const rootUrl = raw.includes("://") ? raw : `https://${raw}`;
     let name = String(f.get("name") ?? "").trim();
@@ -29,7 +35,7 @@ export function ProjectForm({ org }: { org: string }) {
         <label className="grid gap-1 text-sm">{t("market")}<input name="country" defaultValue="AE" maxLength={2} className="input" /></label>
         <label className="grid gap-1 text-sm">{t("language")}<select name="lang" className="input"><option value="en">English</option><option value="ar">العربية</option></select></label>
       </div>
-      <button className="btn w-fit">{t("create")}</button>
+      <button className="btn w-fit" disabled={saving}>{saving ? t("creating") : t("create")}</button>
       {msg && <p role={msg.ok ? "status" : "alert"} className={msg.ok ? "text-sm text-emerald-700" : "text-sm text-red-600"}>{msg.text}</p>}
     </form>
   );

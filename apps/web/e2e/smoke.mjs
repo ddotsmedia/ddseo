@@ -69,11 +69,26 @@ try {
   await page.fill('input[name="domain"]', `https://www.${pname.toUpperCase()}.test/x`);
   await page.click('button:has-text("Create project")');
   await page.waitForSelector('form [role="alert"]');
-  ok(/409: A project for .* already exists in this organisation./.test(await page.innerText('form [role="alert"]')), "duplicate domain shows the clear message");
+  ok(/409: Project for this domain already exists/.test(await page.innerText('form [role="alert"]')), "duplicate domain shows the clear message");
   await page.fill('input[name="domain"]', "ftp://x.test/");
   await page.click('button:has-text("Create project")');
   await page.waitForFunction(() => /400/.test(document.querySelector('form [role="alert"]')?.textContent ?? ""));
   ok(/400: .*rootUrl required/.test(await page.innerText('form [role="alert"]')), "a failing create shows the real API error");
+
+  // Double-click on Create must produce exactly one project (button disables while saving; the API also rejects the duplicate).
+  const dblName = pname + "-dbl";
+  await page.fill('input[name="name"]', dblName);
+  await page.fill('input[name="domain"]', `https://${dblName}.test/`);
+  let posts = 0, dblId = null;
+  page.on("response", async (r) => { if (r.url().includes("/api/projects") && r.request().method() === "POST") { posts++; if (r.status() === 201) dblId = (await r.json()).id; } });
+  await page.dblclick('button:has-text("Create project")');
+  await page.waitForURL((u) => u.pathname === "/en");
+  await page.waitForTimeout(800);
+  ok(posts === 1, `double-click sends one POST (sent ${posts})`);
+  if (dblId) {
+    const org = await page.evaluate(() => document.cookie.match(/ddseo_ctx=([^:;]+)/)?.[1] ?? "");
+    await page.request.post(`${BASE}/api/projects/${dblId}/archive`, { headers: { "x-org-id": org, "content-type": "application/json" }, data: {} });
+  }
 
   await page.goto(`${BASE}/en/projects/${createdId}`);
   await page.fill('input[name="name"]', pname + "-renamed");

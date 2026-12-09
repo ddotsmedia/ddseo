@@ -38,7 +38,7 @@ d("api: projects (duplicate domains, rename, archive, isolation)", () => {
     for (const u of ["http://www.SUQLY.com/shop", "https://suqly.com"]) {
       const dup = await http.post("/api/projects").set(as(A, orgA)).send({ name: "Again", rootUrl: u });
       expect(dup.status).toBe(409);
-      expect(dup.body.message).toBe("A project for suqly.com already exists in this organisation.");
+      expect(dup.body.message).toBe("Project for this domain already exists");
     }
     expect((await http.post("/api/projects").set(as(B, orgB)).send({ name: "Suqly B", rootUrl: "https://suqly.com/" })).status).toBe(201);
   });

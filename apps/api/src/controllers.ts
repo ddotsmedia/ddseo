@@ -67,10 +67,10 @@ export class ProjectsController {
     if ((country !== undefined && !/^[A-Z]{2}$/.test(country)) || (lang !== undefined && !/^[a-z]{2,3}$/.test(lang))) throw new BadRequestException("country must be 2 letters, lang 2-3 letters");
     const domain = url.hostname.toLowerCase().replace(/^www./, "");
     return withTenant(t.orgId, async (db) => {
-      if ((await db.query("SELECT 1 FROM projects WHERE domain = $1 AND archived_at IS NULL", [domain])).rows[0]) throw new ConflictException(`A project for ${domain} already exists in this organisation.`);
+      if ((await db.query("SELECT 1 FROM projects WHERE domain = $1 AND archived_at IS NULL", [domain])).rows[0]) throw new ConflictException("Project for this domain already exists");
       let p;
       try { p = (await db.query("INSERT INTO projects (org_id, name, root_url) VALUES ($1,$2,$3) RETURNING id, name, root_url, domain", [t.orgId, name, url.href])).rows[0]; }
-      catch (e) { if ((e as { code?: string }).code === "23505") throw new ConflictException(`A project for ${domain} already exists in this organisation.`); throw e; }
+      catch (e) { if ((e as { code?: string }).code === "23505") throw new ConflictException("Project for this domain already exists"); throw e; }
       if (country && lang) await db.query("INSERT INTO markets (org_id, project_id, country, lang, device) VALUES ($1,$2,$3,$4,'desktop')", [t.orgId, p.id, country, lang]);
       return p;
     }, this.pool);

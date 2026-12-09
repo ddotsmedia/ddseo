@@ -175,7 +175,8 @@
     "confirmArchive": "أرشفة",
     "archiveFailed": "تعذرت الأرشفة.",
     "notFound": "المشروع غير موجود.",
-    "alreadyArchived": "هذا المشروع مؤرشف."
+    "alreadyArchived": "هذا المشروع مؤرشف.",
+    "creating": "جارٍ الإنشاء…"
   },
   "reportsUi": {
     "title": "التقارير",
