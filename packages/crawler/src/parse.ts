@@ -5,6 +5,7 @@ export function emptySignals(): PageSignals {
   return {
     images: 0, imagesMissingAlt: 0, insecureResources: [], domNodes: 0, rssFeed: false, amphtml: null,
     authorSignal: false, policyLinks: { about: false, contact: false, privacy: false }, questionHeadings: 0, tables: 0, timeDatetime: null,
+    canonicalCount: 0,
   };
 }
 import { AI_BOTS } from "./ai-bots.js";
@@ -35,7 +36,19 @@ export function parseHtml(html: string, baseUrl: string) {
       const data = JSON.parse(raw);
       const items = Array.isArray(data) ? data : data?.["@graph"] ?? [data];
       const types = items.flatMap((i: any) => (i?.["@type"] ? [].concat(i["@type"]) : [])).map(String);
-      schemaBlocks.push({ valid: true, types });
+      const product: any = items.find((i: any) => ([] as any[]).concat(i?.["@type"] ?? []).includes("Product"));
+      const offer = product ? ([] as any[]).concat(product.offers ?? [])[0] : undefined;
+      schemaBlocks.push({
+        valid: true, types,
+        ...(product ? {
+          product: {
+            offerComplete: !!(offer?.price != null && offer?.priceCurrency && offer?.availability),
+            aggregateRating: !!product.aggregateRating,
+            brand: !!product.brand,
+            identifier: !!(product.gtin || product.gtin8 || product.gtin12 || product.gtin13 || product.gtin14 || product.sku || product.mpn),
+          },
+        } : {}),
+      });
     } catch (e) {
       schemaBlocks.push({ valid: false, types: [], error: (e as Error).message.slice(0, 200) });
     }
@@ -74,6 +87,7 @@ export function parseHtml(html: string, baseUrl: string) {
     questionHeadings: $("h2, h3").filter((_, el) => text($(el).text()).endsWith("?")).length,
     tables: $("table").length,
     timeDatetime: $("time[datetime]").first().attr("datetime") ?? null,
+    canonicalCount: $('link[rel="canonical"]').length,
   };
   return {
     signals,

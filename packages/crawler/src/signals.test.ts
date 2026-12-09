@@ -2,6 +2,14 @@ import { describe, it, expect } from "vitest";
 import { parseHtml } from "./parse.js";
 
 describe("page signals (presence and counts only)", () => {
+  it("counts canonical links and reads Product completeness flags", () => {
+    const product = { "@type": "Product", name: "Mug", brand: "X", sku: "S1", offers: { price: "10", priceCurrency: "AED", availability: "https://schema.org/InStock" } };
+    const html = `<html><head><link rel="canonical" href="/a"><link rel="canonical" href="/b"><script type="application/ld+json">${JSON.stringify(product)}</script></head><body></body></html>`;
+    const parsed = parseHtml(html, "https://example.ae/");
+    expect(parsed.signals.canonicalCount).toBe(2);
+    expect(parsed.schemaBlocks[0]?.product).toEqual({ offerComplete: true, aggregateRating: false, brand: true, identifier: true });
+  });
+
   it("counts images, missing alt, DOM nodes, tables and question headings", () => {
     const html = `<html><head></head><body><img src="/a.png" alt="a"><img src="/b.png"><h2>Why?</h2><h3>Plain</h3><table><tr><td>1</td></tr></table></body></html>`;
     const s = parseHtml(html, "https://example.ae/").signals;

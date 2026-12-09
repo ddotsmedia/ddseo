@@ -7,6 +7,7 @@ import { classifyParam } from "./rules.js";
 const signals = (): PageRecord["signals"] => ({
   images: 0, imagesMissingAlt: 0, insecureResources: [], domNodes: 0, rssFeed: false, amphtml: null,
   authorSignal: false, policyLinks: { about: false, contact: false, privacy: false }, questionHeadings: 0, tables: 0, timeDatetime: null,
+  canonicalCount: 0,
 });
 const article = [{ valid: true, types: ["BlogPosting"] }];
 
@@ -142,6 +143,22 @@ describe("S2 rule pack (synthetic pages)", () => {
     const main = page("https://x.com/p", { signals: { ...signals(), amphtml: "https://x.com/amp/p" } });
     const amp = page("https://x.com/amp/p", { canonical: "https://x.com/amp/p" });
     expect(hits([main, amp], [], "amp-canonical-mismatch")).toEqual(["https://x.com/amp/p"]);
+  });
+
+  it("sitemap-url-blocked-by-robots fires when a sitemap URL is robots-disallowed", () => {
+    const f = runAudit([page("https://x.com/a")], ["https://x.com/a", "https://x.com/b"], undefined, null, ["https://x.com/b"])
+      .filter((x) => x.ruleId === "sitemap-url-blocked-by-robots").flatMap((x) => x.urls.map((u) => u.url));
+    expect(f).toEqual(["https://x.com/b"]);
+  });
+
+  it("canonical-multiple, html-size-high, product-schema-incomplete and rss-feed-missing", () => {
+    expect(hits([page("https://x.com/a", { signals: { ...signals(), canonicalCount: 2 } })], [], "canonical-multiple")).toEqual(["https://x.com/a"]);
+    expect(hits([page("https://x.com/a", { bytes: 2 * 1024 * 1024 })], [], "html-size-high")).toEqual(["https://x.com/a"]);
+    const prod = page("https://x.com/p", { schemaBlocks: [{ valid: true, types: ["Product"], product: { offerComplete: true, aggregateRating: false, brand: true, identifier: false } }] });
+    const out = runAudit([prod], []).find((f) => f.ruleId === "product-schema-incomplete");
+    expect(out?.urls[0]?.detail).toEqual({ missing: ["identifier", "aggregateRating"] });
+    const start = page("https://x.com/", { depth: 0 });
+    expect(hits([start], [], "rss-feed-missing")).toEqual(["https://x.com/"]);
   });
 
   it("holdAiActions holds only on pages named by a high/critical indexability blocker", () => {

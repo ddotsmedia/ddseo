@@ -1,6 +1,8 @@
 export type FetchStatus = "ok" | "failed" | "refused" | "unavailable";
 
-export interface SchemaBlock { valid: boolean; types: string[]; error?: string }
+/** Product completeness flags (presence only). */
+export interface ProductInfo { offerComplete: boolean; aggregateRating: boolean; brand: boolean; identifier: boolean }
+export interface SchemaBlock { valid: boolean; types: string[]; error?: string; product?: ProductInfo }
 export interface HreflangLink { lang: string; href: string }
 
 /** Extractable on-page signals (presence/counts only; no scores). */
@@ -16,6 +18,7 @@ export interface PageSignals {
   questionHeadings: number;         // h2/h3 ending in "?"
   tables: number;
   timeDatetime: string | null;      // first <time datetime>
+  canonicalCount: number;           // number of rel=canonical links (0 = none, >1 = conflict)
 }
 
 export interface PageRecord {

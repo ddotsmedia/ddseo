@@ -10,7 +10,7 @@ const byFinal = (ctx: AuditContext) => {
 const isNoindex = (p: PageRecord) => /noindex/.test(`${p.metaRobots ?? ""} ${p.xRobotsTag ?? ""}`.toLowerCase());
 const indexableHtml = (p: PageRecord) => htmlOk(p) && p.redirectChain.length === 0 && !isNoindex(p);
 
-export const RULES: Rule[] = [
+const BASE_RULES: Rule[] = [
   {
     id: "http-error-status", version: 1, severity: "high", confidence: 1, title: "Pages return 4xx or 5xx",
     recommendation: "Restore the page, or redirect it to the closest equivalent and update links pointing to it.",
@@ -293,6 +293,47 @@ export const RULES: Rule[] = [
   },
 ];
 
+export const EXTRA_RULES: Rule[] = [
+  {
+    id: "sitemap-url-blocked-by-robots", version: 1, severity: "high", confidence: 1, title: "Sitemap URLs disallowed by robots.txt",
+    recommendation: "Remove blocked URLs from the sitemap or allow them in robots.txt. Sitemap and robots.txt must agree.",
+    check: (ctx) => {
+      const blocked = new Set(ctx.robotsBlocked ?? []);
+      return [...ctx.sitemapUrls].filter((u) => blocked.has(u)).map((url) => ({ url }));
+    },
+  },
+  {
+    id: "canonical-multiple", version: 1, severity: "high", confidence: 1, title: "Pages with more than one canonical tag",
+    recommendation: "Keep exactly one rel=canonical per page.",
+    check: (ctx) => [...ctx.pages.values()].filter((p) => htmlOk(p) && p.signals.canonicalCount > 1)
+      .map((p) => ({ url: p.url, detail: { canonicals: p.signals.canonicalCount } })),
+  },
+  {
+    id: "html-size-high", version: 1, severity: "low", confidence: 1, title: "HTML documents larger than 1.5 MB",
+    recommendation: "Trim inline data and markup. Size is a measurement, not a ranking claim.",
+    check: (ctx) => [...ctx.pages.values()].filter((p) => htmlOk(p) && p.bytes > 1.5 * 1024 * 1024)
+      .map((p) => ({ url: p.url, detail: { bytes: p.bytes } })),
+  },
+  {
+    id: "product-schema-incomplete", version: 1, severity: "medium", confidence: 0.9, title: "Product structured data missing offer, rating, brand or identifier",
+    recommendation: "Add Offer (price, priceCurrency, availability), brand, and GTIN or SKU. Machine readability only; no rich-result promise.",
+    check: (ctx) => [...ctx.pages.values()].flatMap((p) => {
+      const prod = p.schemaBlocks.find((b) => b.product)?.product;
+      if (!prod) return [];
+      const missing = (["offerComplete", "brand", "identifier", "aggregateRating"] as const).filter((k) => !prod[k]);
+      return missing.length ? [{ url: p.url, detail: { missing } }] : [];
+    }),
+  },
+  {
+    id: "rss-feed-missing", version: 1, severity: "low", confidence: 0.8, title: "No RSS or Atom feed linked from the start page",
+    recommendation: "Publish and link an RSS or Atom feed for content sites (presence only).",
+    check: (ctx) => {
+      const start = startPage(ctx);
+      return start && indexableHtml(start) && !start.signals.rssFeed ? [{ url: start.url }] : [];
+    },
+  },
+];
+
 function startPage(ctx: AuditContext): PageRecord | undefined {
   return [...ctx.pages.values()].find((p) => p.depth === 0);
 }
@@ -317,3 +358,5 @@ function groupDistinct(pages: PageRecord[], key: (p: PageRecord) => string): Rul
   return [...groups.values()].map((u) => [...new Set(u)]).filter((u) => u.length > 1)
     .flatMap((urls) => urls.map((url) => ({ url, detail: { variants: urls.filter((x) => x !== url) } })));
 }
+
+export const RULES: Rule[] = [...BASE_RULES, ...EXTRA_RULES];

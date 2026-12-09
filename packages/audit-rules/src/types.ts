@@ -7,6 +7,8 @@ export interface AuditContext {
   sitemapUrls: Set<string>;
   /** /robots.txt HTTP status from the crawl; null = not fetched (missing data). */
   robotsStatus?: number | null;
+  /** URLs the crawl skipped because robots.txt disallowed them. */
+  robotsBlocked?: string[];
 }
 
 export interface RuleHit { url: string; detail?: Record<string, unknown> }
