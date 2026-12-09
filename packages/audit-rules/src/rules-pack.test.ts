@@ -177,6 +177,13 @@ describe("S2 rule pack (synthetic pages)", () => {
     expect(hits([art], [], "extract-question-headings-missing")).toEqual(["https://x.com/blog/p"]);
   });
 
+  it("broken-external-link fires on 4xx/5xx external targets only (unknown is not broken)", () => {
+    const p = page("https://x.com/a", { outlinks: ["https://gone.org/x", "https://down.org/y", "https://ok.org/z"] });
+    const ext = new Map<string, number | null>([["https://gone.org/x", 404], ["https://down.org/y", null], ["https://ok.org/z", 200]]);
+    const out = runAudit([p], [], undefined, null, [], ext).filter((f) => f.ruleId === "broken-external-link").flatMap((f) => f.urls.map((u) => u.detail));
+    expect(out).toEqual([{ link: "https://gone.org/x", status: 404 }]);
+  });
+
   it("holdAiActions holds only on pages named by a high/critical indexability blocker", () => {
     const pages = [page("https://x.com/broken", { statusCode: 500 }), page("https://x.com/fine")];
     const findings = runAudit(pages, []);

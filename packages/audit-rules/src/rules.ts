@@ -325,6 +325,18 @@ export const EXTRA_RULES: Rule[] = [
     }),
   },
   {
+    id: "broken-external-link", version: 1, severity: "medium", confidence: 0.85, title: "Links to external pages that return 4xx or 5xx",
+    recommendation: "Replace or remove external links that return an error. Re-check after editing.",
+    check: (ctx) => {
+      const hits: RuleHit[] = [];
+      for (const p of ctx.pages.values()) for (const l of p.outlinks) {
+        const s = ctx.externalStatus?.get(l);
+        if (!ctx.pages.has(l) && s != null && s >= 400) hits.push({ url: p.url, detail: { link: l, status: s } });
+      }
+      return hits;
+    },
+  },
+  {
     id: "soft-404-suspect", version: 1, severity: "medium", confidence: 0.7, title: "200 pages that look like error pages (soft 404)",
     recommendation: "Return HTTP 404 or 410 for missing content instead of a 200 'not found' page.",
     check: (ctx) => [...ctx.pages.values()].filter((p) => htmlOk(p) && /not found|page (does not|doesn't) exist|404/i.test(`${p.title ?? ""} ${p.h1.join(" ")}`))

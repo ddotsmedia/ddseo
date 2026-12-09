@@ -4,3 +4,4 @@ export * from "./fetch.js";
 export * from "./parse.js";
 export * from "./crawl.js";
 export * from "./ai-bots.js";
+export * from "./external.js";

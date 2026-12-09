@@ -9,6 +9,8 @@ export interface AuditContext {
   robotsStatus?: number | null;
   /** URLs the crawl skipped because robots.txt disallowed them. */
   robotsBlocked?: string[];
+  /** External outlink HTTP status; null or absent = unknown (never reported as broken). */
+  externalStatus?: Map<string, number | null>;
 }
 
 export interface RuleHit { url: string; detail?: Record<string, unknown> }
