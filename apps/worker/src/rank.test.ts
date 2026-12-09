@@ -58,4 +58,22 @@ d("trackRanks (stub provider)", () => {
     const led = await withTenant(orgId, async (db) => (await db.query("SELECT sum(cost_usd)::float AS s FROM usage_ledger")).rows[0].s, pool);
     expect(led).toBeCloseTo(0.03);
   });
+
+  it("with the budget ledger on, spend stops at the monthly cap and the ledger matches", async () => {
+    const org2 = await createOrganisation("Rank Budget Org", {}, pool);
+    const month = new Date().toISOString().slice(0, 7) + "-01";
+    const pid = await withTenant(org2, async (db) => {
+      await db.query("INSERT INTO budgets (org_id, month, cap_units) VALUES ($1,$2,0.025)", [org2, month]);
+      const p = (await db.query("INSERT INTO projects (org_id, name, root_url) VALUES ($1,'b','https://b.test/') RETURNING id", [org2])).rows[0].id;
+      const set = (await db.query("INSERT INTO keyword_sets (org_id, project_id, name) VALUES ($1,$2,'s') RETURNING id", [org2, p])).rows[0].id;
+      for (const k of ["a", "b", "c"]) await db.query("INSERT INTO keywords (org_id, keyword_set_id, text, lang) VALUES ($1,$2,$3,'en')", [org2, set, k]);
+      return p;
+    }, pool);
+    const serp: SerpProvider = { estimateUsd: (q) => q.length * 0.01, fetch: async (q) => res("ok", [item(1, "b.test")], 0.01, "bg-" + q.keyword + RUN) };
+    const r = await trackRanks(org2, pid, { serp, useBudget: true, maxUsd: 5, pool });
+    expect(r).toMatchObject({ checked: 2, skipped: 1 });
+    const b = await withTenant(org2, async (db) => (await db.query("SELECT reserved_units::float AS r, used_units::float AS u FROM budgets WHERE org_id = $1", [org2])).rows[0], pool);
+    expect(b.u).toBeCloseTo(0.02);
+    expect(b.r).toBeCloseTo(0);
+  });
 });

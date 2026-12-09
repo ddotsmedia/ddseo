@@ -13,6 +13,8 @@ type Insights = {
   aeo: { questions: number; paaPresent: Frac; paaOwn: Frac; featuredSnippetPresent: Frac; featuredSnippetOwn: Frac; aiOverviewPresent: Frac; aiOverviewCitesOwn: Frac; paaQuestions: { question: string; seenIn: number }[] } | null;
   zeroClick: { query: string; impressions: number; ctr: number; features: string[] }[];
   topTenShare: { total: number; share: Record<string, number> | null } | null;
+  competitors: { keywords: number; ownRanking: Frac; competitors: { domain: string; ranking: Frac; overlap: number; theyOnly: string[] }[] } | null;
+  bofuGaps: { keyword: string; kind: string }[];
 };
 
 const frac = (f: Frac) => `${f.numerator} / ${f.denominator}`;
@@ -93,6 +95,21 @@ export default async function Keywords({ params }: { params: Promise<{ locale: s
         <div className="card">
           <h2 className="mb-2 font-medium">{t("share")}</h2>
           {i?.topTenShare?.share ? <ul className="grid gap-1 text-sm">{Object.entries(i.topTenShare.share).map(([k, v]) => <li key={k} className="flex justify-between border-b border-[var(--border)] py-1.5"><span>{k}</span><span>{(v * 100).toFixed(0)}%</span></li>)}</ul> : empty}
+        </div>
+      </div>
+      <div className="grid gap-6 lg:grid-cols-2">
+        <div className="card">
+          <h2 className="mb-2 font-medium">{t("competitors")}</h2>
+          {i?.competitors ? (
+            <ul className="grid gap-1 text-sm">
+              <li className="flex justify-between border-b border-[var(--border)] py-1.5"><span>{t("you")}</span><span className="font-medium">{frac(i.competitors.ownRanking)}</span></li>
+              {i.competitors.competitors.map((c) => <li key={c.domain} className="flex justify-between gap-3 border-b border-[var(--border)] py-1.5"><span>{c.domain}</span><span className="text-[var(--muted)]">{frac(c.ranking)} · {t("overlap")} {c.overlap}</span></li>)}
+            </ul>
+          ) : empty}
+        </div>
+        <div className="card">
+          <h2 className="mb-2 font-medium">{t("bofu")}</h2>
+          {i && i.bofuGaps.length > 0 ? <ul className="grid gap-1 text-sm">{i.bofuGaps.map((g) => <li key={g.keyword} className="flex justify-between border-b border-[var(--border)] py-1.5"><span>{g.keyword}</span><span className="text-[var(--muted)]">{g.kind}</span></li>)}</ul> : empty}
         </div>
       </div>
     </section>

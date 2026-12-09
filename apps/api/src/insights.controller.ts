@@ -1,6 +1,6 @@
 import { Controller, Get, Inject, NotFoundException, Param, ParseUUIDPipe, UseGuards } from "@nestjs/common";
 import { withTenant } from "@ddseo/db";
-import { aeoVisibility, clusterBySerpOverlap, findCannibalisation, findDecay, paaQuestions, paidOrganicOverlap, topTenShare, zeroClickExposure, type SerpEvidenceItem } from "@ddseo/shared";
+import { aeoVisibility, bofuGaps, clusterBySerpOverlap, competitorIntel, findCannibalisation, findDecay, paaQuestions, paidOrganicOverlap, topTenShare, zeroClickExposure, type SerpEvidenceItem } from "@ddseo/shared";
 import type pg from "pg";
 import { AuthGuard, PG_POOL, Tenant, TenantGuard, type TenantCtx } from "./tenant.js";
 
@@ -55,6 +55,8 @@ export class InsightsController {
         aeo: questionSerps.length ? { info_class: "observed", ...aeoVisibility(questionSerps, host), paaQuestions: paaQuestions(questionSerps) } : null,
         zeroClick: serps.length && perQuery.size ? zeroClickExposure([...perQuery.values()], new Map(serps.map((s) => [s.keyword, s.items]))) : [],
         topTenShare: serps.length ? topTenShare(serps, { owned: host, competitors }) : null,
+        competitors: serps.length && competitors.length ? competitorIntel(serps, { owned: host, competitors }) : null,
+        bofuGaps: bofuGaps(ranks.map((r) => ({ keyword: r.kw, checked: true, ownRank: r.value.rank }))),
         paidOrganicOverlap: [...new Set(serps.flatMap((s) => paidOrganicOverlap(s.items)))].sort(),
       };
     }, this.pool);

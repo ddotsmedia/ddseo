@@ -37,3 +37,23 @@ describe("zero-click and share", () => {
     expect(topTenShare([], { owned: "a.test", competitors: [] }).share).toBeNull();
   });
 });
+
+import { bofuGaps, competitorIntel } from "./aeo.js";
+describe("competitor intel and BOFU gaps", () => {
+  it("counts per-competitor ranking, overlap and competitor-only keywords", () => {
+    const serps = [
+      { keyword: "k1", items: [org(1, "a.test"), org(2, "rival.test")] },
+      { keyword: "k2", items: [org(1, "rival.test")] },
+      { keyword: "k3", items: [org(12, "rival.test"), org(3, "x.test")] },
+    ];
+    const r = competitorIntel(serps, { owned: "a.test", competitors: ["rival.test"] });
+    expect(r.ownRanking).toEqual({ numerator: 1, denominator: 3 });
+    expect(r.competitors[0]).toEqual({ domain: "rival.test", ranking: { numerator: 2, denominator: 3 }, overlap: 1, theyOnly: ["k2"] });
+  });
+  it("flags only checked BOFU keywords without a top-10 page", () => {
+    const g = bofuGaps([
+      { keyword: "acme alternatives", checked: true, ownRank: null }, { keyword: "acme vs rival", checked: true, ownRank: 15 }, { keyword: "best seo tool", checked: true, ownRank: 3 },
+      { keyword: "seo pricing dubai", checked: false, ownRank: null }, { keyword: "what is seo", checked: true, ownRank: null }, { keyword: "بدائل اكمي", checked: true, ownRank: null }]);
+    expect(g).toEqual([{ keyword: "acme alternatives", kind: "alternatives" }, { keyword: "acme vs rival", kind: "versus" }, { keyword: "بدائل اكمي", kind: "alternatives" }]);
+  });
+});

@@ -325,6 +325,10 @@
     "cannibalisation": "Cannibalisation (2+ own pages for one query)",
     "decay": "Content decay (recent vs own baseline, clicks per 28 days)",
     "clusters": "Topic clusters (shared top-10 results)",
-    "share": "Top-10 share by owner type"
+    "share": "Top-10 share by owner type",
+    "competitors": "Competitors: top-10 keywords (same market and date)",
+    "you": "Your site",
+    "overlap": "shared",
+    "bofu": "Bottom-of-funnel gaps (alternatives, versus, best, pricing)"
   }
 }

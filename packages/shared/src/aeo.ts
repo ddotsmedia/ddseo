@@ -61,3 +61,28 @@ export function topTenShare(serps: { keyword: string; items: SerpEvidenceItem[] 
   }
   return { total, counts, share: total === 0 ? null : Object.fromEntries(Object.entries(counts).map(([k, v]) => [k, v / total])) };
 }
+
+/** Competitor intelligence v1 (same market/date SERPs): per competitor, in how many tracked keywords it ranks top-10, and how many of those we also rank in. */
+export function competitorIntel(serps: { keyword: string; items: SerpEvidenceItem[] }[], own: Ownership) {
+  const top = (items: SerpEvidenceItem[], domain: string) => items.some((i) => i.type === "organic" && i.rank <= 10 && isOwn(i.domain, domain));
+  const total = serps.length;
+  const ownKeywords = serps.filter((s) => top(s.items, own.owned)).length;
+  return {
+    keywords: total,
+    ownRanking: { numerator: ownKeywords, denominator: total },
+    competitors: own.competitors.map((c) => {
+      const theirs = serps.filter((s) => top(s.items, c));
+      return { domain: c, ranking: { numerator: theirs.length, denominator: total }, overlap: theirs.filter((s) => top(s.items, own.owned)).length, theyOnly: theirs.filter((s) => !top(s.items, own.owned)).map((s) => s.keyword).sort() };
+    }),
+  };
+}
+
+const BOFU = /(\balternatives?\b|\bvs\.?\b|\bversus\b|\bcompare\b|\bcomparison\b|\bbest\b|\bpricing\b|\bcost\b|بدائل|مقارنة|أفضل|سعر)/i;
+
+/** Bottom-of-funnel keywords ('X alternatives', 'X vs Y', 'best ...', pricing) where our site has no top-10 page. A keyword with no rank check is not a gap (unknown). */
+export function bofuGaps(rows: { keyword: string; checked: boolean; ownRank: number | null }[]): { keyword: string; kind: "alternatives" | "versus" | "best" | "pricing" }[] {
+  return rows.filter((r) => r.checked && (r.ownRank === null || r.ownRank > 10) && BOFU.test(r.keyword)).map((r) => ({
+    keyword: r.keyword,
+    kind: /alternatives?|بدائل/i.test(r.keyword) ? "alternatives" as const : /\bvs\.?\b|versus|مقارنة|compare|comparison/i.test(r.keyword) ? "versus" as const : /pricing|cost|سعر/i.test(r.keyword) ? "pricing" as const : "best" as const,
+  })).sort((a, b) => a.keyword.localeCompare(b.keyword));
+}

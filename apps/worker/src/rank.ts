@@ -1,4 +1,4 @@
-import { withTenant } from "@ddseo/db";
+import { withTenant, reserveBudget, settleBudget, releaseBudget, BudgetExceededError } from "@ddseo/db";
 import { putEvidence, type StorageProvider } from "@ddseo/shared";
 import type { SerpItem, SerpProvider, SerpQuery } from "@ddseo/providers";
 import type pg from "pg";
@@ -14,6 +14,8 @@ export interface RankDeps {
   depth?: number;
   priority?: "standard" | "live";
   pool?: pg.Pool;
+  /** Reserve against the org's monthly budget before each provider call (reservation → settle/release). Off in unit tests without a budget row. */
+  useBudget?: boolean;
 }
 
 const hostOf = (u: string) => new URL(u).hostname.replace(/^www\./, "");
@@ -41,8 +43,19 @@ export async function trackRanks(orgId: string, projectId: string, deps: RankDep
   for (const k of keywords) {
     const q: SerpQuery = { keyword: k.text, locationCode: location, languageCode: k.lang || market.lang, device: market.device, depth };
     if (spent + deps.serp.estimateUsd([q], priority) > cap) { skipped++; continue; }
-    const r = await deps.serp.fetch(q, priority);
+    let reservation: string | null = null;
+    if (deps.useBudget) {
+      try { reservation = await reserveBudget(orgId, deps.serp.estimateUsd([q], priority), { pool: deps.pool }); }
+      catch (e) { if (e instanceof BudgetExceededError) { skipped += keywords.length - checked - skipped; break; } throw e; }
+    }
+    let r;
+    try { r = await deps.serp.fetch(q, priority); }
+    catch (e) { if (reservation) await releaseBudget(orgId, reservation, { pool: deps.pool }); throw e; }
     spent += r.costUsd;
+    if (reservation) {
+      if (r.costUsd > 0) await settleBudget(orgId, reservation, { provider: "dataforseo", unit: r.endpoint, quantity: 1, costUsd: r.costUsd, chargeRef: r.chargeRef, pool: deps.pool });
+      else await releaseBudget(orgId, reservation, { pool: deps.pool });
+    }
     let evidenceId: string | null = null;
     if (r.status === "ok" && r.data && deps.storage) {
       const ref = await putEvidence(deps.storage, new TextEncoder().encode(JSON.stringify(r.data)), "application/json", { retainDays: 365 });
@@ -57,7 +70,7 @@ export async function trackRanks(orgId: string, projectId: string, deps: RankDep
         `INSERT INTO observations (org_id, project_id, subject_type, subject_id, info_class, source, method, methodology, observed_at, geo, lang, device_or_surface, source_version, status, value, evidence_id)
          VALUES ($1,$2,'keyword_rank',$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15)`,
         [orgId, projectId, k.text, r.infoClass, r.source, r.method, r.methodology, r.observedAt, market.country, k.lang || market.lang, market.device, r.chargeRef, r.status, value === null ? null : JSON.stringify(value), evidenceId]);
-      if (r.costUsd > 0 && r.chargeRef) {
+      if (!reservation && r.costUsd > 0 && r.chargeRef) {
         await db.query("INSERT INTO usage_ledger (org_id, provider, unit, quantity, cost_usd, provider_charge_ref) VALUES ($1,'dataforseo',$2,1,$3,$4) ON CONFLICT (provider, provider_charge_ref) DO NOTHING",
           [orgId, r.endpoint, r.costUsd, r.chargeRef]);
       }

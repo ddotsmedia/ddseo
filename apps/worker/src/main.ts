@@ -17,7 +17,7 @@ const collector = googleCfg && process.env.TOKEN_ENC_KEY ? startCollectWorker({ 
 if (!collector) console.warn(JSON.stringify({ level: "warn", msg: "collect.disabled", reason: "GOOGLE_CLIENT_ID/SECRET/REDIRECT_URI or TOKEN_ENC_KEY not set" }));
 collector?.on("failed", (job, e) => console.error(JSON.stringify({ level: "error", msg: "collect.failed", job: job?.id, err: e.message })));
 const { DFS_LOGIN, DFS_PASSWORD } = process.env;
-const ranker = DFS_LOGIN && DFS_PASSWORD ? startRankWorker({ serp: new DataForSeoSerp({ login: DFS_LOGIN, password: DFS_PASSWORD }), storage: storageFromEnv(), maxUsd: Number(process.env.RANK_MAX_USD_PER_RUN ?? 1) }) : null;
+const ranker = DFS_LOGIN && DFS_PASSWORD ? startRankWorker({ serp: new DataForSeoSerp({ login: DFS_LOGIN, password: DFS_PASSWORD }), storage: storageFromEnv(), maxUsd: Number(process.env.RANK_MAX_USD_PER_RUN ?? 1), useBudget: process.env.USE_BUDGET !== "0" }) : null;
 if (!ranker) console.warn(JSON.stringify({ level: "warn", msg: "rank.disabled", reason: "DFS_LOGIN/DFS_PASSWORD not set" }));
 ranker?.on("failed", (job, e) => console.error(JSON.stringify({ level: "error", msg: "rank.failed", job: job?.id, err: e.message })));
 console.log(JSON.stringify({ level: "info", msg: "worker.started", role, collect: !!collector, rank: !!ranker }));
