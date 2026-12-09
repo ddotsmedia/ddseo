@@ -1,0 +1,7 @@
+{"status_code":20000,"tasks":[{"id":"fx-serp-1","status_code":20000,"cost":0.002,"result":[{"items":[
+ {"type":"ai_overview","rank_absolute":1,"title":"Dubai SEO overview","references":[{"url":"https://a.test/guide","domain":"a.test"},{"url":"https://other.test/x","domain":"other.test"}]},
+ {"type":"featured_snippet","rank_absolute":2,"url":"https://rival.test/seo","domain":"rival.test","title":"What is SEO"},
+ {"type":"people_also_ask","rank_absolute":3,"items":[{"type":"people_also_ask_element","title":"How much does SEO cost in Dubai?","expanded_element":[{"url":"https://a.test/pricing","domain":"a.test"}]},{"type":"people_also_ask_element","title":"Is SEO worth it?","expanded_element":[{"url":"https://rival.test/worth","domain":"rival.test"}]}]},
+ {"type":"organic","rank_absolute":4,"url":"https://a.test/guide","domain":"a.test","title":"Guide"},
+ {"type":"paid","rank_absolute":1,"url":"https://a.test/lp","domain":"a.test","title":"Ad"}
+]}]}]}

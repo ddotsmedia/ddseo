@@ -5,7 +5,8 @@ const BASE = "https://api.dataforseo.com/v3";
 const DFS_OK = 20000;
 
 type Fetch = typeof fetch;
-interface DfsTask { id?: string; status_code: number; cost?: number; result?: { items?: { type: string; rank_absolute?: number; url?: string; domain?: string; title?: string }[] }[] | null }
+interface DfsRawItem { type: string; rank_absolute?: number; url?: string; domain?: string; title?: string; references?: { url?: string; domain?: string }[]; items?: { title?: string; expanded_element?: { url?: string; domain?: string }[] }[] }
+interface DfsTask { id?: string; status_code: number; cost?: number; result?: { items?: DfsRawItem[] }[] | null }
 interface DfsBody { status_code: number; cost?: number; tasks?: DfsTask[] }
 
 /** DataForSEO Google organic SERP. Credentials come from env at construction; fetch is injected so tests never go online. */
@@ -26,8 +27,15 @@ export class DataForSeoSerp implements SerpProvider {
   private items(t: DfsTask): SerpItem[] | null {
     const items = t.result?.[0]?.items;
     if (!items) return null;
-    return items.filter((i) => i.url && i.domain && typeof i.rank_absolute === "number")
-      .map((i) => ({ rank: i.rank_absolute!, url: i.url!, domain: i.domain!, type: i.type, ...(i.title ? { title: i.title } : {}) }));
+    const out: SerpItem[] = [];
+    for (const i of items) {
+      if (typeof i.rank_absolute !== "number") continue;
+      // SERP feature blocks are kept as pseudo-items so visibility can be computed later from the stored evidence.
+      if (i.type === "ai_overview") out.push({ rank: i.rank_absolute, url: "", domain: "", type: "ai_overview", ...(i.title ? { title: i.title } : {}), sources: (i.references ?? []).filter((r) => r.url && r.domain).map((r) => ({ url: r.url!, domain: r.domain! })) });
+      else if (i.type === "people_also_ask") for (const e of i.items ?? []) out.push({ rank: i.rank_absolute, url: "", domain: "", type: "people_also_ask", ...(e.title ? { title: e.title } : {}), sources: (e.expanded_element ?? []).filter((r) => r.url && r.domain).map((r) => ({ url: r.url!, domain: r.domain! })) });
+      else if (i.url && i.domain) out.push({ rank: i.rank_absolute, url: i.url, domain: i.domain, type: i.type, ...(i.title ? { title: i.title } : {}) });
+    }
+    return out;
   }
 
   /** Live (priority) call: one request, result inline. */

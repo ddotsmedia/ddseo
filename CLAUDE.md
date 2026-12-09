@@ -46,3 +46,6 @@ Haiku: features, rules, tests, migrations, UI. Sonnet: architecture, security/au
 ## Public repo rule (until owner makes it private after first deploy)
 - Never commit secrets, keys, tokens, .env files, SSH details, other projects' names/ports, or customer data. Secrets only in GitHub Secrets / server .env.
 - Before every push: `git diff --cached` scan for key patterns (sk_, AKIA, BEGIN PRIVATE KEY, password=, token=); detailed server output stays in docs/private/ (gitignored).
+
+## Owner testing guide
+- Keep docs/TESTING.md current: after each task that adds a visible feature, append a numbered manual test (page URL on http://localhost:3010, what to click, what the owner should see, which key it needs or "works without keys"). Mark features that run on stubs as "stub data until <KEY> is added".

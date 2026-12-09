@@ -1,0 +1,5 @@
+{"status_code":20000,"tasks":[{"id":"fx-trends-1","status_code":20000,"cost":0.009,"result":[{"items":[{"type":"google_trends_graph","keywords":["seo dubai"],"data":[
+ {"date_from":"2026-09-01","date_to":"2026-09-07","timestamp":1788220800,"values":[40]},
+ {"date_from":"2026-09-08","date_to":"2026-09-14","timestamp":1788825600,"values":[55]},
+ {"date_from":"2026-09-15","date_to":"2026-09-21","timestamp":1789430400,"values":[null]},
+ {"date_from":"2026-09-22","date_to":"2026-09-28","timestamp":1790035200,"values":[70]}]}]}]}]}

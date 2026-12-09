@@ -16,7 +16,7 @@ export interface ProviderResult<T> {
 }
 
 export interface SerpQuery { keyword: string; locationCode: number; languageCode: string; device: "desktop" | "mobile"; depth: number }
-export interface SerpItem { rank: number; url: string; domain: string; type: string; title?: string }
+export interface SerpItem { rank: number; url: string; domain: string; type: string; title?: string; sources?: { url: string; domain: string }[] }
 export interface SerpProvider { estimateUsd(q: SerpQuery[], priority: "standard" | "live"): number; fetch(q: SerpQuery, priority: "standard" | "live"): Promise<ProviderResult<SerpItem[]>> }
 
 export interface AiAnswerQuery { prompt: string; surface: "chatgpt" | "gemini" | "claude" | "perplexity"; method: "ai_interface" | "ai_model_api"; locationCode?: number; languageCode: string }
@@ -34,3 +34,4 @@ export * from "./tokens.js";
 export * from "./indexnow.js";
 export * from "./bing.js";
 export * from "./dataforseo.js";
+export * from "./dataforseo-labs.js";
