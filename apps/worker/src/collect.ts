@@ -1,6 +1,6 @@
 import { withTenant, type Db } from "@ddseo/db";
 import {
-  GoogleApiError, GoogleAuthError, ga4RunReport, gscSearchAnalytics, openTokens, refreshTokens, sealTokens,
+  GoogleApiError, GoogleAuthError, ga4RunReport, urlInspect, gscSearchAnalytics, openTokens, refreshTokens, sealTokens,
   type FetchFn, type GoogleConfig,
 } from "@ddseo/providers";
 import { ObservationInput, AI_REFERRAL_RULE, classifyAiReferral, type ObservationStatus } from "@ddseo/shared";
@@ -98,6 +98,41 @@ function ga4Observations(projectId: string, property: string, end: string, repor
   });
 }
 
+/** Priority pages from goals that are on the project's host and were not inspected in the last 24 hours. */
+export async function priorityUrlsToInspect(db: Db, projectId: string): Promise<string[]> {
+  const { rows } = await db.query<{ root_url: string; priority_pages: string[] }>(
+    "SELECT p.root_url, coalesce(array_agg(u) FILTER (WHERE u IS NOT NULL), '{}') AS priority_pages FROM projects p LEFT JOIN goals g ON g.project_id = p.id LEFT JOIN LATERAL unnest(g.priority_pages) AS u ON true WHERE p.id = $1 GROUP BY p.root_url", [projectId]);
+  const row = rows[0];
+  if (!row) return [];
+  const host = new URL(row.root_url).host.replace(/^www\./, "");
+  const onHost = [...new Set(row.priority_pages)].filter((u) => { try { return new URL(u).host.replace(/^www\./, "") === host; } catch { return false; } });
+  const recent = await db.query<{ subject_id: string }>(
+    "SELECT DISTINCT subject_id FROM observations WHERE project_id = $1 AND subject_type = 'gsc_url_inspection' AND observed_at > now() - interval '24 hours'", [projectId]);
+  const done = new Set(recent.rows.map((r) => r.subject_id));
+  return onHost.filter((u) => !done.has(u));
+}
+
+/**
+ * URL Inspection for priority pages. Quota-aware: at most GSC_INSPECT_PER_RUN per run (default 50); a 429 stops the run
+ * and the remaining URLs are simply not recorded, so the next run picks them up. Failures never become zeros.
+ */
+export async function inspectPriorityPages(site: string, urls: string[], token: string, fetchFn: FetchFn, projectId: string, now: Date): Promise<NewObs[]> {
+  const cap = Number(process.env.GSC_INSPECT_PER_RUN ?? 50);
+  const base = { projectId, infoClass: "connected" as const, source: "gsc", method: "connector_api" as const, sourceVersion: "searchconsole-v1", subjectType: "gsc_url_inspection", observedAt: now };
+  const rows: NewObs[] = [];
+  for (const url of urls.slice(0, cap)) {
+    try {
+      const r = await urlInspect(token, site, url, fetchFn);
+      rows.push({ ...base, subjectId: url, status: r ? "ok" : "no_data", value: r ? { verdict: r.verdict ?? null, coverage_state: r.coverageState ?? null, indexing_state: r.indexingState ?? null, robots_txt_state: r.robotsTxtState ?? null, page_fetch_state: r.pageFetchState ?? null, last_crawl_time: r.lastCrawlTime ?? null, google_canonical: r.googleCanonical ?? null, user_canonical: r.userCanonical ?? null } : null });
+    } catch (e) {
+      if (e instanceof GoogleApiError && e.status === 429) break;   // quota: stop, do not record this URL
+      if (e instanceof GoogleApiError) rows.push({ ...base, subjectId: url, status: "failed", value: null });
+      else throw e;
+    }
+  }
+  return rows;
+}
+
 /** Collects GSC and GA4 data for every property selected on a Google connector, as `connected` observations. */
 export async function collectGoogle(orgId: string, connectorId: string, deps: CollectDeps, o: { days?: number } = {}): Promise<CollectResult> {
   const fetchFn = deps.fetchFn ?? fetch;
@@ -135,6 +170,8 @@ export async function collectGoogle(orgId: string, connectorId: string, deps: Co
         const byDate = await gscSearchAnalytics(token, p.external_id, { startDate: gscStart, endDate: gscEnd, dimensions: ["date"] }, fetchFn);
         const byPage = await gscSearchAnalytics(token, p.external_id, { startDate: gscStart, endDate: gscEnd, dimensions: ["page"], rowLimit: 1000 }, fetchFn);
         await record(gscObservations(conn.project_id, p.external_id, gscStart, gscEnd, byDate, byPage));
+        const toInspect = await t((db) => priorityUrlsToInspect(db, conn.project_id));
+        if (toInspect.length) await record(await inspectPriorityPages(p.external_id, toInspect, token, fetchFn, conn.project_id, now));
       } else {
         const report = await ga4RunReport(token, p.external_id, { startDate: ga4Start, endDate: ga4End, dimensions: ["date"], metrics: ["sessions", "totalUsers", "engagedSessions", "keyEvents", "purchaseRevenue"] }, fetchFn);
         await record(ga4Observations(conn.project_id, p.external_id, ga4End, report));

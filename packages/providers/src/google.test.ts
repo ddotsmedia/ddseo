@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { buildAuthUrl, exchangeCode, refreshTokens, revokeToken, gscSearchAnalytics, ga4RunReport, GoogleAuthError, GoogleApiError, googleConfigFromEnv, type GoogleConfig } from "./google.js";
+import { urlInspect, buildAuthUrl, exchangeCode, refreshTokens, revokeToken, gscSearchAnalytics, ga4RunReport, GoogleAuthError, GoogleApiError, googleConfigFromEnv, type GoogleConfig } from "./google.js";
 
 const cfg: GoogleConfig = { clientId: "cid", clientSecret: "sec", redirectUri: "https://app.example/cb" };
 const json = (status: number, body: unknown) => async () => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
@@ -60,5 +60,20 @@ describe("google data APIs", () => {
     await expect(gscSearchAnalytics("t", "s", { startDate: "a", endDate: "b", dimensions: ["date"] }, json(401, {}) as never)).rejects.toMatchObject({ reason: "unauthorized" });
     await expect(ga4RunReport("t", "123", { startDate: "a", endDate: "b", dimensions: ["date"], metrics: ["sessions"] }, json(403, {}) as never)).rejects.toMatchObject({ reason: "forbidden" });
     await expect(ga4RunReport("t", "123", { startDate: "a", endDate: "b", dimensions: ["date"], metrics: ["sessions"] }, json(500, {}) as never)).rejects.toBeInstanceOf(GoogleApiError);
+  });
+});
+
+describe("url inspection", () => {
+  it("returns index status and Google's reason for one URL", async () => {
+    let sent = "";
+    const f = (async (u: string, init?: RequestInit) => { sent = `${u} ${String(init?.body)}`; return new Response(JSON.stringify({ inspectionResult: { indexStatusResult: { verdict: "NEUTRAL", coverageState: "Crawled - currently not indexed", lastCrawlTime: "2026-12-08T10:00:00Z" } } }), { status: 200 }); }) as never;
+    const r = await urlInspect("tok", "sc-domain:site.test", "https://site.test/a", f);
+    expect(r?.coverageState).toBe("Crawled - currently not indexed");
+    expect(sent).toContain("searchconsole.googleapis.com/v1/urlInspection/index:inspect");
+    expect(sent).toContain("https://site.test/a");
+  });
+  it("returns null without a result, and passes quota errors up", async () => {
+    expect(await urlInspect("t", "s", "https://s/x", json(200, {}) as never)).toBeNull();
+    await expect(urlInspect("t", "s", "https://s/x", json(429, {}) as never)).rejects.toMatchObject({ status: 429 });
   });
 });

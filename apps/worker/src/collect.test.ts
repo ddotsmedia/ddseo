@@ -21,6 +21,8 @@ d("Google collectors: GSC + GA4 as connected observations", () => {
   let gscRows: unknown = { rows: [{ keys: ["2026-12-05"], clicks: 10, impressions: 200, ctr: 0.05, position: 8.5 }, { keys: ["2026-12-06"], clicks: 12, impressions: 210, ctr: 0.057, position: 8.1 }] };
   let pageRows: unknown = { rows: [{ keys: ["https://site.test/a"], clicks: 7, impressions: 90, ctr: 0.078, position: 4.2 }] };
   let ga4Status = 200;
+  let inspectStatus = 200;
+  let inspectCalls: string[] = [];
   let ga4Empty = false;
   let sourceRows: unknown[] | null = [
     { dimensionValues: [{ value: "chatgpt.com" }], metricValues: [{ value: "7" }, { value: "1" }, { value: "0" }] },
@@ -34,6 +36,11 @@ d("Google collectors: GSC + GA4 as connected observations", () => {
     if (u.includes("searchAnalytics")) {
       const dims = JSON.parse(String(init?.body)).dimensions as string[];
       return new Response(JSON.stringify(dims[0] === "date" ? gscRows : pageRows), { status: 200 });
+    }
+    if (u.includes("urlInspection")) {
+      inspectCalls.push(JSON.parse(String(init?.body)).inspectionUrl);
+      if (inspectStatus !== 200) return new Response("{}", { status: inspectStatus });
+      return new Response(JSON.stringify({ inspectionResult: { indexStatusResult: { verdict: "NEUTRAL", coverageState: "Crawled - currently not indexed", robotsTxtState: "ALLOWED" } } }), { status: 200 });
     }
     if (u.includes(":runReport")) {
       if (ga4Status !== 200) return new Response("{}", { status: ga4Status });
@@ -163,6 +170,36 @@ d("Google collectors: GSC + GA4 as connected observations", () => {
     expect((await obs(orgId, proj4, "gsc")).some((o) => o.status === "ok")).toBe(true);
     const [c] = await q(orgId, "SELECT status FROM connectors WHERE id = $1", [id]);
     expect(c.status).toBe("connected");
+  });
+
+  it("URL inspection: priority pages on the host only, once per 24 hours, and a quota 429 records nothing for the rest", async () => {
+    const pid = await withTenant(orgId, async (db) => {
+      const id = await createProject(db, orgId, "inspect", "https://insp.test/");
+      await db.query("INSERT INTO goals (org_id, project_id, description, priority_pages) VALUES ($1,$2,'leads',$3)", [orgId, id, ["https://insp.test/a", "https://insp.test/b", "https://other.test/c"]]);
+      return id;
+    }, pool);
+    const connId = await mkConnector(orgId, pid);
+    inspectCalls = [];
+    await collectGoogle(orgId, connId, deps());
+    expect(inspectCalls.sort()).toEqual(["https://insp.test/a", "https://insp.test/b"]);
+    const rows = await q(orgId, "SELECT subject_id, status, value FROM observations WHERE project_id = $1 AND subject_type = 'gsc_url_inspection' ORDER BY subject_id", [pid]);
+    expect(rows.map((r) => r.subject_id)).toEqual(["https://insp.test/a", "https://insp.test/b"]);
+    expect(rows[0]!.value).toMatchObject({ verdict: "NEUTRAL", coverage_state: "Crawled - currently not indexed", robots_txt_state: "ALLOWED" });
+
+    inspectCalls = [];
+    await collectGoogle(orgId, connId, deps());
+    expect(inspectCalls).toEqual([]);                          // deduped inside 24 hours
+
+    const pid2 = await withTenant(orgId, async (db) => {
+      const id = await createProject(db, orgId, "quota", "https://quota.test/");
+      await db.query("INSERT INTO goals (org_id, project_id, description, priority_pages) VALUES ($1,$2,'leads',$3)", [orgId, id, ["https://quota.test/a", "https://quota.test/b"]]);
+      return id;
+    }, pool);
+    const conn2 = await mkConnector(orgId, pid2);
+    inspectStatus = 429;
+    await collectGoogle(orgId, conn2, deps());
+    inspectStatus = 200;
+    expect(await q(orgId, "SELECT 1 FROM observations WHERE project_id = $1 AND subject_type = 'gsc_url_inspection'", [pid2])).toEqual([]);
   });
 
   it("tenant isolation: another org can neither collect through nor see this connector's data", async () => {

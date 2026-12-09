@@ -107,3 +107,24 @@ export async function ga4RunReport(accessToken: string, propertyId: string, q: G
     limit: q.limit ?? 10000,
   }, fetchFn);
 }
+
+export interface UrlInspection {
+  verdict?: string;            // PASS | PARTIAL | FAIL | NEUTRAL | VERDICT_UNSPECIFIED
+  coverageState?: string;      // e.g. "Submitted and indexed", "Crawled - currently not indexed"
+  indexingState?: string;
+  robotsTxtState?: string;
+  pageFetchState?: string;
+  lastCrawlTime?: string;
+  googleCanonical?: string;
+  userCanonical?: string;
+}
+
+/**
+ * URL Inspection: index status and Google's stated reason for one URL in a verified property.
+ * Returns null when Google reports no inspection result. Quota errors surface as GoogleApiError(429).
+ */
+export async function urlInspect(accessToken: string, siteUrl: string, inspectionUrl: string, fetchFn: FetchFn = fetch): Promise<UrlInspection | null> {
+  const out = await apiPost<{ inspectionResult?: { indexStatusResult?: UrlInspection } }>(
+    "https://searchconsole.googleapis.com/v1/urlInspection/index:inspect", accessToken, { inspectionUrl, siteUrl }, fetchFn);
+  return out.inspectionResult?.indexStatusResult ?? null;
+}
