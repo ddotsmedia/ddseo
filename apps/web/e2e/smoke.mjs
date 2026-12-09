@@ -22,7 +22,7 @@ await page.goto(`${BASE}/en/site-health`);
 await page.waitForURL(/\/en\/welcome/);
 ok(true, "private pages still redirect signed-out visitors");
 // Free licence request (dev: no mail provider, link returned) -> verified key shown once. The key is revoked at the end.
-const lemail = `smoke-${Date.now().toString(36)}@ddseo-smoke.test`;
+const lemail = `smoke@${Date.now().toString(36)}.ddseo-smoke.test`;   // unique company domain per run (one licence per company)
 await page.goto(`${BASE}/en/request-licence`);
 await page.fill('input[name="email"]', lemail);
 await page.click('button:has-text("Send confirmation email")');
@@ -68,10 +68,19 @@ await page.screenshot({ path: OUT + "4-finding.png", fullPage: true });
 await page.goto(`${BASE}/en/actions`);
 ok((await page.locator("tbody tr").count()) > 0, "Actions list has rows");
 await page.screenshot({ path: OUT + "5-actions.png", fullPage: true });
-for (const p of ["licence", "admin", "keywords", "setup", "projects", "settings", "reports", "geo", "modules/local-seo"]) {
+for (const p of ["licence", "admin", "keywords", "setup", "projects", "settings", "reports", "geo", "brand", "modules/local-seo"]) {
   const r = await page.goto(`${BASE}/en/${p}`);
   ok(r.status() === 200 && (await page.innerText("main")).length > 20, `/en/${p} is not blank`);
 }
+// Brand page: prompt templates work without saving anything.
+await page.goto(`${BASE}/en/brand`);
+await page.fill('form:has-text("Prompt ideas") input[name="category"]', "accounting software");
+await page.fill('form:has-text("Prompt ideas") input[name="audience"]', "small businesses");
+await page.click('button:has-text("Generate prompts")');
+await page.waitForSelector("text=accounting software");
+ok((await page.locator('form:has-text("Prompt ideas") li').count()) >= 3, "brand page generates best-X-for-Y prompt ideas");
+await page.goto(`${BASE}/en/geo`);
+ok((await page.innerText("main")).includes("Brand facts"), "GEO links to brand facts");
 // Projects: create -> Overview of the new project, duplicate blocked, rename, archive (confirm dialog). Always cleans up.
 const pname = `suqly-smoke-${Date.now().toString(36)}`;
 let createdId = null;

@@ -1,5 +1,7 @@
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import { apiGet, resolveCtx } from "@/lib/api";
+import Link from "next/link";
+import { Insights } from "./insights";
 import { AddCohort, CollectButton, CorrectButton } from "./geo-forms";
 
 type Cohort = { id: string; name: string; version: number; lang: string; region: string; prompts: number; aliases: string[]; last_collected: string | null };
@@ -30,6 +32,7 @@ export default async function Geo({ params }: { params: Promise<{ locale: string
     <section className="grid gap-6">
       <h1 className="text-2xl font-semibold">{t("title")}</h1>
       <p className="text-sm text-[var(--muted)]">{t("intro")}</p>
+      <p className="text-sm"><Link href={`/${locale}/brand`} className="text-[var(--accent)] underline">{locale === "ar" ? "حقائق العلامة وJSON-LD وأفكار الأسئلة" : "Brand facts, JSON-LD and prompt ideas"}</Link></p>
       {detail.length === 0 && <p className="card text-[var(--muted)]">{t("empty")}</p>}
       {detail.map(({ c, m, a }) => (
         <div key={c.id} className="card grid gap-3">
@@ -50,6 +53,7 @@ export default async function Geo({ params }: { params: Promise<{ locale: string
               ))}</tbody>
             </table><p className="mt-1 text-xs text-[var(--muted)]">{t("separate")}</p></div>
           ) : <p className="text-sm text-[var(--muted)]">{t("noAnswers")}</p>}
+          <Insights org={org} cohort={c.id} locale={locale} />
           {a.ok && a.data.filter((x) => x.status === "ok").length > 0 && (
             <details><summary className="cursor-pointer text-sm text-[var(--accent)]">{t("answers")}</summary>
               <ul className="mt-2 grid gap-2 text-sm">{a.data.filter((x) => x.status === "ok").slice(0, 20).map((x) => {

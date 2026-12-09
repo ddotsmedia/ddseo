@@ -24,3 +24,10 @@ export async function get(path: string, orgId?: string): Promise<any> {
 export function setCtx(org: string, project: string) {
   document.cookie = `ddseo_ctx=${org}:${project}; path=/; max-age=31536000; samesite=lax`;
 }
+export async function put(path: string, orgId: string, body?: unknown): Promise<{ ok: boolean; status: number; data?: any; error?: string }> {
+  try {
+    const res = await fetch(path, { method: "PUT", credentials: "include", headers: { "content-type": "application/json", "x-org-id": orgId }, body: JSON.stringify(body ?? {}) });
+    const data = await res.json().catch(() => undefined);
+    return { ok: res.ok, status: res.status, data, error: res.ok ? undefined : describeError(res.status, data) };
+  } catch { return { ok: false, status: 0, error: "Could not reach the server. Try again shortly." }; }
+}

@@ -24,3 +24,8 @@ Start everything with `pnpm local`, then open http://localhost:3010. Demo user: 
 
 ## Automated
 `pnpm test` (unit + API + worker). `node apps/web/e2e/smoke.mjs` (browser smoke, needs `pnpm local` running; it cleans up what it creates).
+
+## GEO and brand (signed in)
+17. **GEO insights** — `/en/geo`, open a cohort's "Insights" (needs collected answers; stub data until `DFS_LOGIN`/`DFS_PASSWORD`): who AI answers cite (yours / competitors / other), citation gaps, buyer-journey coverage per stage (`—` = no answers, not 0%), and fact checks. Fact checks are candidates for review, not verdicts.
+18. **Brand facts** — `/en/brand` (link on the GEO page): enter your confirmed facts and Save. sameAs problems show in amber. "Generate draft" shows JSON-LD and llms.txt built only from what you entered; nothing is published. Works without keys.
+19. **Prompt ideas** — same page: category + audience (+ city, language) → "best X for Y" prompts you can paste into a cohort. Works without keys.
