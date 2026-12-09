@@ -9,3 +9,4 @@ export * from "./aeo.js";
 export * from "./extraction.js";
 export * from "./geo.js";
 export * from "./passages.js";
+export * from "./licence.js";

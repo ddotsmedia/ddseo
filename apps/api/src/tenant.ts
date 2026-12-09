@@ -3,6 +3,7 @@ import { Reflector } from "@nestjs/core";
 import { fromNodeHeaders } from "better-auth/node";
 import { withTenant } from "@ddseo/db";
 import type pg from "pg";
+import { licenceState } from "@ddseo/shared";
 import type { Auth } from "./auth.js";
 
 export const AUTH = Symbol("AUTH");
@@ -36,6 +37,12 @@ export class TenantGuard implements CanActivate {
     const { rows } = await withTenant(orgId, (db) => db.query<{ role: Role }>("SELECT role FROM memberships WHERE org_id = $1 AND user_id = $2", [orgId, req.userId]), this.pool);
     const role = rows[0]?.role;
     if (!role) throw new ForbiddenException();
+    // An expired, suspended or revoked licence makes the workspace read-only (renewal requests stay possible).
+    if (!["GET", "HEAD", "OPTIONS"].includes(req.method) && !String(req.path).endsWith("/licence/request-renewal")) {
+      const lic = (await this.pool.query("SELECT status, suspended, redeemed_at, expires_at FROM licences WHERE redeemed_org = $1 AND status = 'redeemed'", [orgId])).rows[0];
+      const s = licenceState(lic).state;
+      if (s === "expired" || s === "suspended" || (s === "none" && process.env.REQUIRE_LICENCE === "1")) throw new ForbiddenException({ statusCode: 403, message: s === "none" ? "A licence is required to make changes." : "Your licence is not active: the workspace is read-only.", code: "licence_inactive" });
+    }
     const allowed = this.reflector.getAllAndOverride<Role[] | undefined>("roles", [ctx.getHandler(), ctx.getClass()]);
     if (allowed && !allowed.includes(role)) throw new ForbiddenException();
     req.tenant = { orgId, userId: req.userId, role } satisfies TenantCtx;

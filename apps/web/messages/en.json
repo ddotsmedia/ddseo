@@ -95,7 +95,8 @@
     "projects": "Projects",
     "user": "Account",
     "setup": "Setup checklist",
-    "keywords": "Keywords"
+    "keywords": "Keywords",
+    "licence": "Licence"
   },
   "modules": {
     "seo": "SEO Intelligence",
@@ -382,5 +383,64 @@
     "create": "Create cohort",
     "created": "Cohort created.",
     "createFailed": "Could not create the cohort."
+  },
+  "licenceUi": {
+    "title": "Licence",
+    "state": {
+      "none": "No licence",
+      "unused": "Not redeemed",
+      "active": "Active",
+      "expired": "Expired (read-only)",
+      "suspended": "Suspended (read-only)",
+      "revoked": "Revoked"
+    },
+    "daysLeft": "{n} days left",
+    "expires": "expires {date}",
+    "readOnly": "The workspace is read-only. Data is kept until {date}.",
+    "requestRenewal": "Request renewal",
+    "renewalSent": "Renewal request sent.",
+    "limits": "Monthly limits",
+    "limit": {
+      "projects": "Projects",
+      "crawledPagesPerMonth": "Crawled pages",
+      "trackedKeywords": "Tracked keywords",
+      "aiPrompts": "AI prompts",
+      "providerSpendAedPerMonth": "Provider spend (AED)"
+    },
+    "redeem": "Redeem a licence key",
+    "key": "Licence key",
+    "redeemBtn": "Redeem",
+    "redeemed": "Licence activated.",
+    "redeemFailed": "Could not redeem the key."
+  },
+  "adminUi": {
+    "title": "Licence admin",
+    "notAdmin": "This page is for platform admins only.",
+    "state": {
+      "unused": "Unused",
+      "active": "Active",
+      "expired": "Expired",
+      "revoked": "Revoked",
+      "suspended": "Suspended"
+    },
+    "create": "Create licence keys",
+    "count": "How many",
+    "batch": "Batch name",
+    "bindEmail": "Bind to email (optional, single key)",
+    "bindDomain": "Bind to company domain (optional)",
+    "generate": "Generate",
+    "failed": "Could not create keys.",
+    "shownOnce": "Keys are shown once. Copy or download them now.",
+    "csv": "Download CSV",
+    "key": "Key",
+    "status": "Status",
+    "workspace": "Workspace",
+    "daysLeft": "Days left",
+    "extend": "+30 days",
+    "suspend": "Suspend",
+    "unsuspend": "Unsuspend",
+    "revoke": "Revoke",
+    "confirmRevoke": "Revoke this licence?",
+    "renewalAsked": "renewal requested"
   }
 }

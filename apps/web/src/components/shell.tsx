@@ -23,6 +23,7 @@ export async function Shell({ locale, children }: { locale: string; children: Re
       <Link className={item} href={L("/setup")}>{t("shell.setup")}</Link>
       <Link className={item} href={L("/projects")}>{t("shell.projects")}</Link>
       <Link className={item} href={L("/reports")}>{t("shell.reports")}</Link>
+      <Link className={item} href={L("/licence")}>{t("shell.licence")}</Link>
       <Link className={item} href={L("/settings")}>{t("shell.settings")}</Link>
     </nav>
   );
