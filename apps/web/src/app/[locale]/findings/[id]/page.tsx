@@ -1,5 +1,5 @@
 import { getTranslations, setRequestLocale } from "next-intl/server";
-import { apiGet } from "@/lib/api";
+import { apiGet, resolveCtx } from "@/lib/api";
 
 type Finding = {
   id: string;
@@ -19,7 +19,7 @@ export default async function FindingDetail({
 }) {
   const { locale, id } = await params;
   setRequestLocale(locale);
-  const { org } = await searchParams;
+  const { org } = await resolveCtx(await searchParams);
   const t = await getTranslations("findingDetail");
   const ct = await getTranslations("common");
 

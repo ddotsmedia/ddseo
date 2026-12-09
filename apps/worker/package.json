@@ -9,7 +9,9 @@
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "vitest run --passWithNoTests",
     "start": "node dist/main.js",
-    "crawl": "node dist/cli.js"
+    "dev": "tsx watch --env-file=../../.env src/main.ts",
+    "crawl": "node dist/cli.js",
+    "seed": "tsx --env-file=../../.env src/seed.ts"
   },
   "dependencies": {
     "@ddseo/shared": "workspace:*",

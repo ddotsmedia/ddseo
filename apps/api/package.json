@@ -8,7 +8,8 @@
     "build": "tsc -p tsconfig.json",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "vitest run --passWithNoTests",
-    "start": "node dist/main.js"
+    "start": "node dist/main.js",
+    "dev": "tsx watch --env-file=../../.env src/main.ts"
   },
   "dependencies": {
     "@ddseo/audit-rules": "workspace:*",

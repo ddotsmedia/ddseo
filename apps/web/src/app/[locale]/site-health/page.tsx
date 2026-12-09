@@ -1,6 +1,6 @@
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import Link from "next/link";
-import { apiGet } from "@/lib/api";
+import { apiGet, resolveCtx } from "@/lib/api";
 
 type Finding = { id: string; title: string; severity: string; status: string; url?: string };
 
@@ -13,7 +13,7 @@ export default async function SiteHealth({
 }) {
   const { locale } = await params;
   setRequestLocale(locale);
-  const { org, project } = await searchParams;
+  const { org, project } = await resolveCtx(await searchParams);
   const t = await getTranslations("siteHealth");
   const ct = await getTranslations("common");
 

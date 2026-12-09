@@ -1,5 +1,5 @@
 import { getTranslations, setRequestLocale } from "next-intl/server";
-import { apiGet } from "@/lib/api";
+import { apiGet, resolveCtx } from "@/lib/api";
 
 type Action = { id: string; title: string; priority_score: number; status: string; assignee_id?: string | null };
 
@@ -12,7 +12,7 @@ export default async function Actions({
 }) {
   const { locale } = await params;
   setRequestLocale(locale);
-  const { org, project } = await searchParams;
+  const { org, project } = await resolveCtx(await searchParams);
   const t = await getTranslations("actions");
   const ct = await getTranslations("common");
 

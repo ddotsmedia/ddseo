@@ -1,5 +1,5 @@
 import { getTranslations, setRequestLocale } from "next-intl/server";
-import { apiGet } from "@/lib/api";
+import { apiGet, resolveCtx } from "@/lib/api";
 import { SampleBadge } from "@/components/sample-badge";
 
 type Overview = {
@@ -23,7 +23,7 @@ export default async function Overview({
 }) {
   const { locale } = await params;
   setRequestLocale(locale);
-  const { org, project } = await searchParams;
+  const { org, project } = await resolveCtx(await searchParams);
   const t = await getTranslations("overview");
   const ct = await getTranslations("common");
 

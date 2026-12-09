@@ -10,7 +10,8 @@
     "typecheck": "turbo run typecheck",
     "test": "turbo run test",
     "db:migrate": "pnpm --filter @ddseo/db migrate",
-    "crawl": "pnpm --filter @ddseo/worker crawl"
+    "crawl": "pnpm --filter @ddseo/worker crawl",
+    "local": "node scripts/local.mjs"
   },
   "devDependencies": {
     "@types/node": "^22.0.0",

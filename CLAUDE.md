@@ -42,3 +42,7 @@ Haiku: features, rules, tests, migrations, UI. Sonnet: architecture, security/au
 - Demo/sample data: `is_demo = true` and a visible "Sample data" badge.
 - A finding is resolved only when every affected URL and every URL its evidence depends on was re-crawled OK.
 - Crawler: never weaken ssrf.ts; `allowLoopbackForTesting` is tests-only.
+
+## Public repo rule (until owner makes it private after first deploy)
+- Never commit secrets, keys, tokens, .env files, SSH details, other projects' names/ports, or customer data. Secrets only in GitHub Secrets / server .env.
+- Before every push: `git diff --cached` scan for key patterns (sk_, AKIA, BEGIN PRIVATE KEY, password=, token=); detailed server output stays in docs/private/ (gitignored).

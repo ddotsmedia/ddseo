@@ -4,7 +4,7 @@ import { useState } from "react";
 import { useTranslations } from "next-intl";
 
 // Better Auth lives on the API (/api/auth/*). The base URL is public because the browser posts to it.
-const AUTH_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://127.0.0.1:3001";
+const AUTH_URL = ""; // same-origin: next.config rewrites /api/* to the API
 
 export default function SignIn() {
   const t = useTranslations("signIn");
@@ -23,7 +23,7 @@ export default function SignIn() {
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ email: form.get("email"), password: form.get("password") }),
       });
-      if (!res.ok) setError(true);
+      if (!res.ok) setError(true); else window.location.href = "/";
     } catch {
       setError(true);
     } finally {
