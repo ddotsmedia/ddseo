@@ -27,7 +27,8 @@ export async function runCrawlJob(orgId: string, runId: string, o: RunOptions = 
   if (stopped || summary.stoppedEarly) return { status: "interrupted", pages: summary.pagesCrawled, findings: 0 };
 
   const pages = await t((db) => loadPages(db, runId));
-  const findings = runAudit(pages, summary.sitemapUrls);
+  // robots.txt evidence from this crawl. External-link and TLS/http probes are not wired yet (need guarded fetch; see BLOCKERS).
+  const findings = runAudit(pages, summary.sitemapUrls, undefined, summary.robotsStatus, summary.robotsBlocked);
   await t(async (db) => {
     await persistFindings(db, orgId, run.project_id, runId, findings, new Set(pages.filter((p) => p.fetchStatus === "ok").map((p) => p.url)), summary.sitemapUrls.length > 0);
     await db.query("UPDATE crawl_runs SET status = 'completed', finished_at = now(), pages_crawled = $2, sitemap_urls = $3 WHERE id = $1",

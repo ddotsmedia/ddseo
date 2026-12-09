@@ -408,6 +408,50 @@ export const EXTRA_RULES: Rule[] = [
     }),
   },
   {
+    id: "answer-too-long", version: 1, severity: "low", confidence: 0.7, title: "Question headings whose first answer is over 60 words",
+    recommendation: "Give a direct answer in the first ~60 words under each question heading.",
+    check: (ctx) => [...ctx.pages.values()].filter((p) => indexableHtml(p) && p.signals.questionAnswerWords.some((n) => n > 60))
+      .map((p) => ({ url: p.url, detail: { longest: Math.max(...p.signals.questionAnswerWords) } })),
+  },
+  {
+    id: "visible-date-mismatch", version: 1, severity: "medium", confidence: 0.9, title: "Visible date differs from dateModified",
+    recommendation: "Keep the <time datetime> date equal to the JSON-LD dateModified (same calendar day).",
+    check: (ctx) => [...ctx.pages.values()].flatMap((p) => {
+      const dm = p.schemaBlocks.find((b) => b.dateModified)?.dateModified;
+      const shown = p.signals.timeDatetime;
+      if (!indexableHtml(p) || !dm || !shown) return [];
+      return dm.slice(0, 10) !== shown.slice(0, 10) ? [{ url: p.url, detail: { dateModified: dm, visible: shown } }] : [];
+    }),
+  },
+  {
+    id: "comparison-table-as-image", version: 1, severity: "low", confidence: 0.7, title: "Comparison tables delivered as images",
+    recommendation: "Publish comparison tables as HTML <table> so text is extractable.",
+    check: (ctx) => [...ctx.pages.values()].filter((p) => indexableHtml(p) && p.signals.tableImages > 0)
+      .map((p) => ({ url: p.url, detail: { images: p.signals.tableImages } })),
+  },
+  {
+    id: "http-not-redirected-to-https", version: 1, severity: "high", confidence: 0.9, title: "Plain http:// does not redirect to https://",
+    recommendation: "Redirect http:// to https:// with a 301 on every path.",
+    check: (ctx) => {
+      const start = startPage(ctx);
+      return start && ctx.probes?.httpRedirectsToHttps === false ? [{ url: start.url }] : [];
+    },
+  },
+  {
+    id: "ssl-expiry-soon", version: 1, severity: "medium", confidence: 1, title: "TLS certificate expires within 30 days",
+    recommendation: "Renew the certificate now and confirm automatic renewal works.",
+    check: (ctx) => {
+      const start = startPage(ctx);
+      const days = ctx.probes?.tlsDaysLeft;
+      return start && days != null && days < 30 ? [{ url: start.url, detail: { daysLeft: days } }] : [];
+    },
+  },
+  {
+    id: "summary-block-missing", version: 1, severity: "low", confidence: 0.6, title: "Article pages without a summary or key-takeaways block",
+    recommendation: "Add a short summary or key-takeaways block near the top. Heuristic: looks for summary, takeaway, tldr or key-points markup.",
+    check: (ctx) => [...ctx.pages.values()].filter((p) => indexableHtml(p) && isArticle(p) && !p.signals.summaryBlock).map((p) => ({ url: p.url })),
+  },
+  {
     id: "rss-feed-missing", version: 1, severity: "low", confidence: 0.8, title: "No RSS or Atom feed linked from the start page",
     recommendation: "Publish and link an RSS or Atom feed for content sites (presence only).",
     check: (ctx) => {

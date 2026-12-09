@@ -37,3 +37,5 @@ Updated at every sprint gate. Owner-confirmed requirements override the blueprin
 | 2026-12-09 | apps/web: no standalone output for now | Windows build hits EPERM on standalone symlinks; re-add in Dockerfile task (Linux) | Haiku S2 scaffold
 | 2026-12-09 | apps/web uses hand-styled components, not shadcn CLI | CLI is interactive; components added as needed | Haiku S2 scaffold
 | 2026-12-09 | Pure rules without fixture coverage are listed as UNIT_ONLY in rules.test.ts and tested with synthetic pages | Fixture-wide firing would be noisy | Haiku S2 rule pack
+| 2026-12-09 | 404 vs 410 not a rule | Choosing 410 for removed pages is a policy decision; soft-404 and sitemap-url-not-200 cover the detectable cases | Haiku S2 |
+| 2026-12-09 | Page signals persisted as jsonb columns (migration 0007), not new tables | Additive, one row per page, same tenant/RLS as crawl_pages | Haiku S2 |

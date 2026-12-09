@@ -5,7 +5,7 @@ export function emptySignals(): PageSignals {
   return {
     images: 0, imagesMissingAlt: 0, insecureResources: [], domNodes: 0, rssFeed: false, amphtml: null,
     authorSignal: false, policyLinks: { about: false, contact: false, privacy: false }, questionHeadings: 0, tables: 0, timeDatetime: null,
-    canonicalCount: 0, wordCount: 0, simhash: null,
+    canonicalCount: 0, wordCount: 0, simhash: null, questionAnswerWords: [], tableImages: 0, summaryBlock: false,
   };
 }
 
@@ -54,10 +54,11 @@ export function parseHtml(html: string, baseUrl: string) {
       const data = JSON.parse(raw);
       const items = Array.isArray(data) ? data : data?.["@graph"] ?? [data];
       const types = items.flatMap((i: any) => (i?.["@type"] ? [].concat(i["@type"]) : [])).map(String);
+      const dateModified: unknown = items.find((i: any) => ([] as any[]).concat(i?.["@type"] ?? []).some((t: string) => /^(Article|BlogPosting|NewsArticle)$/.test(t)))?.dateModified;
       const product: any = items.find((i: any) => ([] as any[]).concat(i?.["@type"] ?? []).includes("Product"));
       const offer = product ? ([] as any[]).concat(product.offers ?? [])[0] : undefined;
       schemaBlocks.push({
-        valid: true, types,
+        valid: true, types, ...(typeof dateModified === "string" ? { dateModified } : {}),
         ...(product ? {
           product: {
             offerComplete: !!(offer?.price != null && offer?.priceCurrency && offer?.availability),
@@ -111,6 +112,14 @@ export function parseHtml(html: string, baseUrl: string) {
     canonicalCount: $('link[rel="canonical"]').length,
     wordCount: textWords.length,
     simhash: simhash(textWords),
+    questionAnswerWords: $("h2, h3").toArray().flatMap((el) => {
+      const h = $(el);
+      if (!text(h.text()).endsWith("?")) return [];
+      const p = h.nextUntil("h1, h2, h3").filter("p").first();
+      return p.length ? [text(p.text()).split(" ").filter(Boolean).length] : [];
+    }),
+    tableImages: $("img[alt]").filter((_, el) => /table|comparison/i.test($(el).attr("alt") ?? "")).length,
+    summaryBlock: $('[class*="summary" i], [id*="summary" i], [class*="takeaway" i], [id*="tldr" i], [class*="key-points" i]').length > 0,
   };
   return {
     signals,

@@ -2,6 +2,17 @@ import { describe, it, expect } from "vitest";
 import { parseHtml } from "./parse.js";
 
 describe("page signals (presence and counts only)", () => {
+  it("measures answer length under question headings, table-as-image alts and dateModified", () => {
+    const article = { "@type": "BlogPosting", dateModified: "2026-12-01" };
+    const html = `<html><head><script type="application/ld+json">${JSON.stringify(article)}</script></head><body>` +
+      `<h2>What is GEO?</h2><p>${"word ".repeat(70).trim()}</p><h2>Plain heading</h2><p>x</p>` +
+      `<h3>Why?</h3><p>Short answer.</p><img src="/t.png" alt="Comparison table of plans"></body></html>`;
+    const parsed = parseHtml(html, "https://example.ae/post");
+    expect(parsed.signals.questionAnswerWords).toEqual([70, 2]);
+    expect(parsed.signals.tableImages).toBe(1);
+    expect(parsed.schemaBlocks[0]?.dateModified).toBe("2026-12-01");
+  });
+
   it("counts visible words (no scripts) and gives similar texts close simhashes", () => {
     const body = (extra: string) => `<html><head><script>var x = "lots of words here inside script";</script></head><body><p>${"alpha beta gamma delta epsilon zeta ".repeat(20)} ${extra}</p></body></html>`;
     const a = parseHtml(body("one"), "https://example.ae/a").signals;

@@ -7,3 +7,9 @@
 - 2026-12-09 S0 git init/push not run: repo not initialised in this workspace (no .git). Owner must allow git init + push (permission-gated). Blocks S1 CI check.
 - 2026-12-09 S0 secrets VPS_HOST/VPS_USER/VPS_SSH_KEY: no values supplied; not set. Needs owner-provided values (or gh secret set by owner).
 - 2026-12-09 git push: plain 'git push' hangs in this environment (Windows credential-manager prompt). Workaround used for the push: git -c credential.helper= -c 'credential.helper=!gh auth git-credential' push origin main (per command, no config change).
+- 2026-12-09 migration 0007_page_signals.sql: written, not applied or tested against Postgres (Docker daemon is down locally). Run `docker compose -f infra/compose/docker-compose.dev.yml up -d` then `pnpm db:migrate && pnpm test` before trusting the DB round-trip.
+- 2026-12-09 site probes (http->https redirect, TLS expiry) and external-link HEAD checks are implemented as pure/injected functions but NOT wired into the worker. Wiring needs them to go through guardedFetch / SSRF guard; direct tls/fetch to the project host would bypass ssrf.ts.
+- 2026-12-09 e2e (crawl -> finding -> action -> verified -> report): blocked on Docker daemon (not running locally).
+- 2026-12-09 prod compose ports for api/web: needs the VPS audit (S3, Sonnet) before ports are chosen.
+- 2026-12-09 302/307 alive >=3 crawls: needs crawl history storage; not built.
+- 2026-12-09 image sitemap check: not built (sitemap image:loc not parsed).

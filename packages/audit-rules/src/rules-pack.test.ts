@@ -3,11 +3,12 @@ import type { PageRecord } from "@ddseo/crawler";
 import { runAudit } from "./index.js";
 import { holdAiActions } from "./engine.js";
 import { classifyParam } from "./rules.js";
+import type { AuditContext } from "./types.js";
 
 const signals = (): PageRecord["signals"] => ({
   images: 0, imagesMissingAlt: 0, insecureResources: [], domNodes: 0, rssFeed: false, amphtml: null,
   authorSignal: false, policyLinks: { about: false, contact: false, privacy: false }, questionHeadings: 0, tables: 0, timeDatetime: null,
-  canonicalCount: 0, wordCount: 500, simhash: null,
+  canonicalCount: 0, wordCount: 500, simhash: null, questionAnswerWords: [], tableImages: 0, summaryBlock: false,
 });
 const article = [{ valid: true, types: ["BlogPosting"] }];
 
@@ -207,6 +208,28 @@ describe("S2 rule pack (synthetic pages)", () => {
     expect(hits([h], [], "hreflang-x-default-missing")).toEqual(["https://x.com/en"]);
     const pages = [page("https://www.x.com/a"), page("https://x.com/a"), page("https://x.com/b")];
     expect(hits(pages, [], "url-host-variant-duplicate")).toEqual(["https://www.x.com/a", "https://x.com/a"]);
+  });
+
+  it("answer-too-long, visible-date-mismatch and comparison-table-as-image", () => {
+    expect(hits([page("https://x.com/q", { signals: { ...signals(), questionAnswerWords: [40, 75] } })], [], "answer-too-long")).toEqual(["https://x.com/q"]);
+    const dated = page("https://x.com/blog/p", {
+      schemaBlocks: [{ valid: true, types: ["BlogPosting"], dateModified: "2026-12-01T10:00:00Z" }],
+      signals: { ...signals(), timeDatetime: "2026-11-20" },
+    });
+    expect(hits([dated], [], "visible-date-mismatch")).toEqual(["https://x.com/blog/p"]);
+    expect(hits([page("https://x.com/t", { signals: { ...signals(), tableImages: 1 } })], [], "comparison-table-as-image")).toEqual(["https://x.com/t"]);
+  });
+
+  it("site probes: http redirect, TLS expiry and summary block", () => {
+    const start = page("https://x.com/", { depth: 0 });
+    const probe = (p: AuditContext["probes"]) => runAudit([start], [], undefined, null, [], new Map(), p);
+    const ids = (f: ReturnType<typeof runAudit>) => f.map((x) => x.ruleId);
+    expect(ids(probe({ httpRedirectsToHttps: false }))).toContain("http-not-redirected-to-https");
+    expect(ids(probe({ httpRedirectsToHttps: true }))).not.toContain("http-not-redirected-to-https");
+    expect(ids(probe({ tlsDaysLeft: 12 }))).toContain("ssl-expiry-soon");
+    expect(ids(probe({ tlsDaysLeft: null }))).not.toContain("ssl-expiry-soon");
+    const art = page("https://x.com/blog/p", { schemaBlocks: article });
+    expect(hits([art], [], "summary-block-missing")).toEqual(["https://x.com/blog/p"]);
   });
 
   it("holdAiActions holds only on pages named by a high/critical indexability blocker", () => {

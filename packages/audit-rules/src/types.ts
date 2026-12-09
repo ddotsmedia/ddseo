@@ -11,6 +11,8 @@ export interface AuditContext {
   robotsBlocked?: string[];
   /** External outlink HTTP status; null or absent = unknown (never reported as broken). */
   externalStatus?: Map<string, number | null>;
+  /** Site-level probes; null or absent = unknown. */
+  probes?: { httpRedirectsToHttps?: boolean | null; tlsDaysLeft?: number | null };
 }
 
 export interface RuleHit { url: string; detail?: Record<string, unknown> }

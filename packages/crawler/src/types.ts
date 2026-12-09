@@ -2,7 +2,7 @@ export type FetchStatus = "ok" | "failed" | "refused" | "unavailable";
 
 /** Product completeness flags (presence only). */
 export interface ProductInfo { offerComplete: boolean; aggregateRating: boolean; brand: boolean; identifier: boolean }
-export interface SchemaBlock { valid: boolean; types: string[]; error?: string; product?: ProductInfo }
+export interface SchemaBlock { valid: boolean; types: string[]; error?: string; product?: ProductInfo; dateModified?: string }
 export interface HreflangLink { lang: string; href: string }
 
 /** Extractable on-page signals (presence/counts only; no scores). */
@@ -21,6 +21,9 @@ export interface PageSignals {
   canonicalCount: number;           // number of rel=canonical links (0 = none, >1 = conflict)
   wordCount: number;                // visible words in raw HTML body (scripts/styles removed)
   simhash: string | null;           // 64-bit simhash of 3-word shingles, hex; null when no text
+  questionAnswerWords: number[];    // words in the first paragraph under each question heading (h2/h3 ending ?)
+  tableImages: number;              // images whose alt says table/comparison (tables should be HTML)
+  summaryBlock: boolean;            // element with class/id summary, takeaway, tldr or key-points
 }
 
 export interface PageRecord {
