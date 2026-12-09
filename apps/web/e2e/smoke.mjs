@@ -10,8 +10,34 @@ const ok = (c, m) => { if (!c) fail(m); console.log("ok -", m); };
 const browser = await chromium.launch();
 const page = await (await browser.newContext({ viewport: { width: 1280, height: 900 } })).newPage();
 await page.goto(`${BASE}/en`);
-await page.waitForURL(/\/en\/sign-in/);
-ok(true, "signed-out visitor is sent to /en/sign-in");
+await page.waitForURL(/\/en\/welcome/);
+ok((await page.innerText("body")).includes("Request a free licence key"), "signed-out visitor lands on the public home with the licence CTA");
+await page.screenshot({ path: OUT + "0-welcome.png", fullPage: true });
+for (const [p, text] of [["product/geo", "GEO"], ["product/local-seo", "Coming soon"], ["methodology", "Missing data is not zero"], ["legal/terms", "Draft — owner review"], ["legal/privacy", "PDPL"], ["legal/refund", "Draft — owner review"], ["legal/data-retention", "30 days after expiry"], ["free-audit", "Free 50-page audit"], ["free-ai-check", "Free AI visibility check"], ["request-licence", "Request a free licence key"]]) {
+  const r = await page.goto(`${BASE}/en/${p}`);
+  ok(r.status() === 200 && (await page.innerText("main")).includes(text), `public page /en/${p} renders without signing in`);
+}
+for (const p of ["welcome", "legal/privacy", "free-audit"]) { await page.goto(`${BASE}/ar/${p}`); ok((await page.getAttribute("html", "dir")) === "rtl" && /[؀-ۿ]/.test(await page.innerText("main")), `/ar/${p} is Arabic RTL`); }
+await page.goto(`${BASE}/en/site-health`);
+await page.waitForURL(/\/en\/welcome/);
+ok(true, "private pages still redirect signed-out visitors");
+// Free licence request (dev: no mail provider, link returned) -> verified key shown once. The key is revoked at the end.
+const lemail = `smoke-${Date.now().toString(36)}@ddseo-smoke.test`;
+await page.goto(`${BASE}/en/request-licence`);
+await page.fill('input[name="email"]', lemail);
+await page.click('button:has-text("Send confirmation email")');
+await page.waitForSelector("text=Check your email");
+const devLink = await page.getAttribute('a[href*="/request-licence/verify"]', "href").catch(() => null);
+ok(!!devLink, "licence request sends a verification link (dev shows it when no mail provider is set)");
+await page.goto(devLink);
+await page.waitForSelector('[data-testid="licence-key"]');
+ok(/^DDSEO-/.test((await page.innerText('[data-testid="licence-key"]')).trim()), "verified email shows the licence key once");
+await page.goto(`${BASE}/en/free-ai-check`);
+await page.fill('input[aria-label="Website"]', "http://127.0.0.1:1/");
+await page.click('button:has-text("Check")');
+await page.waitForSelector('[role="alert"]:has-text("could not")');
+ok(!/\b4\d\d\b/.test(await page.innerText('[role="alert"]')), "free AI check refuses private targets with a friendly message");
+await page.goto(`${BASE}/en/sign-in`);
 await page.screenshot({ path: OUT + "1-sign-in.png" });
 await page.fill('input[name="email"]', "demo@ddseo.local");
 await page.fill('input[name="password"]', "Demo12345!");
@@ -125,7 +151,7 @@ try {
 // Layout: no horizontal overflow and the sidebar stays in view.
 for (const w of [1280, 1024, 900, 800, 768, 760, 390]) {
   await page.setViewportSize({ width: w, height: 800 });
-  for (const p of ["", "/projects", "/site-health", "/keywords", "/geo", "/actions"]) {
+  for (const p of ["", "/projects", "/site-health", "/keywords", "/geo", "/actions", "/welcome", "/methodology", "/free-audit", "/request-licence", "/product/geo"]) {
     await page.goto(`${BASE}/en${p}`);
     const over = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
     ok(over <= 0, `no horizontal overflow at ${w}px on /en${p || ""}`);
@@ -138,5 +164,9 @@ await page.goto(`${BASE}/ar`);
 await page.waitForSelector("text=النقرات, text=الملاحظات المفتوحة", { timeout: 15000 }).catch(() => {});
 ok((await page.getAttribute("html", "dir")) === "rtl", "/ar is RTL");
 await page.screenshot({ path: OUT + "6-overview-ar.png", fullPage: true });
+{ // cleanup: revoke the licence issued by the public flow
+  const admin = await page.request.get(`${BASE}/api/admin/licences?batch=public-signup`);
+  for (const l of admin.ok() ? await admin.json() : []) if (l.bound_email === lemail) await page.request.post(`${BASE}/api/admin/licences/${l.id}/revoke`, { data: {} });
+}
 await browser.close();
 console.log("SMOKE OK");

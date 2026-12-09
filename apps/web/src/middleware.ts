@@ -4,12 +4,14 @@ import { routing } from "./i18n/routing";
 
 const intl = createMiddleware(routing);
 const SESSION = ["better-auth.session_token", "__Secure-better-auth.session_token"];
+/** Pages anyone can open without signing in (public site, free tools, licence request). */
+const PUBLIC = /^\/(welcome|product\/[a-z-]+|methodology|legal\/[a-z-]+|free-audit|free-ai-check|request-licence(\/verify)?|sign-in)\/?$/;
 
-/** Signed-out visitors go to /[locale]/sign-in. This only checks the cookie exists; the API validates the session. */
+/** Signed-out visitors may open the public site and sign-in; any other page sends them to the public home (which links to sign-in). The API validates the session itself. */
 export default function middleware(req: NextRequest) {
   const m = /^\/(en|ar)(\/.*)?$/.exec(req.nextUrl.pathname);
-  if (m && !m[2]?.startsWith("/sign-in") && !SESSION.some((n) => req.cookies.has(n))) {
-    return NextResponse.redirect(new URL(`/${m[1]}/sign-in`, req.url));
+  if (m && !SESSION.some((n) => req.cookies.has(n)) && !PUBLIC.test(m[2] ?? "")) {
+    return NextResponse.redirect(new URL(`/${m[1]}/welcome`, req.url));
   }
   return intl(req);
 }

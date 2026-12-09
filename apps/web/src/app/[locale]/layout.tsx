@@ -2,10 +2,8 @@ import type { ReactNode } from "react";
 import { hasLocale, NextIntlClientProvider } from "next-intl";
 import { setRequestLocale } from "next-intl/server";
 import { notFound } from "next/navigation";
-import { cookies } from "next/headers";
 import { Inter, IBM_Plex_Sans_Arabic } from "next/font/google";
 import { routing, rtlLocales } from "@/i18n/routing";
-import { Shell } from "@/components/shell";
 import "../globals.css";
 
 const inter = Inter({ subsets: ["latin"], variable: "--font-inter", display: "swap" });
@@ -20,14 +18,12 @@ export default async function LocaleLayout({ children, params }: { children: Rea
   if (!hasLocale(routing.locales, locale)) notFound();
   setRequestLocale(locale);
   const dir = rtlLocales.includes(locale) ? "rtl" : "ltr";
-  const jar = await cookies();
-  const signedIn = jar.has("better-auth.session_token") || jar.has("__Secure-better-auth.session_token");
 
   return (
     <html lang={locale} dir={dir} className={`${inter.variable} ${arabic.variable}`}>
       <body>
         <NextIntlClientProvider>
-          {signedIn ? <Shell locale={locale}>{children}</Shell> : <main className="mx-auto max-w-md px-4 py-16">{children}</main>}
+          {children}
         </NextIntlClientProvider>
       </body>
     </html>
