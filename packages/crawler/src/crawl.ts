@@ -20,7 +20,12 @@ export interface CrawlOptions extends FetchOptions {
   shouldStop?: () => boolean;
 }
 
-export interface CrawlSummary { pagesCrawled: number; sitemapUrls: string[]; robotsBlocked: string[]; stoppedEarly: boolean }
+export interface CrawlSummary {
+  pagesCrawled: number; sitemapUrls: string[]; robotsBlocked: string[]; stoppedEarly: boolean;
+  /** HTTP status of /robots.txt; null when the fetch failed or robots was not requested (missing data, not 0). */
+  robotsStatus: number | null;
+  robotsTxt: string | null;
+}
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
@@ -41,9 +46,13 @@ export async function crawl(o: CrawlOptions): Promise<CrawlSummary> {
   // robots.txt
   let robots: ReturnType<typeof robotsParser> | null = null;
   const sitemapRefs: string[] = [];
+  let robotsStatus: number | null = null;
+  let robotsTxt: string | null = null;
   if (o.respectRobots !== false) {
     const r = await guardedFetch(`${origin}/robots.txt`, fopts);
+    if (r.ok) robotsStatus = r.status;
     if (r.ok && r.status === 200 && r.body) {
+      robotsTxt = r.body;
       robots = robotsParser(`${origin}/robots.txt`, r.body);
       sitemapRefs.push(...robots.getSitemaps());
     }
@@ -127,5 +136,5 @@ export async function crawl(o: CrawlOptions): Promise<CrawlSummary> {
 
   await Promise.all(Array.from({ length: concurrency }, workerLoop));
   await checkpoint();
-  return { pagesCrawled: pagesDone, sitemapUrls: [...sitemapUrls], robotsBlocked, stoppedEarly };
+  return { pagesCrawled: pagesDone, sitemapUrls: [...sitemapUrls], robotsBlocked, stoppedEarly, robotsStatus, robotsTxt };
 }
