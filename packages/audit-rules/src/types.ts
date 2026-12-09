@@ -5,6 +5,8 @@ export type Severity = "critical" | "high" | "medium" | "low";
 export interface AuditContext {
   pages: Map<string, PageRecord>;   // keyed by requested url
   sitemapUrls: Set<string>;
+  /** /robots.txt HTTP status from the crawl; null = not fetched (missing data). */
+  robotsStatus?: number | null;
 }
 
 export interface RuleHit { url: string; detail?: Record<string, unknown> }

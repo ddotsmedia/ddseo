@@ -1,0 +1,31 @@
+import { describe, it, expect } from "vitest";
+import { parseHtml } from "./parse.js";
+
+describe("page signals (presence and counts only)", () => {
+  it("counts images, missing alt, DOM nodes, tables and question headings", () => {
+    const html = `<html><head></head><body><img src="/a.png" alt="a"><img src="/b.png"><h2>Why?</h2><h3>Plain</h3><table><tr><td>1</td></tr></table></body></html>`;
+    const s = parseHtml(html, "https://example.ae/").signals;
+    expect(s.images).toBe(2);
+    expect(s.imagesMissingAlt).toBe(1);
+    expect(s.tables).toBe(1);
+    expect(s.questionHeadings).toBe(1);
+    expect(s.domNodes).toBeGreaterThan(5);
+  });
+
+  it("flags http:// subresources only on https pages", () => {
+    const html = `<html><head><script src="http://cdn.example.com/x.js"></script></head><body><img src="https://ok.example.com/i.png"></body></html>`;
+    expect(parseHtml(html, "https://example.ae/").signals.insecureResources).toEqual(["http://cdn.example.com/x.js"]);
+    expect(parseHtml(html, "http://example.ae/").signals.insecureResources).toEqual([]);
+  });
+
+  it("detects author, RSS, AMP, time and policy links", () => {
+    const html = `<html><head><meta name="author" content="Dr X"><link rel="alternate" type="application/rss+xml" href="/feed"><link rel="amphtml" href="/amp/p"></head>` +
+      `<body><time datetime="2026-12-01">1 Dec</time><a href="/about-us">About us</a><a href="/contact">Contact</a><a href="/privacy-policy">Privacy policy</a></body></html>`;
+    const s = parseHtml(html, "https://example.ae/post").signals;
+    expect(s.authorSignal).toBe(true);
+    expect(s.rssFeed).toBe(true);
+    expect(s.amphtml).toBe("https://example.ae/amp/p");
+    expect(s.timeDatetime).toBe("2026-12-01");
+    expect(s.policyLinks).toEqual({ about: true, contact: true, privacy: true });
+  });
+});

@@ -1,6 +1,6 @@
 import robotsParser from "robots-parser";
 import { guardedFetch, type FetchOptions } from "./fetch.js";
-import { parseHtml, parseSitemap, normaliseUrl } from "./parse.js";
+import { parseHtml, parseSitemap, normaliseUrl, emptySignals } from "./parse.js";
 import type { PageRecord } from "./types.js";
 
 export interface CrawlCheckpoint { queue: { url: string; depth: number }[]; seen: string[]; pagesDone: number }
@@ -132,7 +132,7 @@ export async function crawl(o: CrawlOptions): Promise<CrawlSummary> {
     const base: PageRecord = {
       url, depth, statusCode: r.status, fetchStatus: r.ok ? "ok" : r.blocked ? "refused" : "failed", error: r.error,
       redirectChain: r.redirectChain, finalUrl: r.finalUrl, contentType: r.headers["content-type"] ?? null,
-      xRobotsTag: r.headers["x-robots-tag"] ?? null, title: null, metaDescription: null, metaRobots: null, botMetaRobots: {}, canonical: null,
+      xRobotsTag: r.headers["x-robots-tag"] ?? null, title: null, metaDescription: null, metaRobots: null, botMetaRobots: {}, signals: emptySignals(), canonical: null,
       h1: [], hreflang: [], schemaBlocks: [], outlinks: [], bytes: r.bytes, sha256: r.sha256, fetchedAt: new Date().toISOString(),
     };
     if (r.ok && r.body && (base.contentType ?? "").includes("html")) Object.assign(base, parseHtml(r.body, r.finalUrl));

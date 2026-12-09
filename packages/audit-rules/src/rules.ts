@@ -219,7 +219,84 @@ export const RULES: Rule[] = [
       return bots.length ? [{ url: p.url, detail: { bots } }] : [];
     }),
   },
+  {
+    id: "robots-txt-error", version: 1, severity: "high", confidence: 1, title: "robots.txt returns an error (4xx or 5xx)",
+    recommendation: "Serve /robots.txt with HTTP 200 (an empty file is fine). Crawlers treat a server error as blocking.",
+    check: (ctx) => {
+      const start = startPage(ctx);
+      if (!start || ctx.robotsStatus == null || ctx.robotsStatus < 400) return [];
+      return [{ url: new URL("/robots.txt", start.url).toString(), detail: { status: ctx.robotsStatus } }];
+    },
+  },
+  {
+    id: "image-alt-missing", version: 1, severity: "low", confidence: 1, title: "Indexable pages with images missing alt text",
+    recommendation: "Add descriptive alt text to content images; use alt=\"\" for decorative ones.",
+    check: (ctx) => [...ctx.pages.values()].filter((p) => indexableHtml(p) && p.signals.imagesMissingAlt > 0)
+      .map((p) => ({ url: p.url, detail: { missing: p.signals.imagesMissingAlt, images: p.signals.images } })),
+  },
+  {
+    id: "https-mixed-content", version: 1, severity: "high", confidence: 1, title: "HTTPS pages loading http:// resources",
+    recommendation: "Load every script, style, image and frame over https://.",
+    check: (ctx) => [...ctx.pages.values()].filter((p) => htmlOk(p) && p.signals.insecureResources.length > 0)
+      .map((p) => ({ url: p.url, detail: { resources: p.signals.insecureResources } })),
+  },
+  {
+    id: "dom-nodes-high", version: 1, severity: "low", confidence: 0.9, title: "Pages with more than 1,500 DOM nodes",
+    recommendation: "Reduce DOM size (paginate long lists, lazy-render below-the-fold blocks). Size is a measurement, not a ranking claim.",
+    check: (ctx) => [...ctx.pages.values()].filter((p) => htmlOk(p) && p.signals.domNodes > 1500)
+      .map((p) => ({ url: p.url, detail: { domNodes: p.signals.domNodes } })),
+  },
+  {
+    id: "schema-article-missing", version: 1, severity: "medium", confidence: 0.9, title: "Blog or news pages without Article-type structured data",
+    recommendation: "Add Article or BlogPosting JSON-LD (machine readability; no rich-result promise).",
+    check: (ctx) => [...ctx.pages.values()].filter((p) => indexableHtml(p) && /^\/(blog|news)\//.test(new URL(p.url).pathname) && !isArticle(p))
+      .map((p) => ({ url: p.url })),
+  },
+  {
+    id: "schema-organization-missing", version: 1, severity: "medium", confidence: 0.9, title: "Start page without Organization or LocalBusiness structured data",
+    recommendation: "Add Organization (or LocalBusiness) JSON-LD on the home page with sameAs links.",
+    check: (ctx) => {
+      const start = startPage(ctx);
+      return start && indexableHtml(start) && !start.schemaBlocks.some((b) => b.types.some((t) => /^(Organization|LocalBusiness|Corporation)$/.test(t)))
+        ? [{ url: start.url }] : [];
+    },
+  },
+  {
+    id: "eeat-author-missing", version: 1, severity: "low", confidence: 0.85, title: "Article pages without a visible author signal",
+    recommendation: "Show the author on article pages (byline with a link to an author page) and mark it up.",
+    check: (ctx) => [...ctx.pages.values()].filter((p) => indexableHtml(p) && isArticle(p) && !p.signals.authorSignal).map((p) => ({ url: p.url })),
+  },
+  {
+    id: "eeat-policy-pages-missing", version: 1, severity: "low", confidence: 0.8, title: "No About, Contact or Privacy link found on the site",
+    recommendation: "Link About, Contact and Privacy pages from the site (presence only; states who, what and where).",
+    check: (ctx) => {
+      const start = startPage(ctx);
+      if (!start) return [];
+      const pages = [...ctx.pages.values()];
+      const missing = (["about", "contact", "privacy"] as const).filter((k) => !pages.some((p) => p.signals.policyLinks[k]));
+      return missing.length ? [{ url: start.url, detail: { missing } }] : [];
+    },
+  },
+  {
+    id: "visible-date-missing", version: 1, severity: "low", confidence: 0.85, title: "Article pages without a machine-readable visible date",
+    recommendation: "Show the publish or update date in a <time datetime> element and keep it equal to dateModified.",
+    check: (ctx) => [...ctx.pages.values()].filter((p) => indexableHtml(p) && isArticle(p) && !p.signals.timeDatetime).map((p) => ({ url: p.url })),
+  },
+  {
+    id: "amp-canonical-mismatch", version: 1, severity: "medium", confidence: 0.9, title: "AMP pages whose canonical does not point back to the non-AMP page",
+    recommendation: "On the AMP page, canonical must point to the non-AMP URL; the non-AMP page must reference the AMP URL with amphtml.",
+    check: (ctx) => [...ctx.pages.values()].filter((p) => htmlOk(p) && p.signals.amphtml).flatMap((p) => {
+      const amp = ctx.pages.get(p.signals.amphtml!);
+      if (!amp || !htmlOk(amp)) return [];
+      return amp.canonical !== p.finalUrl ? [{ url: amp.url, detail: { canonical: amp.canonical, expected: p.finalUrl } }] : [];
+    }),
+  },
 ];
+
+function startPage(ctx: AuditContext): PageRecord | undefined {
+  return [...ctx.pages.values()].find((p) => p.depth === 0);
+}
+const isArticle = (p: PageRecord) => p.schemaBlocks.some((b) => b.types.some((t) => /^(Article|BlogPosting|NewsArticle)$/.test(t)));
 
 export type ParamClass = "session" | "sort" | "filter" | "print" | "search" | "tag";
 /** Parameter classes that usually create duplicate or thin URLs. Pagination is deliberately not flagged. */

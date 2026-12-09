@@ -1,5 +1,12 @@
 import * as cheerio from "cheerio";
-import type { HreflangLink, SchemaBlock } from "./types.js";
+import type { HreflangLink, PageSignals, SchemaBlock } from "./types.js";
+
+export function emptySignals(): PageSignals {
+  return {
+    images: 0, imagesMissingAlt: 0, insecureResources: [], domNodes: 0, rssFeed: false, amphtml: null,
+    authorSignal: false, policyLinks: { about: false, contact: false, privacy: false }, questionHeadings: 0, tables: 0, timeDatetime: null,
+  };
+}
 import { AI_BOTS } from "./ai-bots.js";
 
 export function normaliseUrl(href: string, base: string): string | null {
@@ -46,7 +53,30 @@ export function parseHtml(html: string, baseUrl: string) {
     const n = ($(el).attr("name") ?? "").toLowerCase().trim();
     if (aiNames.has(n)) botMetaRobots[n] = ($(el).attr("content") ?? "").toLowerCase().trim();
   });
+  const httpsBase = baseUrl.startsWith("https://");
+  const insecureResources = $("img[src], script[src], link[rel=stylesheet][href], iframe[src], video[src], audio[src]")
+    .map((_, el) => normaliseUrl($(el).attr("src") ?? $(el).attr("href") ?? "", baseUrl)).get()
+    .filter((u): u is string => !!u && httpsBase && u.startsWith("http://"));
+  const policy = $("a[href]").map((_, el) => `${$(el).attr("href")} ${$(el).text()}`.toLowerCase()).get();
+  const signals: PageSignals = {
+    images: $("img").length,
+    imagesMissingAlt: $("img:not([alt])").length,
+    insecureResources: [...new Set(insecureResources)],
+    domNodes: $("*").length,
+    rssFeed: $('link[rel="alternate"][type="application/rss+xml"], link[rel="alternate"][type="application/atom+xml"]').length > 0,
+    amphtml: $('link[rel="amphtml"]').attr("href") ? normaliseUrl($('link[rel="amphtml"]').attr("href")!, baseUrl) : null,
+    authorSignal: $('meta[name="author"], link[rel="author"], [itemprop="author"]').length > 0,
+    policyLinks: {
+      about: policy.some((s) => /\/about|about us/.test(s)),
+      contact: policy.some((s) => /\/contact|contact us/.test(s)),
+      privacy: policy.some((s) => /\/privacy|privacy policy/.test(s)),
+    },
+    questionHeadings: $("h2, h3").filter((_, el) => text($(el).text()).endsWith("?")).length,
+    tables: $("table").length,
+    timeDatetime: $("time[datetime]").first().attr("datetime") ?? null,
+  };
   return {
+    signals,
     title: $("head > title").first().length ? text($("head > title").first().text()) : null,
     metaDescription: $('meta[name="description"]').attr("content")?.trim() ?? null,
     metaRobots: $('meta[name="robots"]').attr("content")?.toLowerCase().trim() ?? null,

@@ -3,6 +3,21 @@ export type FetchStatus = "ok" | "failed" | "refused" | "unavailable";
 export interface SchemaBlock { valid: boolean; types: string[]; error?: string }
 export interface HreflangLink { lang: string; href: string }
 
+/** Extractable on-page signals (presence/counts only; no scores). */
+export interface PageSignals {
+  images: number;
+  imagesMissingAlt: number;
+  insecureResources: string[];      // http:// subresources on an https page
+  domNodes: number;
+  rssFeed: boolean;
+  amphtml: string | null;
+  authorSignal: boolean;            // meta author, rel=author, or itemprop=author present
+  policyLinks: { about: boolean; contact: boolean; privacy: boolean };
+  questionHeadings: number;         // h2/h3 ending in "?"
+  tables: number;
+  timeDatetime: string | null;      // first <time datetime>
+}
+
 export interface PageRecord {
   url: string;
   depth: number;
@@ -18,6 +33,7 @@ export interface PageRecord {
   metaRobots: string | null;
   /** Per-AI-bot meta robots, e.g. <meta name="GPTBot" content="noindex">; keys lowercased. */
   botMetaRobots: Record<string, string>;
+  signals: PageSignals;
   canonical: string | null;
   h1: string[];
   hreflang: HreflangLink[];

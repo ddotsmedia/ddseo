@@ -22,8 +22,8 @@ export function holdAiActions(findings: Finding[], url: string): { held: boolean
   return { held: blockers.length > 0, blockers };
 }
 
-export function runAudit(pages: Iterable<PageRecord>, sitemapUrls: Iterable<string> = [], rules: Rule[] = RULES): Finding[] {
-  const ctx: AuditContext = { pages: new Map([...pages].map((p) => [p.url, p])), sitemapUrls: new Set(sitemapUrls) };
+export function runAudit(pages: Iterable<PageRecord>, sitemapUrls: Iterable<string> = [], rules: Rule[] = RULES, robotsStatus: number | null = null): Finding[] {
+  const ctx: AuditContext = { pages: new Map([...pages].map((p) => [p.url, p])), sitemapUrls: new Set(sitemapUrls), robotsStatus };
   const findings: Finding[] = [];
   for (const rule of rules) {
     const groups = new Map<string, Finding>();

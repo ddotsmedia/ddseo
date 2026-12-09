@@ -4,9 +4,15 @@ import { runAudit } from "./index.js";
 import { holdAiActions } from "./engine.js";
 import { classifyParam } from "./rules.js";
 
+const signals = (): PageRecord["signals"] => ({
+  images: 0, imagesMissingAlt: 0, insecureResources: [], domNodes: 0, rssFeed: false, amphtml: null,
+  authorSignal: false, policyLinks: { about: false, contact: false, privacy: false }, questionHeadings: 0, tables: 0, timeDatetime: null,
+});
+const article = [{ valid: true, types: ["BlogPosting"] }];
+
 const page = (url: string, o: Partial<PageRecord> = {}): PageRecord => ({
   url, depth: 1, statusCode: 200, fetchStatus: "ok", redirectChain: [], finalUrl: url, contentType: "text/html",
-  xRobotsTag: null, title: "T", metaDescription: "A description", metaRobots: null, botMetaRobots: {}, canonical: url, h1: ["H"],
+  xRobotsTag: null, title: "T", metaDescription: "A description", metaRobots: null, botMetaRobots: {}, signals: signals(), canonical: url, h1: ["H"],
   hreflang: [], schemaBlocks: [], outlinks: [], bytes: 10, sha256: null, fetchedAt: "2026-12-09T00:00:00Z", ...o,
 });
 
@@ -91,6 +97,51 @@ describe("S2 rule pack (synthetic pages)", () => {
   it("ai-bot-meta-noindex flags per-bot noindex tags only", () => {
     const pages = [page("https://x.com/a", { botMetaRobots: { gptbot: "noindex" } }), page("https://x.com/b", { botMetaRobots: { claudebot: "index" } })];
     expect(hits(pages, [], "ai-bot-meta-noindex")).toEqual(["https://x.com/a"]);
+  });
+
+  it("robots-txt-error fires on a 4xx/5xx robots.txt and not on 200 or unknown", () => {
+    const start = page("https://x.com/", { depth: 0 });
+    const f = (s: number | null) => runAudit([start], [], undefined, s).filter((x) => x.ruleId === "robots-txt-error").flatMap((x) => x.urls.map((u) => u.url));
+    expect(f(503)).toEqual(["https://x.com/robots.txt"]);
+    expect(f(200)).toEqual([]);
+    expect(f(null)).toEqual([]);
+  });
+
+  it("image-alt-missing, https-mixed-content and dom-nodes-high read the signals", () => {
+    const p = page("https://x.com/a", { signals: { ...signals(), imagesMissingAlt: 2, images: 3, insecureResources: ["http://x.com/s.js"], domNodes: 1600 } });
+    expect(hits([p], [], "image-alt-missing")).toEqual(["https://x.com/a"]);
+    expect(hits([p], [], "https-mixed-content")).toEqual(["https://x.com/a"]);
+    expect(hits([p], [], "dom-nodes-high")).toEqual(["https://x.com/a"]);
+  });
+
+  it("schema-article-missing fires on blog paths without Article-type schema", () => {
+    const pages = [page("https://x.com/blog/a"), page("https://x.com/blog/b", { schemaBlocks: article }), page("https://x.com/about")];
+    expect(hits(pages, [], "schema-article-missing")).toEqual(["https://x.com/blog/a"]);
+  });
+
+  it("schema-organization-missing checks the start page only", () => {
+    const start = page("https://x.com/", { depth: 0 });
+    expect(hits([start], [], "schema-organization-missing")).toEqual(["https://x.com/"]);
+    const ok = page("https://x.com/", { depth: 0, schemaBlocks: [{ valid: true, types: ["Organization"] }] });
+    expect(hits([ok], [], "schema-organization-missing")).toEqual([]);
+  });
+
+  it("eeat-author-missing and visible-date-missing apply to article pages only", () => {
+    const pages = [page("https://x.com/p", { schemaBlocks: article }), page("https://x.com/q")];
+    expect(hits(pages, [], "eeat-author-missing")).toEqual(["https://x.com/p"]);
+    expect(hits(pages, [], "visible-date-missing")).toEqual(["https://x.com/p"]);
+  });
+
+  it("eeat-policy-pages-missing reports which of about/contact/privacy no page links", () => {
+    const start = page("https://x.com/", { depth: 0, signals: { ...signals(), policyLinks: { about: true, contact: false, privacy: false } } });
+    const out = runAudit([start], []).find((f) => f.ruleId === "eeat-policy-pages-missing");
+    expect(out?.urls[0]?.detail).toEqual({ missing: ["contact", "privacy"] });
+  });
+
+  it("amp-canonical-mismatch fires when the AMP page canonical is not the non-AMP URL", () => {
+    const main = page("https://x.com/p", { signals: { ...signals(), amphtml: "https://x.com/amp/p" } });
+    const amp = page("https://x.com/amp/p", { canonical: "https://x.com/amp/p" });
+    expect(hits([main, amp], [], "amp-canonical-mismatch")).toEqual(["https://x.com/amp/p"]);
   });
 
   it("holdAiActions holds only on pages named by a high/critical indexability blocker", () => {
