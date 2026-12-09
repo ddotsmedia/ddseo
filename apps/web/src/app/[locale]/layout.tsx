@@ -4,7 +4,6 @@ import { getTranslations, setRequestLocale } from "next-intl/server";
 import { notFound } from "next/navigation";
 import Link from "next/link";
 import { routing, rtlLocales } from "@/i18n/routing";
-import { SampleBadge } from "@/components/sample-badge";
 import "../globals.css";
 
 export function generateStaticParams() {
@@ -40,7 +39,6 @@ export default async function LocaleLayout({
             </nav>
           </header>
           <main className="mx-auto max-w-6xl px-4 py-6">
-            <SampleBadge />
             {children}
           </main>
         </NextIntlClientProvider>

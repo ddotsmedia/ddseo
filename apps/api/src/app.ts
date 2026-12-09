@@ -11,13 +11,14 @@ import { HealthController, OrgsController, ProjectsController } from "./controll
 import { BullCollectQueue, BullCrawlQueue, COLLECT_QUEUE, CRAWL_QUEUE, type CollectQueue, type CrawlQueue } from "./queue.js";
 import { AUTH, AuthGuard, PG_POOL, TenantGuard } from "./tenant.js";
 import { WorkController } from "./work.controller.js";
+import { OverviewController } from "./overview.controller.js";
 
 @Module({})
 class AppModule {
   static forPool(pool: pg.Pool, auth: Auth, queue: CrawlQueue, google: GoogleDeps, collectQueue: CollectQueue): DynamicModule {
     return {
       module: AppModule,
-      controllers: [HealthController, OrgsController, ProjectsController, WorkController, ConnectorsController],
+      controllers: [HealthController, OrgsController, ProjectsController, WorkController, ConnectorsController, OverviewController],
       providers: [{ provide: PG_POOL, useValue: pool }, { provide: AUTH, useValue: auth }, { provide: CRAWL_QUEUE, useValue: queue }, { provide: GOOGLE, useValue: google }, { provide: COLLECT_QUEUE, useValue: collectQueue }, AuthGuard, TenantGuard],
     };
   }

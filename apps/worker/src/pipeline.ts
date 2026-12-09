@@ -1,7 +1,7 @@
 import { withTenant } from "@ddseo/db";
 import { crawl, checkExternalLinks, externalOutlinks, checkHttpToHttps, tlsDaysLeft, type GuardOptions, type CrawlCheckpoint, type SiteProbeFns } from "@ddseo/crawler";
 import { putEvidence, type EvidenceRef, type StorageProvider } from "@ddseo/shared";
-import { runAudit, templateKey, RULESET_VERSION, type Finding, type AuditContext } from "@ddseo/audit-rules";
+import { runAudit, templateKey, RULESET_VERSION, freezeSnapshot, type Finding, type AuditContext } from "@ddseo/audit-rules";
 import { savePage, loadPages, tempRedirectStreaks, purgeExpiredEvidence } from "./repo.js";
 import type pg from "pg";
 
@@ -18,10 +18,10 @@ export interface RunOptions {
 }
 
 /** One crawl job: resumable crawl → stored pages/observations → findings → technical verification. */
-export async function runCrawlJob(orgId: string, runId: string, o: RunOptions = {}): Promise<{ status: string; pages: number; findings: number }> {
+export async function runCrawlJob(orgId: string, runId: string, o: RunOptions = {}): Promise<{ status: string; pages: number; findings: number; reportKey?: string | null }> {
   const t = <T>(fn: Parameters<typeof withTenant<T>>[1]) => withTenant<T>(orgId, fn, o.pool);
   const run = await t(async (db) => (await db.query(
-    "SELECT r.*, p.root_url FROM crawl_runs r JOIN projects p ON p.id = r.project_id WHERE r.id = $1", [runId])).rows[0]);
+    "SELECT r.*, p.root_url, p.name AS project_name, p.is_demo FROM crawl_runs r JOIN projects p ON p.id = r.project_id WHERE r.id = $1", [runId])).rows[0]);
   if (!run) throw new Error(`crawl run ${runId} not found for org`);
   if (run.status === "completed") return { status: "completed", pages: run.pages_crawled, findings: 0 };
   await t((db) => db.query("UPDATE crawl_runs SET status = 'running', started_at = coalesce(started_at, now()) WHERE id = $1", [runId]));
@@ -70,8 +70,15 @@ export async function runCrawlJob(orgId: string, runId: string, o: RunOptions = 
     await db.query("INSERT INTO audit_events (org_id, actor, action, target, detail) VALUES ($1,'worker','crawl.completed',$2,$3)",
       [orgId, runId, JSON.stringify({ pages: pages.length, findings: findings.length, ruleset: RULESET_VERSION })]);
   });
-  if (o.storage) await t((db) => purgeExpiredEvidence(db, o.storage!));
-  return { status: "completed", pages: pages.length, findings: findings.length };
+  // Report snapshot v0 (HTML) → storage. Retained a year; a PDF renderer is not wired yet.
+  let reportKey: string | null = null;
+  if (o.storage) {
+    const snap = freezeSnapshot(findings, { projectName: run.project_name, createdAt: new Date().toISOString(), isDemo: run.is_demo });
+    reportKey = (await putEvidence(o.storage, new TextEncoder().encode(snap.html), "text/html", { retainDays: 365 })).key;
+    await t((db) => db.query("UPDATE crawl_runs SET report_key = $2 WHERE id = $1", [runId, reportKey]));
+    await t((db) => purgeExpiredEvidence(db, o.storage!));
+  }
+  return { status: "completed", pages: pages.length, findings: findings.length, reportKey };
 }
 
 const SITEMAP_RULES = new Set(["noindex-in-sitemap"]);

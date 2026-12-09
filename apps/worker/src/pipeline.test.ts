@@ -153,6 +153,19 @@ d("thin slice: crawl → finding → action → verified fix (blueprint §13)", 
     expect(after.n).toBe(0);
   });
 
+  it("report snapshot HTML is stored per run and points at the run", async () => {
+    const pid = await withTenant(orgId, (db) => createProject(db, orgId, "report", `${site.origin}/`), pool);
+    const store = new FilesystemStorage(await mkdtemp(join(tmpdir(), "ddseo-report-")));
+    const run = await withTenant(orgId, (db) => createCrawlRun(db, orgId, pid, { ruleVersion: RULESET_VERSION, maxPages: 50, maxDepth: 3 }), pool);
+    const r = await runCrawlJob(orgId, run, { guard, perHostIntervalMs: 0, pool, storage: store });
+    expect(r.reportKey?.startsWith("evidence/")).toBe(true);
+    const html = new TextDecoder().decode((await store.get(r.reportKey!))!);
+    expect(html).toContain("<!doctype html>");
+    expect(html).toContain("schema-json-invalid");
+    const [row] = await q("SELECT report_key FROM crawl_runs WHERE id = $1", [run]);
+    expect(row.report_key).toBe(r.reportKey);
+  });
+
   it("org isolation holds for crawl data", async () => {
     const other = await createOrganisation("Other", {}, pool);
     const rows = await withTenant(other, async (db) => (await db.query("SELECT count(*)::int AS n FROM crawl_pages")).rows[0].n, pool);

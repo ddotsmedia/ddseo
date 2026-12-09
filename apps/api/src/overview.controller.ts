@@ -1,0 +1,79 @@
+import { Controller, Get, Inject, NotFoundException, Param, ParseUUIDPipe, UseGuards } from "@nestjs/common";
+import { withTenant, type Db } from "@ddseo/db";
+import type pg from "pg";
+import { AuthGuard, PG_POOL, Tenant, TenantGuard, type TenantCtx } from "./tenant.js";
+
+const WINDOW_DAYS = 28;
+
+/** Overview numbers. Every block carries its info class; a block with no data is null, never zero. */
+@Controller("api")
+@UseGuards(AuthGuard, TenantGuard)
+export class OverviewController {
+  constructor(@Inject(PG_POOL) private readonly pool: pg.Pool) {}
+
+  @Get("projects/:projectId/overview")
+  async overview(@Tenant() t: TenantCtx, @Param("projectId", ParseUUIDPipe) projectId: string) {
+    return withTenant(t.orgId, (db) => this.build(db, projectId), this.pool);
+  }
+
+  private async build(db: Db, projectId: string) {
+    const project = (await db.query("SELECT id, name, root_url, is_demo FROM projects WHERE id = $1", [projectId])).rows[0];
+    if (!project) throw new NotFoundException("project not found");
+
+    const lastCrawl = (await db.query(
+      "SELECT id, pages_crawled, finished_at FROM crawl_runs WHERE project_id = $1 AND status = 'completed' ORDER BY finished_at DESC NULLS LAST LIMIT 1", [projectId])).rows[0] ?? null;
+
+    const sev = (await db.query<{ severity: string; n: number }>(
+      "SELECT severity, count(*)::int AS n FROM findings WHERE project_id = $1 AND state IN ('open','in_action') GROUP BY severity", [projectId])).rows;
+    const findings = { info_class: "observed", bySeverity: Object.fromEntries(sev.map((r) => [r.severity, r.n])) };
+
+    // GSC: one row per day, so sums over the window are not double-counted. No ok days = null (missing, not zero).
+    const gsc = (await db.query<{ ok_days: number; clicks: string | null; impressions: string | null }>(
+      `SELECT count(*) FILTER (WHERE status = 'ok')::int AS ok_days,
+              sum((value->>'clicks')::numeric) FILTER (WHERE status = 'ok') AS clicks,
+              sum((value->>'impressions')::numeric) FILTER (WHERE status = 'ok') AS impressions
+         FROM observations WHERE project_id = $1 AND subject_type = 'gsc_site_day' AND observed_at > now() - interval '${WINDOW_DAYS} days'`,
+      [projectId])).rows[0]!;
+    const search = gsc.ok_days > 0
+      ? { info_class: "connected", window_days: WINDOW_DAYS, days_with_data: gsc.ok_days, clicks: Number(gsc.clicks), impressions: Number(gsc.impressions) }
+      : null;
+
+    // GA4 source windows overlap between runs, so only the latest snapshot per source is counted.
+    const ga4Rows = (await db.query<{ subject_id: string; observed_at: Date; value: { channel: string; sessions: number; keyEvents?: number } }>(
+      `SELECT DISTINCT ON (subject_id) subject_id, observed_at, value FROM observations
+        WHERE project_id = $1 AND subject_type = 'ga4_source_window' AND status = 'ok' AND observed_at > now() - interval '${WINDOW_DAYS} days'
+        ORDER BY subject_id, observed_at DESC`, [projectId])).rows;
+    const byChannel = new Map<string, { sessions: number; keyEvents: number }>();
+    for (const r of ga4Rows) {
+      const c = byChannel.get(r.value.channel) ?? { sessions: 0, keyEvents: 0 };
+      c.sessions += Number(r.value.sessions ?? 0);
+      c.keyEvents += Number(r.value.keyEvents ?? 0);
+      byChannel.set(r.value.channel, c);
+    }
+    const analytics = ga4Rows.length
+      ? { info_class: "connected", window_days: WINDOW_DAYS, channels: [...byChannel].map(([channel, v]) => ({ channel, ...v })) }
+      : null;
+
+    const verdicts = (await db.query<{ verdict: string | null; n: number }>(
+      `SELECT value->>'verdict' AS verdict, count(*)::int AS n FROM (
+         SELECT DISTINCT ON (subject_id) subject_id, value FROM observations
+          WHERE project_id = $1 AND subject_type = 'gsc_url_inspection' AND status = 'ok' ORDER BY subject_id, observed_at DESC) latest
+       GROUP BY 1`, [projectId])).rows;
+    const inspections = verdicts.length ? { info_class: "connected", verdicts: Object.fromEntries(verdicts.map((r) => [r.verdict ?? "UNKNOWN", r.n])) } : null;
+
+    const connectors = (await db.query<{ status: string; n: number }>(
+      "SELECT status, count(*)::int AS n FROM connectors WHERE project_id = $1 GROUP BY status", [projectId])).rows;
+
+    return {
+      project: { id: project.id, name: project.name, root_url: project.root_url },
+      isDemo: project.is_demo,
+      generatedAt: new Date().toISOString(),
+      lastCrawl: lastCrawl ? { info_class: "observed", run_id: lastCrawl.id, pages_crawled: lastCrawl.pages_crawled, finished_at: lastCrawl.finished_at } : null,
+      findings,
+      search,
+      analytics,
+      inspections,
+      connectors: Object.fromEntries(connectors.map((r) => [r.status, r.n])),
+    };
+  }
+}

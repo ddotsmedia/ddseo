@@ -13,7 +13,22 @@
   },
   "overview": {
     "title": "Overview",
-    "body": "Overview dashboard arrives in S3."
+    "body": "Choose a project to see its overview.",
+    "search": "Search (GSC, last 28 days)",
+    "clicks": "Clicks",
+    "impressions": "Impressions",
+    "analytics": "Sessions by source (GA4, last 28 days)",
+    "channel": "Channel",
+    "sessions": "Sessions",
+    "keyEvents": "Key events (leads)",
+    "aiReferral": "AI referral",
+    "other": "Other sources",
+    "findings": "Open findings",
+    "inspections": "URL inspection (priority pages)",
+    "lastCrawl": "Last completed crawl",
+    "pagesCrawled": "Pages crawled",
+    "none": "Not connected or no data yet",
+    "infoClass": "Source class"
   },
   "signIn": {
     "title": "Sign in",
