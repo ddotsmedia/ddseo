@@ -1,5 +1,5 @@
 import type { PageRecord } from "@ddseo/crawler";
-import type { Rule, AuditContext } from "./types.js";
+import type { Rule, AuditContext, RuleHit } from "./types.js";
 
 const htmlOk = (p: PageRecord) => p.fetchStatus === "ok" && p.statusCode === 200 && (p.contentType ?? "").includes("html");
 const byFinal = (ctx: AuditContext) => {
@@ -189,4 +189,46 @@ export const RULES: Rule[] = [
       return bad ? [{ url: p.url, detail: { alternate: alt.href, targetStatus: t.statusCode } }] : [];
     })),
   },
+  {
+    id: "url-case-duplicate", version: 1, severity: "medium", confidence: 0.9, title: "URLs that differ only by letter case",
+    recommendation: "Use one lowercase URL per page and 301 the others to it.",
+    check: (ctx) => groupDistinct([...ctx.pages.values()].filter(htmlOk), (p) => p.url.toLowerCase()),
+  },
+  {
+    id: "url-trailing-slash-duplicate", version: 1, severity: "medium", confidence: 0.9, title: "URLs that differ only by a trailing slash",
+    recommendation: "Pick one trailing-slash form and redirect the other to it.",
+    check: (ctx) => groupDistinct([...ctx.pages.values()].filter(htmlOk), (p) => {
+      const u = new URL(p.url);
+      if (u.pathname !== "/") u.pathname = u.pathname.replace(/\/+$/, "");
+      return u.toString();
+    }),
+  },
+  {
+    id: "url-param-advice", version: 1, severity: "low", confidence: 0.85, title: "Indexable URLs with session, sort, filter, print or search parameters",
+    recommendation: "Canonicalise these variants to the clean URL, or noindex them if they add no unique content.",
+    check: (ctx) => [...ctx.pages.values()].filter((p) => indexableHtml(p)).flatMap((p) => {
+      const classes = [...new Set([...new URL(p.url).searchParams.keys()].map(classifyParam).filter((c): c is ParamClass => c !== null))];
+      return classes.length ? [{ url: p.url, detail: { classes } }] : [];
+    }),
+  },
 ];
+
+export type ParamClass = "session" | "sort" | "filter" | "print" | "search" | "tag";
+/** Parameter classes that usually create duplicate or thin URLs. Pagination is deliberately not flagged. */
+export function classifyParam(key: string): ParamClass | null {
+  const k = key.toLowerCase();
+  if (/^(sid|session|phpsessid|jsessionid)$/.test(k)) return "session";
+  if (/^(sort|order|orderby)$/.test(k)) return "sort";
+  if (/^(filter|color|size|price|brand)$/.test(k)) return "filter";
+  if (/^(print|printable)$/.test(k)) return "print";
+  if (/^(q|s|search|query|keyword)$/.test(k)) return "search";
+  if (k === "tag") return "tag";
+  return null;
+}
+
+function groupDistinct(pages: PageRecord[], key: (p: PageRecord) => string): RuleHit[] {
+  const groups = new Map<string, string[]>();
+  for (const p of pages) groups.set(key(p), [...(groups.get(key(p)) ?? []), p.url]);
+  return [...groups.values()].map((u) => [...new Set(u)]).filter((u) => u.length > 1)
+    .flatMap((urls) => urls.map((url) => ({ url, detail: { variants: urls.filter((x) => x !== url) } })));
+}

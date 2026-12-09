@@ -1,6 +1,8 @@
 import { describe, it, expect } from "vitest";
 import type { PageRecord } from "@ddseo/crawler";
 import { runAudit } from "./index.js";
+import { holdAiActions } from "./engine.js";
+import { classifyParam } from "./rules.js";
 
 const page = (url: string, o: Partial<PageRecord> = {}): PageRecord => ({
   url, depth: 1, statusCode: 200, fetchStatus: "ok", redirectChain: [], finalUrl: url, contentType: "text/html",
@@ -63,6 +65,35 @@ describe("S2 rule pack (synthetic pages)", () => {
   it("hreflang-self-reference-missing fires when a set omits the page itself", () => {
     const pages = [page("https://x.com/a", { hreflang: [{ lang: "ar", href: "https://x.com/b" }] }), page("https://x.com/b", { hreflang: [{ lang: "en", href: "https://x.com/b" }] })];
     expect(hits(pages, [], "hreflang-self-reference-missing")).toEqual(["https://x.com/a"]);
+  });
+
+  it("url-case-duplicate and url-trailing-slash-duplicate group variants", () => {
+    const pages = [page("https://x.com/About"), page("https://x.com/about"), page("https://x.com/pricing/"), page("https://x.com/pricing")];
+    expect(hits(pages, [], "url-case-duplicate")).toEqual(["https://x.com/About", "https://x.com/about"]);
+    expect(hits(pages, [], "url-trailing-slash-duplicate")).toEqual(["https://x.com/pricing", "https://x.com/pricing/"]);
+  });
+
+  it("classifyParam maps session/sort/filter/print/search/tag and ignores pagination", () => {
+    expect(classifyParam("PHPSESSID")).toBe("session");
+    expect(classifyParam("sort")).toBe("sort");
+    expect(classifyParam("color")).toBe("filter");
+    expect(classifyParam("print")).toBe("print");
+    expect(classifyParam("q")).toBe("search");
+    expect(classifyParam("tag")).toBe("tag");
+    expect(classifyParam("page")).toBeNull();
+  });
+
+  it("url-param-advice flags indexable pages with classified params only", () => {
+    const pages = [page("https://x.com/shop?sort=price"), page("https://x.com/blog?page=2"), page("https://x.com/a?sort=x", { metaRobots: "noindex" })];
+    expect(hits(pages, [], "url-param-advice")).toEqual(["https://x.com/shop?sort=price"]);
+  });
+
+  it("holdAiActions holds only on pages named by a high/critical indexability blocker", () => {
+    const pages = [page("https://x.com/broken", { statusCode: 500 }), page("https://x.com/fine")];
+    const findings = runAudit(pages, []);
+    expect(holdAiActions(findings, "https://x.com/broken").held).toBe(true);
+    expect(holdAiActions(findings, "https://x.com/broken").blockers[0]?.ruleId).toBe("http-error-status");
+    expect(holdAiActions(findings, "https://x.com/fine")).toEqual({ held: false, blockers: [] });
   });
 
   it("hreflang-target-not-ok fires when an alternate is noindex or non-200", () => {
