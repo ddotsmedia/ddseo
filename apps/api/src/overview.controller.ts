@@ -42,7 +42,7 @@ export class OverviewController {
       : null;
 
     // GA4 source windows overlap between runs, so only the latest snapshot per source is counted.
-    const ga4Rows = (await db.query<{ subject_id: string; observed_at: Date; value: { channel: string; sessions: number; keyEvents?: number } }>(
+    const ga4Rows = (await db.query<{ subject_id: string; observed_at: Date; value: { source?: string; channel: string; sessions: number; keyEvents?: number } }>(
       `SELECT DISTINCT ON (subject_id) subject_id, observed_at, value FROM observations
         WHERE project_id = $1 AND subject_type = 'ga4_source_window' AND status = 'ok' AND observed_at > now() - interval '${WINDOW_DAYS} days'
         ORDER BY subject_id, observed_at DESC`, [projectId])).rows;
@@ -53,8 +53,13 @@ export class OverviewController {
       c.keyEvents += Number(r.value.keyEvents ?? 0);
       byChannel.set(r.value.channel, c);
     }
+    // AI conversions per AI source: key events (leads) over sessions; rate is null when there are no sessions (never 0 by default).
+    const aiSources = ga4Rows.filter((r) => r.value.channel === "ai_referral").map((r) => {
+      const sessions = Number(r.value.sessions ?? 0), keyEvents = Number(r.value.keyEvents ?? 0);
+      return { source: r.value.source ?? r.subject_id.split(":").slice(1).join(":"), sessions, keyEvents, conversionRate: sessions > 0 ? keyEvents / sessions : null };
+    }).sort((a, b) => b.sessions - a.sessions);
     const analytics = ga4Rows.length
-      ? { info_class: "connected", window_days: WINDOW_DAYS, channels: [...byChannel].map(([channel, v]) => ({ channel, ...v })) }
+      ? { info_class: "connected", window_days: WINDOW_DAYS, channels: [...byChannel].map(([channel, v]) => ({ channel, ...v })), aiSources }
       : null;
 
     const verdicts = (await db.query<{ verdict: string | null; n: number }>(

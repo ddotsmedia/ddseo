@@ -20,3 +20,5 @@
 - 2026-12-09 Report PDF (R2): needs a headless renderer (e.g. Chromium) not in the worker image yet; HTML report is stored. Email via Resend: RESEND_API_KEY not provided (owner).
 - 2026-12-09 VPS audit = NO-GO (docs/vps-audit-2026-12.md). Owner: point ddseoddseo.com + www DNS to 194.164.151.202; load average on srv988590 is ~7-10 on 4 vCPU (limit 2.8), so decide whether to free capacity or use another host; re-run the audit after. First deploy (S3) is blocked until GO. Note: spec's du on /var/lib/docker is too slow here; use docker system df.
 - backup.sh R2 upload unverified: needs R2_* creds and aws cli on host; install cron only after first deploy (audit GO).
+- Bing Webmaster collector not wired end-to-end: provider (packages/providers/bing.ts) is built and tested with injected fetch; needs a Bing Webmaster API key stored per project (sealed like Google tokens) and a connector UI. Needs owner key.
+- IndexNow: pings run only when INDEXNOW_KEY is set and the site hosts https://<host>/<key>.txt (owner action).

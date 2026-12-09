@@ -82,6 +82,7 @@ d("api: overview (blocks carry info class; missing data is null, not zero)", () 
     const res = await http.get(`/api/projects/${projA}/overview`).set(as(A, orgA));
     const ai = res.body.analytics.channels.find((c: { channel: string }) => c.channel === "ai_referral");
     expect(ai).toEqual({ channel: "ai_referral", sessions: 9, keyEvents: 2 });
+    expect(res.body.analytics.aiSources).toEqual([{ source: "chatgpt.com", sessions: 9, keyEvents: 2, conversionRate: 2 / 9 }]);
     expect(res.body.analytics.channels.find((c: { channel: string }) => c.channel === "other")).toEqual({ channel: "other", sessions: 90, keyEvents: 12 });
   });
 

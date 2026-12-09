@@ -48,7 +48,10 @@ d("thin slice: crawl → finding → action → verified fix (blueprint §13)", 
       [orgId, projectId, f.id]);
     site.override("/no-title", `<html><head><title>Now titled</title><link rel="canonical" href="${site.origin}/no-title"></head><body><h1>Fixed</h1></body></html>`);
     const run2 = await newRun();
-    await runCrawlJob(orgId, run2, { guard, perHostIntervalMs: 0, pool });
+    const pinged: { host: string; urls: string[] }[] = [];
+    await runCrawlJob(orgId, run2, { guard, perHostIntervalMs: 0, pool, onVerifiedUrls: async (host, urls) => { pinged.push({ host, urls }); } });
+    expect(pinged).toHaveLength(1);
+    expect(pinged[0]!.urls).toEqual([`${site.origin}/no-title`]);
     const [act] = await q("SELECT technical_status FROM actions WHERE id = $1", [a.id]);
     expect(act.technical_status).toBe("verified");
     const [fd] = await q("SELECT state FROM findings WHERE id = $1", [f.id]);

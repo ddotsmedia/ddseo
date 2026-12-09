@@ -15,6 +15,8 @@ export interface RunOptions {
   /** Evidence store for raw page HTML (sha256 + expiry). Off when absent. */
   storage?: StorageProvider;
   evidenceRetainDays?: number;
+  /** Called with URLs of fixes verified by this run (IndexNow ping). Failures never fail the crawl. */
+  onVerifiedUrls?: (host: string, urls: string[]) => Promise<void>;
 }
 
 /** One crawl job: resumable crawl → stored pages/observations → findings → technical verification. */
@@ -73,13 +75,15 @@ export async function runCrawlJob(orgId: string, runId: string, o: RunOptions = 
     }
   });
   const findings = runAudit(pages, summary.sitemapUrls, undefined, summary.robotsStatus, summary.robotsBlocked, externalStatus, siteProbes);
+  let verifiedUrls: string[] = [];
   await t(async (db) => {
-    await persistFindings(db, orgId, run.project_id, runId, findings, new Set(pages.filter((p) => p.fetchStatus === "ok").map((p) => p.url)), summary.sitemapUrls.length > 0);
+    verifiedUrls = await persistFindings(db, orgId, run.project_id, runId, findings, new Set(pages.filter((p) => p.fetchStatus === "ok").map((p) => p.url)), summary.sitemapUrls.length > 0);
     await db.query("UPDATE crawl_runs SET status = 'completed', finished_at = now(), pages_crawled = $2, sitemap_urls = $3 WHERE id = $1",
       [runId, pages.length, summary.sitemapUrls]);
     await db.query("INSERT INTO audit_events (org_id, actor, action, target, detail) VALUES ($1,'worker','crawl.completed',$2,$3)",
       [orgId, runId, JSON.stringify({ pages: pages.length, findings: findings.length, ruleset: RULESET_VERSION })]);
   });
+  if (verifiedUrls.length && o.onVerifiedUrls) await o.onVerifiedUrls(new URL(run.root_url).host, verifiedUrls).catch(() => {});
   // Report snapshot v0 (HTML) → storage. Retained a year; a PDF renderer is not wired yet.
   let reportKey: string | null = null;
   if (o.storage) {
@@ -100,8 +104,9 @@ function dependentUrls(detail: unknown): string[] {
     typeof v === "string" && /^https?:\/\//.test(v) ? [v] : Array.isArray(v) ? v.filter((x): x is string => typeof x === "string" && /^https?:\/\//.test(x)) : []);
 }
 
-async function persistFindings(db: pg.PoolClient, orgId: string, projectId: string, runId: string, findings: Finding[], crawledOk: Set<string>, sitemapRead: boolean) {
+async function persistFindings(db: pg.PoolClient, orgId: string, projectId: string, runId: string, findings: Finding[], crawledOk: Set<string>, sitemapRead: boolean): Promise<string[]> {
   const seenIds: string[] = [];
+  const verifiedUrls: string[] = [];
   for (const f of findings) {
     const { rows } = await db.query(
       `INSERT INTO findings (org_id, project_id, rule_id, rule_version, severity, template_key, detection_confidence, affected_count, first_seen_run, last_seen_run, evidence)
@@ -140,5 +145,7 @@ async function persistFindings(db: pg.PoolClient, orgId: string, projectId: stri
         [orgId, a.id, runId, JSON.stringify({ rule_id: s.rule_id, rechecked_urls: urls })]);
       await db.query("UPDATE actions SET technical_status = 'verified' WHERE id = $1", [a.id]);
     }
+    if (acts.rows.length) verifiedUrls.push(...urls);
   }
+  return verifiedUrls;
 }

@@ -226,7 +226,11 @@
     "unknown": "Unknown",
     "botsNote": "Unknown means robots.txt could not be read; it is never shown as allowed.",
     "pages": "{n, plural, one {# page} other {# pages}}",
-    "sampleProject": "Sample project — create your own project to crawl a real site"
+    "sampleProject": "Sample project — create your own project to crawl a real site",
+    "convTitle": "AI referral conversions by source (GA4)",
+    "convSource": "AI source",
+    "convRate": "Key events per session",
+    "convNote": "Connected data, last 28 days; rate is shown only when a source has sessions."
   },
   "setupUi": {
     "title": "Setup checklist",

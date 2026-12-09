@@ -7,6 +7,7 @@ import { CrawlButton } from "./crawl-button";
 
 type Overview = {
   crawlable: boolean;
+  analytics: { aiSources: { source: string; sessions: number; keyEvents: number; conversionRate: number | null }[] } | null;
   aiBots: { bot: string; access: "allowed" | "blocked" | "unknown" }[];
   project: { name: string; root_url: string };
   isDemo: boolean;
@@ -94,6 +95,19 @@ export default async function Overview({ params }: { params: Promise<{ locale: s
           {o.aiReadiness.every((c) => c.status === "unknown") && <p className="mt-2 text-xs text-[var(--muted)]">{t("runFirst")}</p>}
         </div>
       </div>
+
+      {o.analytics && o.analytics.aiSources.length > 0 && (
+        <div className="card">
+          <h2 className="mb-2 font-medium">{at("convTitle")}</h2>
+          <table className="w-full text-start text-sm">
+            <thead><tr className="border-b border-[var(--border)] text-[var(--muted)]"><th className="py-1.5 text-start">{at("convSource")}</th><th className="py-1.5 text-start">{t("sessions")}</th><th className="py-1.5 text-start">{t("keyEvents")}</th><th className="py-1.5 text-start">{at("convRate")}</th></tr></thead>
+            <tbody>{o.analytics.aiSources.map((s) => (
+              <tr key={s.source} className="border-b border-[var(--border)]"><td className="py-1.5">{s.source}</td><td className="py-1.5">{s.sessions.toLocaleString(locale)}</td><td className="py-1.5">{s.keyEvents.toLocaleString(locale)}</td><td className="py-1.5">{s.conversionRate === null ? "—" : `${(s.conversionRate * 100).toFixed(1)}%`}</td></tr>
+            ))}</tbody>
+          </table>
+          <p className="mt-2 text-xs text-[var(--muted)]">{at("convNote")}</p>
+        </div>
+      )}
 
       <div className="card">
         <h2 className="mb-2 font-medium">{at("botsTitle")}</h2>
