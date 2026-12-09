@@ -1,5 +1,6 @@
 import { Queue, Worker, type ConnectionOptions } from "bullmq";
 import { runCrawlJob, type RunOptions } from "./pipeline.js";
+import { collectGoogle, type CollectDeps } from "./collect.js";
 
 export const CRAWL_QUEUE = "ddseo-crawl";
 export interface CrawlJobData { orgId: string; runId: string }
@@ -25,6 +26,18 @@ export function startCrawlWorker(opts: RunOptions = {}, connection = redisConnec
   return new Worker<CrawlJobData>(CRAWL_QUEUE, async (job) => runCrawlJob(job.data.orgId, job.data.runId, opts), {
     connection,
     concurrency: Number(process.env.CRAWL_JOBS_CONCURRENCY ?? 1),
+    lockDuration: 120_000,
+  });
+}
+
+export const COLLECT_QUEUE = "ddseo-collect";
+export interface CollectJobData { orgId: string; connectorId: string }
+
+/** Collects GSC/GA4 data for one connector per job. Idempotent: duplicate rows are skipped by collectGoogle. */
+export function startCollectWorker(deps: CollectDeps, connection = redisConnection()) {
+  return new Worker<CollectJobData>(COLLECT_QUEUE, async (job) => collectGoogle(job.data.orgId, job.data.connectorId, deps), {
+    connection,
+    concurrency: Number(process.env.COLLECT_JOBS_CONCURRENCY ?? 1),
     lockDuration: 120_000,
   });
 }

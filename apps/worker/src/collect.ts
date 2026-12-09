@@ -1,0 +1,147 @@
+import { withTenant, type Db } from "@ddseo/db";
+import {
+  GoogleApiError, GoogleAuthError, ga4RunReport, gscSearchAnalytics, openTokens, refreshTokens, sealTokens,
+  type FetchFn, type GoogleConfig,
+} from "@ddseo/providers";
+import { ObservationInput, type ObservationStatus } from "@ddseo/shared";
+import type pg from "pg";
+
+export interface CollectDeps { cfg: GoogleConfig; key: Buffer; fetchFn?: FetchFn; pool?: pg.Pool; now?: () => Date }
+export interface CollectResult { connectorId: string; observations: number; skipped: number; status: "ok" | "partial" | "needs_reauth" | "unavailable" }
+
+const GSC_LAG_DAYS = 3;     // Search Console data settles ~2-3 days late
+const REFRESH_MARGIN_MS = 120_000;
+const day = (d: Date) => d.toISOString().slice(0, 10);
+const addDays = (d: Date, n: number) => new Date(d.getTime() + n * 86_400_000);
+
+interface Prop { kind: "gsc" | "ga4"; external_id: string }
+interface Conn { id: string; project_id: string; status: string; token_ciphertext: Buffer | null; properties: Prop[] }
+
+type NewObs = Omit<ObservationInput, "isDemo" | "evidenceId" | "methodology" | "geo" | "lang" | "deviceOrSurface" | "sourceVersion"> & { sourceVersion: string };
+
+/** Append-only and idempotent: the same subject/time/status from the same source is never inserted twice. */
+async function insertObservations(db: Db, orgId: string, rows: NewObs[]): Promise<{ inserted: number; skipped: number }> {
+  let inserted = 0;
+  for (const raw of rows) {
+    const o = ObservationInput.parse(raw);       // enforces: non-ok carries no value, class/method pairing
+    const r = await db.query(
+      `INSERT INTO observations (org_id, project_id, subject_type, subject_id, info_class, source, method, observed_at, source_version, status, value)
+       SELECT $1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11
+        WHERE NOT EXISTS (SELECT 1 FROM observations WHERE project_id = $2 AND source = $6 AND subject_type = $3 AND subject_id = $4 AND observed_at = $8 AND status = $10)`,
+      [orgId, o.projectId, o.subjectType, o.subjectId, o.infoClass, o.source, o.method, o.observedAt, o.sourceVersion, o.status, o.value === null ? null : JSON.stringify(o.value)]);
+    inserted += r.rowCount ?? 0;
+  }
+  return { inserted, skipped: rows.length - inserted };
+}
+
+/**
+ * Returns a usable access token, refreshing and re-sealing it when close to expiry.
+ * A revoked or rejected grant marks the connector needs_reauth and yields null (callers record "unavailable", not zeros).
+ */
+export async function getAccessToken(db: Db, connectorId: string, deps: CollectDeps): Promise<string | null> {
+  const { rows } = await db.query<{ token_ciphertext: Buffer | null; status: string }>("SELECT token_ciphertext, status FROM connectors WHERE id = $1 FOR UPDATE", [connectorId]);
+  const row = rows[0];
+  if (!row?.token_ciphertext || row.status === "revoked" || row.status === "needs_reauth") return null;
+  let tokens = openTokens(row.token_ciphertext, deps.key, connectorId);
+  const now = (deps.now ?? (() => new Date()))();
+  if (new Date(tokens.expiresAt).getTime() - now.getTime() < REFRESH_MARGIN_MS) {
+    try {
+      tokens = await refreshTokens(deps.cfg, tokens, deps.fetchFn ?? fetch, now);
+    } catch (e) {
+      if (e instanceof GoogleAuthError) {
+        await db.query("UPDATE connectors SET status = 'needs_reauth', last_error = $2 WHERE id = $1", [connectorId, `refresh rejected: ${e.reason}`]);
+        return null;
+      }
+      throw e;
+    }
+    await db.query("UPDATE connectors SET token_ciphertext = $2, token_expires_at = $3 WHERE id = $1", [connectorId, sealTokens(tokens, deps.key, connectorId), tokens.expiresAt]);
+  }
+  return tokens.accessToken;
+}
+
+function gscObservations(projectId: string, site: string, start: string, end: string, byDate: Awaited<ReturnType<typeof gscSearchAnalytics>>, byPage: Awaited<ReturnType<typeof gscSearchAnalytics>>): NewObs[] {
+  const base = { projectId, infoClass: "connected" as const, source: "gsc", method: "connector_api" as const, sourceVersion: "webmasters-v3" };
+  const metrics = (r: { clicks: number; impressions: number; ctr: number; position: number }) => ({ clicks: r.clicks, impressions: r.impressions, ctr: r.ctr, position: r.position });
+  const out: NewObs[] = [];
+  if (byDate.length === 0) {
+    out.push({ ...base, subjectType: "gsc_site_day", subjectId: site, observedAt: new Date(`${end}T00:00:00Z`), status: "no_data", value: null });
+  }
+  for (const r of byDate) out.push({ ...base, subjectType: "gsc_site_day", subjectId: site, observedAt: new Date(`${r.keys[0]}T00:00:00Z`), status: "ok", value: metrics(r) });
+  for (const r of byPage) out.push({ ...base, subjectType: "url", subjectId: r.keys[0]!, observedAt: new Date(`${end}T00:00:00Z`), status: "ok", value: { ...metrics(r), window: { start, end } } });
+  return out;
+}
+
+function ga4Observations(projectId: string, property: string, end: string, report: Awaited<ReturnType<typeof ga4RunReport>>): NewObs[] {
+  const base = { projectId, infoClass: "connected" as const, source: "ga4", method: "connector_api" as const, sourceVersion: "ga4-data-v1beta", subjectType: "ga4_site_day", subjectId: property };
+  const rows = report.rows ?? [];
+  if (rows.length === 0) return [{ ...base, observedAt: new Date(`${end}T00:00:00Z`), status: "no_data", value: null }];
+  const names = report.metricHeaders.map((m) => m.name);
+  return rows.map((r) => {
+    const d = r.dimensionValues[0]!.value;                         // GA4 date: YYYYMMDD
+    return {
+      ...base, observedAt: new Date(`${d.slice(0, 4)}-${d.slice(4, 6)}-${d.slice(6, 8)}T00:00:00Z`), status: "ok" as const,
+      value: Object.fromEntries(names.map((n, i) => [n, Number(r.metricValues[i]!.value)])),
+    };
+  });
+}
+
+/** Collects GSC and GA4 data for every property selected on a Google connector, as `connected` observations. */
+export async function collectGoogle(orgId: string, connectorId: string, deps: CollectDeps, o: { days?: number } = {}): Promise<CollectResult> {
+  const fetchFn = deps.fetchFn ?? fetch;
+  const t = <T>(fn: (db: Db) => Promise<T>) => withTenant(orgId, fn, deps.pool);
+  const conn = await t(async (db) => (await db.query<Conn>(
+    `SELECT c.id, c.project_id, c.status, c.token_ciphertext,
+            coalesce(json_agg(json_build_object('kind', p.kind, 'external_id', p.external_id)) FILTER (WHERE p.id IS NOT NULL), '[]') AS properties
+       FROM connectors c LEFT JOIN properties p ON p.connector_id = c.id WHERE c.id = $1 AND c.provider = 'google' GROUP BY c.id`, [connectorId])).rows[0]);
+  if (!conn) throw new Error(`connector ${connectorId} not found for org`);
+
+  const now = (deps.now ?? (() => new Date()))();
+  const days = o.days ?? 28;
+  const gscEnd = day(addDays(now, -GSC_LAG_DAYS)), gscStart = day(addDays(now, -GSC_LAG_DAYS - (days - 1)));
+  const ga4End = day(addDays(now, -1)), ga4Start = day(addDays(now, -days));
+  const unavailable = (p: Prop, status: ObservationStatus): NewObs => ({
+    projectId: conn.project_id, infoClass: "connected", source: p.kind, method: "connector_api", sourceVersion: p.kind === "gsc" ? "webmasters-v3" : "ga4-data-v1beta",
+    subjectType: p.kind === "gsc" ? "gsc_site_day" : "ga4_site_day", subjectId: p.external_id, observedAt: new Date(`${day(now)}T00:00:00Z`), status, value: null,
+  });
+
+  let observations = 0, skipped = 0, failed = 0;
+  const record = async (rows: NewObs[]) => {
+    const r = await t((db) => insertObservations(db, orgId, rows));
+    observations += r.inserted; skipped += r.skipped;
+  };
+
+  const token = await t((db) => getAccessToken(db, connectorId, { ...deps, fetchFn }));
+  if (!token) {
+    await record(conn.properties.map((p) => unavailable(p, "unavailable")));
+    return { connectorId, observations, skipped, status: conn.status === "revoked" ? "unavailable" : "needs_reauth" };
+  }
+
+  for (const p of conn.properties) {
+    try {
+      if (p.kind === "gsc") {
+        const byDate = await gscSearchAnalytics(token, p.external_id, { startDate: gscStart, endDate: gscEnd, dimensions: ["date"] }, fetchFn);
+        const byPage = await gscSearchAnalytics(token, p.external_id, { startDate: gscStart, endDate: gscEnd, dimensions: ["page"], rowLimit: 1000 }, fetchFn);
+        await record(gscObservations(conn.project_id, p.external_id, gscStart, gscEnd, byDate, byPage));
+      } else {
+        const report = await ga4RunReport(token, p.external_id, { startDate: ga4Start, endDate: ga4End, dimensions: ["date"], metrics: ["sessions", "totalUsers", "engagedSessions"] }, fetchFn);
+        await record(ga4Observations(conn.project_id, p.external_id, ga4End, report));
+      }
+    } catch (e) {
+      failed++;
+      if (e instanceof GoogleAuthError && e.reason === "unauthorized") {
+        await t((db) => db.query("UPDATE connectors SET status = 'needs_reauth', last_error = 'access token rejected' WHERE id = $1", [connectorId]));
+        await record([unavailable(p, "unavailable")]);
+      } else if (e instanceof GoogleAuthError) {
+        await record([unavailable(p, "refused")]);       // forbidden: the Google account cannot read this property
+      } else if (e instanceof GoogleApiError) {
+        await record([unavailable(p, "failed")]);
+      } else throw e;
+    }
+  }
+
+  await t((db) => db.query(
+    failed === conn.properties.length && failed > 0
+      ? "UPDATE connectors SET last_error = 'collection failed for every property' WHERE id = $1 AND status <> 'needs_reauth'"
+      : "UPDATE connectors SET last_ok_at = now(), last_error = NULL WHERE id = $1 AND status NOT IN ('needs_reauth','revoked')", [connectorId]));
+  return { connectorId, observations, skipped, status: failed === 0 ? "ok" : "partial" };
+}

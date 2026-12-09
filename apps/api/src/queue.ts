@@ -2,6 +2,9 @@ import { Queue } from "bullmq";
 import type { OnApplicationShutdown } from "@nestjs/common";
 
 export const CRAWL_QUEUE = Symbol("CRAWL_QUEUE");
+export const COLLECT_QUEUE = Symbol("COLLECT_QUEUE");
+export interface CollectJobData { orgId: string; connectorId: string }
+export interface CollectQueue { enqueue(data: CollectJobData): Promise<void> }
 export interface CrawlJobData { orgId: string; runId: string }
 export interface CrawlQueue { enqueue(data: CrawlJobData): Promise<void> }
 
@@ -17,6 +20,24 @@ export class BullCrawlQueue implements CrawlQueue, OnApplicationShutdown {
   }
   async enqueue(data: CrawlJobData): Promise<void> {
     await this.q.add("crawl", data, { jobId: `crawl-${data.runId}` });
+  }
+  async onApplicationShutdown(): Promise<void> {
+    await this.q.close();
+  }
+}
+
+/** Same queue name as apps/worker/src/queue.ts. One job per connector per UTC day, so double-clicks are ignored. */
+export class BullCollectQueue implements CollectQueue, OnApplicationShutdown {
+  private readonly q: Queue<CollectJobData>;
+  constructor(url = process.env.REDIS_URL ?? "redis://localhost:6379") {
+    const u = new URL(url);
+    this.q = new Queue<CollectJobData>("ddseo-collect", {
+      connection: { host: u.hostname, port: Number(u.port || 6379), password: u.password || undefined, maxRetriesPerRequest: null },
+      defaultJobOptions: { attempts: 3, backoff: { type: "exponential", delay: 60_000 }, removeOnComplete: 1000, removeOnFail: 5000 },
+    });
+  }
+  async enqueue(data: CollectJobData): Promise<void> {
+    await this.q.add("collect", data, { jobId: `collect-${data.connectorId}-${new Date().toISOString().slice(0, 10)}` });
   }
   async onApplicationShutdown(): Promise<void> {
     await this.q.close();

@@ -35,6 +35,9 @@ importers:
       '@ddseo/db':
         specifier: workspace:*
         version: link:../../packages/db
+      '@ddseo/providers':
+        specifier: workspace:*
+        version: link:../../packages/providers
       '@ddseo/shared':
         specifier: workspace:*
         version: link:../../packages/shared

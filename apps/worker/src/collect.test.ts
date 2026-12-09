@@ -1,0 +1,152 @@
+import { describe, it, expect, beforeAll, afterAll } from "vitest";
+import pg from "pg";
+import { randomUUID } from "node:crypto";
+import { createOrganisation, withTenant } from "@ddseo/db";
+import { openTokens, sealTokens, type GoogleTokens } from "@ddseo/providers";
+import { createProject } from "./repo.js";
+import { collectGoogle } from "./collect.js";
+
+const ready = process.env.DATABASE_URL;
+const d = ready ? describe : describe.skip;
+const KEY = Buffer.alloc(32, 4);
+const CFG = { clientId: "cid", clientSecret: "sec", redirectUri: "http://localhost/cb" };
+const NOW = new Date("2026-12-10T12:00:00Z");
+
+d("Google collectors: GSC + GA4 as connected observations", () => {
+  const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL });
+  let orgId: string, otherOrg: string, projectId: string;
+  const q = <T = any>(org: string, sql: string, p: unknown[] = []) => withTenant(org, async (db) => (await db.query(sql, p)).rows as T[], pool);
+
+  // Fake Google. Handlers are swapped per test.
+  let gscRows: unknown = { rows: [{ keys: ["2026-12-05"], clicks: 10, impressions: 200, ctr: 0.05, position: 8.5 }, { keys: ["2026-12-06"], clicks: 12, impressions: 210, ctr: 0.057, position: 8.1 }] };
+  let pageRows: unknown = { rows: [{ keys: ["https://site.test/a"], clicks: 7, impressions: 90, ctr: 0.078, position: 4.2 }] };
+  let ga4Status = 200;
+  let tokenResp: () => Response = () => new Response(JSON.stringify({ access_token: "ya29.NEW", expires_in: 3600 }), { status: 200 });
+  const calls: string[] = [];
+  const fetchFn = (async (u: string, init?: RequestInit) => {
+    calls.push(u);
+    if (u.endsWith("/token")) return tokenResp();
+    if (u.includes("searchAnalytics")) {
+      const dims = JSON.parse(String(init?.body)).dimensions as string[];
+      return new Response(JSON.stringify(dims[0] === "date" ? gscRows : pageRows), { status: 200 });
+    }
+    if (u.includes(":runReport")) {
+      if (ga4Status !== 200) return new Response("{}", { status: ga4Status });
+      return new Response(JSON.stringify({ dimensionHeaders: [{ name: "date" }], metricHeaders: [{ name: "sessions" }, { name: "totalUsers" }, { name: "engagedSessions" }], rows: [{ dimensionValues: [{ value: "20261205" }], metricValues: [{ value: "40" }, { value: "31" }, { value: "22" }] }] }), { status: 200 });
+    }
+    return new Response("{}", { status: 404 });
+  }) as unknown as typeof fetch;
+  const deps = () => ({ cfg: CFG, key: KEY, fetchFn, pool, now: () => NOW });
+
+  async function mkConnector(org: string, proj: string, tokens: Partial<GoogleTokens> = {}, status = "connected") {
+    const id = randomUUID();
+    const t: GoogleTokens = { accessToken: "ya29.OLD", refreshToken: "1//R", expiresAt: new Date(NOW.getTime() + 3600_000).toISOString(), scopes: [], ...tokens };
+    await withTenant(org, async (db) => {
+      await db.query("INSERT INTO connectors (id, org_id, project_id, provider, scopes, token_ciphertext, status) VALUES ($1,$2,$3,'google',$4,$5,$6)", [id, org, proj, ["a"], sealTokens(t, KEY, id), status]);
+      await db.query("INSERT INTO properties (org_id, project_id, kind, external_id, connector_id) VALUES ($1,$2,'gsc',$3,$4), ($1,$2,'ga4',$5,$4)", [org, proj, `sc-domain:${id.slice(0, 8)}.test`, id, String(Math.floor(Math.random() * 1e9))]);
+    }, pool);
+    return id;
+  }
+  const obs = (org: string, proj: string, source: string) =>
+    q<{ subject_type: string; subject_id: string; status: string; value: any; info_class: string; method: string }>(org, "SELECT subject_type, subject_id, status, value, info_class, method FROM observations WHERE project_id = $1 AND source = $2 ORDER BY subject_type, subject_id, observed_at", [proj, source]);
+
+  beforeAll(async () => {
+    orgId = await createOrganisation("Collect Agency", {}, pool);
+    otherOrg = await createOrganisation("Other Agency", {}, pool);
+    projectId = await withTenant(orgId, (db) => createProject(db, orgId, "site", "https://site.test/"), pool);
+  });
+  afterAll(async () => { await pool.end(); });
+
+  it("stores GSC day and page rows and GA4 day rows as connected observations with real values", async () => {
+    const id = await mkConnector(orgId, projectId);
+    const r = await collectGoogle(orgId, id, deps());
+    expect(r).toMatchObject({ status: "ok", observations: 4 });
+
+    const gsc = (await obs(orgId, projectId, "gsc")).filter((o) => o.subject_id.startsWith("sc-domain:") || o.subject_type === "url");
+    expect(gsc.every((o) => o.info_class === "connected" && o.method === "connector_api" && o.status === "ok")).toBe(true);
+    const days = gsc.filter((o) => o.subject_type === "gsc_site_day").map((o) => o.value.clicks).sort();
+    expect(days).toEqual([10, 12]);
+    const page = gsc.find((o) => o.subject_type === "url")!;
+    expect(page.subject_id).toBe("https://site.test/a");
+    expect(page.value).toMatchObject({ clicks: 7, impressions: 90, window: { end: "2026-12-07" } });   // now - 3 days (GSC lag)
+
+    const ga4 = await obs(orgId, projectId, "ga4");
+    expect(ga4).toHaveLength(1);
+    expect(ga4[0]!.value).toEqual({ sessions: 40, totalUsers: 31, engagedSessions: 22 });
+    expect(ga4[0]!.info_class).toBe("connected");
+  });
+
+  it("is idempotent: a re-run adds nothing", async () => {
+    const id = await mkConnector(orgId, projectId);
+    const first = await collectGoogle(orgId, id, deps());
+    const again = await collectGoogle(orgId, id, deps());
+    expect(first.observations).toBeGreaterThan(0);
+    expect(again.observations).toBe(0);
+    expect(again.skipped).toBe(first.observations + first.skipped);   // every row the first run produced is now a duplicate
+  });
+
+  it("an empty report is no_data with no value, never zeros", async () => {
+    const proj2 = await withTenant(orgId, (db) => createProject(db, orgId, "empty", "https://empty.test/"), pool);
+    const id = await mkConnector(orgId, proj2);
+    gscRows = {}; pageRows = {};
+    const r = await collectGoogle(orgId, id, deps());
+    gscRows = { rows: [{ keys: ["2026-12-05"], clicks: 10, impressions: 200, ctr: 0.05, position: 8.5 }] };
+    pageRows = { rows: [{ keys: ["https://site.test/a"], clicks: 7, impressions: 90, ctr: 0.078, position: 4.2 }] };
+    expect(r.status).toBe("ok");
+    const gsc = await obs(orgId, proj2, "gsc");
+    expect(gsc).toHaveLength(1);
+    expect(gsc[0]).toMatchObject({ status: "no_data", value: null });
+  });
+
+  it("refreshes an expiring token and stores the new one sealed", async () => {
+    const id = await mkConnector(orgId, projectId, { expiresAt: new Date(NOW.getTime() + 30_000).toISOString() });
+    const before = calls.length;
+    await collectGoogle(orgId, id, deps());
+    expect(calls.slice(before).some((u) => u.endsWith("/token"))).toBe(true);
+    const [row] = await q(orgId, "SELECT token_ciphertext, token_expires_at FROM connectors WHERE id = $1", [id]);
+    const t = openTokens(row.token_ciphertext, KEY, id);
+    expect(t.accessToken).toBe("ya29.NEW");
+    expect(t.refreshToken).toBe("1//R");                        // kept
+    expect(new Date(row.token_expires_at).getTime()).toBeGreaterThan(NOW.getTime());
+  });
+
+  it("a revoked grant marks the connector needs_reauth and records unavailable, not zero", async () => {
+    const proj3 = await withTenant(orgId, (db) => createProject(db, orgId, "revoked", "https://revoked.test/"), pool);
+    const id = await mkConnector(orgId, proj3, { expiresAt: new Date(NOW.getTime() - 1000).toISOString() });
+    tokenResp = () => new Response(JSON.stringify({ error: "invalid_grant" }), { status: 400 });
+    const r = await collectGoogle(orgId, id, deps());
+    tokenResp = () => new Response(JSON.stringify({ access_token: "ya29.NEW", expires_in: 3600 }), { status: 200 });
+    expect(r.status).toBe("needs_reauth");
+    const [c] = await q(orgId, "SELECT status, last_error FROM connectors WHERE id = $1", [id]);
+    expect(c.status).toBe("needs_reauth");
+    const all = [...(await obs(orgId, proj3, "gsc")), ...(await obs(orgId, proj3, "ga4"))];
+    expect(all.length).toBe(2);
+    expect(all.every((o) => o.status === "unavailable" && o.value === null)).toBe(true);
+    // And a later run does not hit Google again until the owner reconnects.
+    const before = calls.length;
+    await collectGoogle(orgId, id, deps());
+    expect(calls.length).toBe(before);
+  });
+
+  it("403 on a property is recorded as refused for that property only", async () => {
+    const proj4 = await withTenant(orgId, (db) => createProject(db, orgId, "forbidden", "https://forbidden.test/"), pool);
+    const id = await mkConnector(orgId, proj4);
+    ga4Status = 403;
+    const r = await collectGoogle(orgId, id, deps());
+    ga4Status = 200;
+    expect(r.status).toBe("partial");
+    const ga4 = await obs(orgId, proj4, "ga4");
+    expect(ga4).toHaveLength(1);
+    expect(ga4[0]).toMatchObject({ status: "refused", value: null });
+    expect((await obs(orgId, proj4, "gsc")).some((o) => o.status === "ok")).toBe(true);
+    const [c] = await q(orgId, "SELECT status FROM connectors WHERE id = $1", [id]);
+    expect(c.status).toBe("connected");
+  });
+
+  it("tenant isolation: another org can neither collect through nor see this connector's data", async () => {
+    const id = await mkConnector(orgId, projectId);
+    await expect(collectGoogle(otherOrg, id, deps())).rejects.toThrow(/not found/);
+    const rows = await q(otherOrg, "SELECT count(*)::int AS n FROM observations WHERE source IN ('gsc','ga4')");
+    expect(rows[0].n).toBe(0);
+  });
+});

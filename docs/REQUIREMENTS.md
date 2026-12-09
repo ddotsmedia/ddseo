@@ -39,3 +39,6 @@ Updated at every sprint gate. Owner-confirmed requirements override the blueprin
 | 2026-12-09 | Pure rules without fixture coverage are listed as UNIT_ONLY in rules.test.ts and tested with synthetic pages | Fixture-wide firing would be noisy | Haiku S2 rule pack
 | 2026-12-09 | 404 vs 410 not a rule | Choosing 410 for removed pages is a policy decision; soft-404 and sitemap-url-not-200 cover the detectable cases | Haiku S2 |
 | 2026-12-09 | Page signals persisted as jsonb columns (migration 0007), not new tables | Additive, one row per page, same tenant/RLS as crawl_pages | Haiku S2 |
+| 2026-12-09 | Google tokens: one sealed JSON blob per connector, AAD = connector id; refresh token kept when Google omits a new one | Prevents moving a blob between connectors; no plaintext at rest | Sonnet S3 |
+| 2026-12-09 | OAuth state is HMAC-signed (key derived from TOKEN_ENC_KEY), 10 min TTL, bound to the session user; callback re-checks writer role | No server-side state table; replay by another user is refused | Sonnet S3 |
+| 2026-12-09 | GSC window ends 3 days before today; GA4 ends yesterday; failures/empty = unavailable/refused/failed/no_data observations with null value | Missing data is never 0 | Sonnet S3 |
