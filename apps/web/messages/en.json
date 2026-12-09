@@ -94,7 +94,8 @@
     "reports": "Reports",
     "projects": "Projects",
     "user": "Account",
-    "setup": "Setup checklist"
+    "setup": "Setup checklist",
+    "keywords": "Keywords"
   },
   "modules": {
     "seo": "SEO Intelligence",
@@ -289,5 +290,41 @@
         "help": "Check Search Console and confirm with the date."
       }
     }
+  },
+  "keywordsUi": {
+    "title": "Keywords and answers",
+    "empty": "No keywords yet. Add a keyword set below, then check ranks.",
+    "keyword": "Keyword",
+    "set": "Set",
+    "rank": "Rank",
+    "page": "Ranking page",
+    "notChecked": "Not checked",
+    "unavailable": "Unavailable",
+    "outsideTop": "Outside top 10",
+    "checkRanks": "Check ranks",
+    "queued": "Rank check queued.",
+    "notConfigured": "DataForSEO is not connected (DFS_LOGIN / DFS_PASSWORD missing).",
+    "checkFailed": "Could not start the rank check.",
+    "addSet": "Add keyword set",
+    "setName": "Set name",
+    "language": "Language",
+    "keywordsHelp": "Keywords (one per line)",
+    "add": "Add keywords",
+    "added": "Keywords added.",
+    "addFailed": "Could not add keywords (1-500, max 200 characters each).",
+    "needsData": "Needs rank checks or Search Console data first.",
+    "aeoTitle": "Answer visibility (question keywords)",
+    "aeoNote": "Fractions are questions with a stored SERP; failed checks are not counted as misses.",
+    "paaPresent": "People Also Ask shown",
+    "paaOwn": "Your site in People Also Ask",
+    "featuredSnippetPresent": "Featured snippet shown",
+    "featuredSnippetOwn": "Your site is the featured snippet",
+    "aiOverviewPresent": "AI Overview shown",
+    "aiOverviewCitesOwn": "AI Overview cites your site",
+    "zeroClick": "Zero-click exposure (high impressions, low CTR, AI Overview or snippet)",
+    "cannibalisation": "Cannibalisation (2+ own pages for one query)",
+    "decay": "Content decay (recent vs own baseline, clicks per 28 days)",
+    "clusters": "Topic clusters (shared top-10 results)",
+    "share": "Top-10 share by owner type"
   }
 }

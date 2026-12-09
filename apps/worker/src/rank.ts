@@ -51,7 +51,7 @@ export async function trackRanks(orgId: string, projectId: string, deps: RankDep
         [orgId, ref.key, ref.sha256, ref.bytes, ref.expiresAt])).rows[0].id);
     }
     const own = r.status === "ok" && r.data ? ownRank(r.data, project.root_url) : null;
-    const value = r.status === "ok" && r.data ? { rank: own?.rank ?? null, url: own?.url ?? null, depth, top: r.data.slice(0, 10).map((i) => ({ rank: i.rank, domain: i.domain, type: i.type })) } : null;
+    const value = r.status === "ok" && r.data ? { rank: own?.rank ?? null, url: own?.url ?? null, depth, items: r.data.filter((i) => i.type !== "organic" || i.rank <= 10).slice(0, 60) } : null;
     await t(async (db) => {
       await db.query(
         `INSERT INTO observations (org_id, project_id, subject_type, subject_id, info_class, source, method, methodology, observed_at, geo, lang, device_or_surface, source_version, status, value, evidence_id)

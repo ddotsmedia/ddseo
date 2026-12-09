@@ -18,6 +18,8 @@ d("Google collectors: GSC + GA4 as connected observations", () => {
   const q = <T = any>(org: string, sql: string, p: unknown[] = []) => withTenant(org, async (db) => (await db.query(sql, p)).rows as T[], pool);
 
   // Fake Google. Handlers are swapped per test.
+  let qpRows: unknown = {};
+  let baseRows: unknown = {};
   let gscRows: unknown = { rows: [{ keys: ["2026-12-05"], clicks: 10, impressions: 200, ctr: 0.05, position: 8.5 }, { keys: ["2026-12-06"], clicks: 12, impressions: 210, ctr: 0.057, position: 8.1 }] };
   let pageRows: unknown = { rows: [{ keys: ["https://site.test/a"], clicks: 7, impressions: 90, ctr: 0.078, position: 4.2 }] };
   let ga4Status = 200;
@@ -34,7 +36,11 @@ d("Google collectors: GSC + GA4 as connected observations", () => {
     calls.push(u);
     if (u.endsWith("/token")) return tokenResp();
     if (u.includes("searchAnalytics")) {
-      const dims = JSON.parse(String(init?.body)).dimensions as string[];
+      const body = JSON.parse(String(init?.body));
+      const dims = body.dimensions as string[];
+      const spanDays = (new Date(body.endDate).getTime() - new Date(body.startDate).getTime()) / 86_400_000;
+      if (spanDays > 40) return new Response(JSON.stringify(baseRows), { status: 200 });   // 3m / 6m baseline windows
+      if (dims.includes("query")) return new Response(JSON.stringify(qpRows), { status: 200 });
       return new Response(JSON.stringify(dims[0] === "date" ? gscRows : pageRows), { status: 200 });
     }
     if (u.includes("urlInspection")) {
@@ -208,4 +214,20 @@ d("Google collectors: GSC + GA4 as connected observations", () => {
     const rows = await q(otherOrg, "SELECT count(*)::int AS n FROM observations WHERE source IN ('gsc','ga4')");
     expect(rows[0].n).toBe(0);
   });
+  it("stores query x page rows and 3m/6m page baselines; empty responses store nothing", async () => {
+    const o = orgId;
+    const p = await withTenant(o, (db) => createProject(db, o, "qp", "https://qp.test/"), pool);
+    const c = await mkConnector(o, p);
+    qpRows = { rows: [{ keys: ["seo dubai", "https://x.test/a"], clicks: 4, impressions: 120, ctr: 0.033, position: 7 }, { keys: ["seo dubai", "https://x.test/b"], clicks: 1, impressions: 60, ctr: 0.016, position: 12 }] };
+    baseRows = { rows: [{ keys: ["https://x.test/a"], clicks: 300, impressions: 9000, ctr: 0.03, position: 6 }] };
+    await collectGoogle(o, c, deps());
+    const rows = await obs(o, p, "gsc");
+    const qp = rows.filter((r) => r.subject_type === "gsc_query_page");
+    expect(qp).toHaveLength(2);
+    expect(qp[0].info_class).toBe("connected");
+    const base = rows.filter((r) => r.subject_type === "gsc_page_baseline").map((r) => r.subject_id).sort();
+    expect(base).toEqual(["3m:https://x.test/a", "6m:https://x.test/a"]);
+    qpRows = {}; baseRows = {};
+  });
+
 });

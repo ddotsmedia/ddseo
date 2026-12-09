@@ -59,6 +59,24 @@ export async function getAccessToken(db: Db, connectorId: string, deps: CollectD
   return tokens.accessToken;
 }
 
+const GSC_BASE = { infoClass: "connected" as const, source: "gsc", method: "connector_api" as const, sourceVersion: "webmasters-v3" };
+
+/** One row per (query, page) in the window. No rows = nothing recorded (an absent row is unknown, not zero). */
+function gscQueryPageObservations(projectId: string, end: string, rows: Awaited<ReturnType<typeof gscSearchAnalytics>>): NewObs[] {
+  return rows.filter((r) => r.keys.length >= 2).map((r) => ({
+    ...GSC_BASE, projectId, subjectType: "gsc_query_page", subjectId: `${r.keys[0]} :: ${r.keys[1]}`, observedAt: new Date(`${end}T00:00:00Z`), status: "ok" as const,
+    value: { query: r.keys[0], page: r.keys[1], clicks: r.clicks, impressions: r.impressions, ctr: r.ctr, position: r.position },
+  }));
+}
+
+/** Per-page totals over a past window; monthly equivalent is derived at read time from window_days. */
+function gscBaselineObservations(projectId: string, end: string, window: "3m" | "6m", windowDays: number, rows: Awaited<ReturnType<typeof gscSearchAnalytics>>): NewObs[] {
+  return rows.map((r) => ({
+    ...GSC_BASE, projectId, subjectType: "gsc_page_baseline", subjectId: `${window}:${r.keys[0]}`, observedAt: new Date(`${end}T00:00:00Z`), status: "ok" as const,
+    value: { page: r.keys[0], window, window_days: windowDays, clicks: r.clicks, impressions: r.impressions },
+  }));
+}
+
 function gscObservations(projectId: string, site: string, start: string, end: string, byDate: Awaited<ReturnType<typeof gscSearchAnalytics>>, byPage: Awaited<ReturnType<typeof gscSearchAnalytics>>): NewObs[] {
   const base = { projectId, infoClass: "connected" as const, source: "gsc", method: "connector_api" as const, sourceVersion: "webmasters-v3" };
   const metrics = (r: { clicks: number; impressions: number; ctr: number; position: number }) => ({ clicks: r.clicks, impressions: r.impressions, ctr: r.ctr, position: r.position });
@@ -170,6 +188,14 @@ export async function collectGoogle(orgId: string, connectorId: string, deps: Co
         const byDate = await gscSearchAnalytics(token, p.external_id, { startDate: gscStart, endDate: gscEnd, dimensions: ["date"] }, fetchFn);
         const byPage = await gscSearchAnalytics(token, p.external_id, { startDate: gscStart, endDate: gscEnd, dimensions: ["page"], rowLimit: 1000 }, fetchFn);
         await record(gscObservations(conn.project_id, p.external_id, gscStart, gscEnd, byDate, byPage));
+        // Query x page (keyword mapping, cannibalisation, zero-click) and 3/6-month page baselines (content decay).
+        const byQP = await gscSearchAnalytics(token, p.external_id, { startDate: gscStart, endDate: gscEnd, dimensions: ["query", "page"], rowLimit: 5000 }, fetchFn);
+        await record(gscQueryPageObservations(conn.project_id, gscEnd, byQP));
+        for (const [label, span] of [["3m", 90], ["6m", 180]] as const) {
+          const end = day(addDays(now, -GSC_LAG_DAYS - days)), start = day(addDays(now, -GSC_LAG_DAYS - days - (span - 1)));
+          const rows = await gscSearchAnalytics(token, p.external_id, { startDate: start, endDate: end, dimensions: ["page"], rowLimit: 1000 }, fetchFn);
+          await record(gscBaselineObservations(conn.project_id, gscEnd, label, span, rows));
+        }
         const toInspect = await t((db) => priorityUrlsToInspect(db, conn.project_id));
         if (toInspect.length) await record(await inspectPriorityPages(p.external_id, toInspect, token, fetchFn, conn.project_id, now));
       } else {

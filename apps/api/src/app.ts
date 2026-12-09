@@ -14,6 +14,7 @@ import { WorkController } from "./work.controller.js";
 import { OverviewController } from "./overview.controller.js";
 import { SetupController } from "./setup.controller.js";
 import { KeywordsController } from "./keywords.controller.js";
+import { InsightsController } from "./insights.controller.js";
 import { BullRankQueue, RANK_QUEUE, type RankQueue } from "./queue.js";
 
 @Module({})
@@ -21,7 +22,7 @@ class AppModule {
   static forPool(pool: pg.Pool, auth: Auth, queue: CrawlQueue, google: GoogleDeps, collectQueue: CollectQueue, rankQueue: RankQueue): DynamicModule {
     return {
       module: AppModule,
-      controllers: [HealthController, OrgsController, ProjectsController, WorkController, ConnectorsController, OverviewController, SetupController, KeywordsController],
+      controllers: [HealthController, OrgsController, ProjectsController, WorkController, ConnectorsController, OverviewController, SetupController, KeywordsController, InsightsController],
       providers: [{ provide: PG_POOL, useValue: pool }, { provide: AUTH, useValue: auth }, { provide: CRAWL_QUEUE, useValue: queue }, { provide: GOOGLE, useValue: google }, { provide: COLLECT_QUEUE, useValue: collectQueue }, { provide: RANK_QUEUE, useValue: rankQueue }, AuthGuard, TenantGuard],
     };
   }
