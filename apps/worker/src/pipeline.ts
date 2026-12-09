@@ -1,10 +1,21 @@
 import { withTenant } from "@ddseo/db";
-import { crawl, type GuardOptions, type CrawlCheckpoint } from "@ddseo/crawler";
-import { runAudit, templateKey, RULESET_VERSION, type Finding } from "@ddseo/audit-rules";
-import { savePage, loadPages } from "./repo.js";
+import { crawl, checkExternalLinks, externalOutlinks, checkHttpToHttps, tlsDaysLeft, type GuardOptions, type CrawlCheckpoint, type SiteProbeFns } from "@ddseo/crawler";
+import { putEvidence, type EvidenceRef, type StorageProvider } from "@ddseo/shared";
+import { runAudit, templateKey, RULESET_VERSION, type Finding, type AuditContext } from "@ddseo/audit-rules";
+import { savePage, loadPages, tempRedirectStreaks, purgeExpiredEvidence } from "./repo.js";
 import type pg from "pg";
 
-export interface RunOptions { guard?: GuardOptions; perHostIntervalMs?: number; concurrency?: number; shouldStop?: () => boolean; pool?: pg.Pool }
+const MAX_EVIDENCE_BYTES = 2 * 1024 * 1024;
+
+export interface RunOptions {
+  guard?: GuardOptions; perHostIntervalMs?: number; concurrency?: number; shouldStop?: () => boolean; pool?: pg.Pool;
+  /** Guarded site probes (external links, http->https, TLS expiry). Off when absent: probes hit third-party hosts. */
+  probes?: SiteProbeFns;
+  maxExternalLinks?: number;
+  /** Evidence store for raw page HTML (sha256 + expiry). Off when absent. */
+  storage?: StorageProvider;
+  evidenceRetainDays?: number;
+}
 
 /** One crawl job: resumable crawl → stored pages/observations → findings → technical verification. */
 export async function runCrawlJob(orgId: string, runId: string, o: RunOptions = {}): Promise<{ status: string; pages: number; findings: number }> {
@@ -16,19 +27,42 @@ export async function runCrawlJob(orgId: string, runId: string, o: RunOptions = 
   await t((db) => db.query("UPDATE crawl_runs SET status = 'running', started_at = coalesce(started_at, now()) WHERE id = $1", [runId]));
 
   let stopped = false;
+  const evidence = new Map<string, EvidenceRef>();
   const summary = await crawl({
     startUrl: run.root_url, maxPages: run.max_pages, maxDepth: run.max_depth, guard: o.guard,
     concurrency: o.concurrency ?? Number(process.env.CRAWL_CONCURRENCY ?? 2), perHostIntervalMs: o.perHostIntervalMs ?? 1000,
     userAgent: process.env.CRAWL_USER_AGENT, resumeFrom: (run.checkpoint as CrawlCheckpoint | null) ?? undefined, checkpointEvery: 50,
     shouldStop: () => (stopped = !!o.shouldStop?.()),
-    onPage: (p) => t((db) => savePage(db, orgId, run.project_id, runId, p, templateKey(p.url))),
+    onBody: o.storage ? async (p, html) => {
+      const body = new TextEncoder().encode(html);
+      if (body.byteLength <= MAX_EVIDENCE_BYTES) evidence.set(p.url, await putEvidence(o.storage!, body, "text/html", { retainDays: o.evidenceRetainDays ?? 30 }));
+    } : undefined,
+    onPage: async (p) => {
+      const ev = evidence.get(p.url);
+      evidence.delete(p.url);
+      await t((db) => savePage(db, orgId, run.project_id, runId, p, templateKey(p.url), ev));
+    },
     onCheckpoint: async (cp) => { await t((db) => db.query("UPDATE crawl_runs SET checkpoint = $2, pages_crawled = $3 WHERE id = $1", [runId, JSON.stringify(cp), cp.pagesDone])); },
   });
   if (stopped || summary.stoppedEarly) return { status: "interrupted", pages: summary.pagesCrawled, findings: 0 };
 
   const pages = await t((db) => loadPages(db, runId));
-  // robots.txt evidence from this crawl. External-link and TLS/http probes are not wired yet (need guarded fetch; see BLOCKERS).
-  const findings = runAudit(pages, summary.sitemapUrls, undefined, summary.robotsStatus, summary.robotsBlocked);
+  // Site-level evidence. Probes (when enabled) only go through guardedFetch / guardedLookup (ssrf.ts); failures are unknown (null), never findings.
+  const origin = new URL(run.root_url).origin;
+  const siteProbes: NonNullable<AuditContext["probes"]> = {
+    sitemapImageCount: summary.sitemapUrls.length ? summary.sitemapImageCount : null,
+    tempRedirectRuns: await t((db) => tempRedirectStreaks(db, run.project_id, runId, pages)),
+  };
+  let externalStatus = new Map<string, number | null>();
+  if (o.probes) {
+    externalStatus = await checkExternalLinks(externalOutlinks(pages, run.root_url).slice(0, o.maxExternalLinks ?? 200), o.probes.headStatus, 2, 250);
+    if (origin.startsWith("https://")) {
+      siteProbes.httpRedirectsToHttps = await checkHttpToHttps(origin, o.probes.httpProbe);
+      const validTo = await o.probes.tlsValidTo(new URL(origin).hostname);
+      siteProbes.tlsDaysLeft = validTo ? tlsDaysLeft(validTo) : null;
+    }
+  }
+  const findings = runAudit(pages, summary.sitemapUrls, undefined, summary.robotsStatus, summary.robotsBlocked, externalStatus, siteProbes);
   await t(async (db) => {
     await persistFindings(db, orgId, run.project_id, runId, findings, new Set(pages.filter((p) => p.fetchStatus === "ok").map((p) => p.url)), summary.sitemapUrls.length > 0);
     await db.query("UPDATE crawl_runs SET status = 'completed', finished_at = now(), pages_crawled = $2, sitemap_urls = $3 WHERE id = $1",
@@ -36,6 +70,7 @@ export async function runCrawlJob(orgId: string, runId: string, o: RunOptions = 
     await db.query("INSERT INTO audit_events (org_id, actor, action, target, detail) VALUES ($1,'worker','crawl.completed',$2,$3)",
       [orgId, runId, JSON.stringify({ pages: pages.length, findings: findings.length, ruleset: RULESET_VERSION })]);
   });
+  if (o.storage) await t((db) => purgeExpiredEvidence(db, o.storage!));
   return { status: "completed", pages: pages.length, findings: findings.length };
 }
 

@@ -447,6 +447,25 @@ export const EXTRA_RULES: Rule[] = [
     },
   },
   {
+    id: "image-sitemap-missing", version: 1, severity: "low", confidence: 0.7, title: "Image-heavy site without image entries in the sitemap",
+    recommendation: "Add image:image entries (or an image sitemap) so important images are discoverable. Heuristic: 10 or more images crawled and none listed.",
+    check: (ctx) => {
+      const start = startPage(ctx);
+      const count = ctx.probes?.sitemapImageCount;
+      if (!start || count == null || count > 0 || ctx.sitemapUrls.size === 0) return [];
+      const images = [...ctx.pages.values()].reduce((n, p) => n + (indexableHtml(p) ? p.signals.images : 0), 0);
+      return images >= 10 ? [{ url: start.url, detail: { images } }] : [];
+    },
+  },
+  {
+    id: "temporary-redirect-persistent", version: 1, severity: "medium", confidence: 0.9, title: "302/307 redirects that stayed in place for 3 or more crawls",
+    recommendation: "A redirect that lasts is permanent in practice: switch it to 301 (or 308) so signals consolidate on the target.",
+    check: (ctx) => [...ctx.pages.values()].flatMap((p) => {
+      const runs = ctx.probes?.tempRedirectRuns?.get(p.url) ?? 0;
+      return runs >= 3 && p.redirectStatuses.some((s) => s === 302 || s === 307) ? [{ url: p.url, detail: { crawls: runs, target: p.finalUrl } }] : [];
+    }),
+  },
+  {
     id: "summary-block-missing", version: 1, severity: "low", confidence: 0.6, title: "Article pages without a summary or key-takeaways block",
     recommendation: "Add a short summary or key-takeaways block near the top. Heuristic: looks for summary, takeaway, tldr or key-points markup.",
     check: (ctx) => [...ctx.pages.values()].filter((p) => indexableHtml(p) && isArticle(p) && !p.signals.summaryBlock).map((p) => ({ url: p.url })),

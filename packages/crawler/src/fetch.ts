@@ -8,6 +8,8 @@ export interface FetchOptions {
   maxBytes?: number;       // body cap
   maxRedirects?: number;
   userAgent?: string;
+  /** HEAD for cheap external link checks; default GET. */
+  method?: "GET" | "HEAD";
 }
 
 export interface FetchResult {
@@ -15,6 +17,8 @@ export interface FetchResult {
   status: number | null;
   finalUrl: string;
   redirectChain: string[];
+  /** HTTP status of each redirect hop, parallel to redirectChain (301/302/307/308...). */
+  redirectStatuses: number[];
   headers: Record<string, string>;
   body: string | null;
   bytes: number;
@@ -41,15 +45,16 @@ export async function guardedFetch(url: string, o: FetchOptions = {}): Promise<F
   const maxRedirects = o.maxRedirects ?? 5;
   const signal = AbortSignal.timeout(o.timeoutMs ?? 15_000);
   const chain: string[] = [];
+  const statuses: number[] = [];
   let current = url;
   const fail = (error: string, blocked = false): FetchResult =>
-    ({ ok: false, status: null, finalUrl: current, redirectChain: chain, headers: {}, body: null, bytes: 0, sha256: null, error, blocked });
+    ({ ok: false, status: null, finalUrl: current, redirectChain: chain, redirectStatuses: statuses, headers: {}, body: null, bytes: 0, sha256: null, error, blocked });
 
   try {
     for (let hop = 0; ; hop++) {
       checkUrl(current, guard);
       const res = await request(current, {
-        method: "GET",
+        method: o.method ?? "GET",
         dispatcher: agentFor(guard),
         signal,
         headers: { "user-agent": o.userAgent ?? "DDSEOBot/0.1 (+https://ddseoddseo.com/bot)", accept: "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.5" },
@@ -59,9 +64,10 @@ export async function guardedFetch(url: string, o: FetchOptions = {}): Promise<F
 
       if (res.statusCode >= 300 && res.statusCode < 400 && headers.location) {
         await res.body.dump();
-        if (hop >= maxRedirects) return { ...fail("too many redirects"), status: res.statusCode };
+        if (hop >= maxRedirects) return { ...fail("too many redirects"), status: res.statusCode, headers };
         current = new URL(headers.location, current).toString();
         chain.push(current);
+        statuses.push(res.statusCode);
         continue;
       }
 
@@ -76,7 +82,7 @@ export async function guardedFetch(url: string, o: FetchOptions = {}): Promise<F
       }
       const buf = Buffer.concat(chunks);
       return {
-        ok: true, status: res.statusCode, finalUrl: current, redirectChain: chain, headers,
+        ok: true, status: res.statusCode, finalUrl: current, redirectChain: chain, redirectStatuses: statuses, headers,
         body: buf.toString("utf8"), bytes, sha256: createHash("sha256").update(buf).digest("hex"),
       };
     }

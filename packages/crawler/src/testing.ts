@@ -26,6 +26,9 @@ export async function startFixtureSite(): Promise<{ origin: string; close: () =>
     "/ar": () => [200, {}, page({ title: "عربي", canonical: `${origin}/ar` })],
     "/noindex": () => [200, {}, page({ title: "Hidden", robots: "noindex, follow", canonical: `${origin}/noindex` })],
     "/orphan": () => [200, {}, page({ title: "Orphan", canonical: `${origin}/orphan` })],
+    // Separate start page so the temporary-redirect history test does not disturb the main fixture expectations.
+    "/hop-start": () => [200, {}, page({ title: "Hop start", canonical: `${origin}/hop-start`, body: `<a href="/hop">hop</a>` })],
+    "/hop": () => [302, { location: "/about" }, ""],
     "/private": () => [200, {}, page({ title: "Private" })],
     "/to-metadata": () => [302, { location: "http://169.254.169.254/latest/meta-data/" }, ""],
     "/to-private": () => [302, { location: "http://10.0.0.5/admin" }, ""],

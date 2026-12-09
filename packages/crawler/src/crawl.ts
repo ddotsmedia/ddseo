@@ -16,6 +16,8 @@ export interface CrawlOptions extends FetchOptions {
   checkpointEvery?: number;
   resumeFrom?: CrawlCheckpoint;
   onPage: (page: PageRecord) => Promise<void> | void;
+  /** Raw HTML of each fetched HTML page (for evidence storage). Called before onPage. */
+  onBody?: (page: PageRecord, html: string) => Promise<void> | void;
   onCheckpoint?: (cp: CrawlCheckpoint) => Promise<void> | void;
   shouldStop?: () => boolean;
 }
@@ -25,6 +27,8 @@ export interface CrawlSummary {
   /** HTTP status of /robots.txt; null when the fetch failed or robots was not requested (missing data, not 0). */
   robotsStatus: number | null;
   robotsTxt: string | null;
+  /** Number of image:loc entries found across sitemaps (image sitemap evidence). */
+  sitemapImageCount: number;
   /** HTTP status of /llms.txt; null = not fetched or failed. Presence is informational only. */
   llmsTxtStatus: number | null;
 }
@@ -66,6 +70,7 @@ export async function crawl(o: CrawlOptions): Promise<CrawlSummary> {
 
   // sitemaps (inventory for orphan / sitemap-consistency checks)
   const sitemapUrls = new Set<string>();
+  let sitemapImageCount = 0;
   if (o.useSitemap !== false) {
     const todo = sitemapRefs.length ? [...sitemapRefs] : [`${origin}/sitemap.xml`];
     for (let i = 0; i < todo.length && i < 10 && sitemapUrls.size < 50_000; i++) {
@@ -73,7 +78,8 @@ export async function crawl(o: CrawlOptions): Promise<CrawlSummary> {
       if (!inScope(sm)) continue;
       const r = await guardedFetch(sm, { ...fopts, maxBytes: 20 * 1024 * 1024 });
       if (!r.ok || r.status !== 200 || !r.body) continue;
-      const { urls, sitemaps } = parseSitemap(r.body);
+      const { urls, sitemaps, imageCount } = parseSitemap(r.body);
+      sitemapImageCount += imageCount;
       urls.forEach((u) => { const n = normaliseUrl(u, sm); if (n && inScope(n)) sitemapUrls.add(n); });
       todo.push(...sitemaps);
     }
@@ -131,7 +137,7 @@ export async function crawl(o: CrawlOptions): Promise<CrawlSummary> {
     const r = await guardedFetch(url, fopts);
     const base: PageRecord = {
       url, depth, statusCode: r.status, fetchStatus: r.ok ? "ok" : r.blocked ? "refused" : "failed", error: r.error,
-      redirectChain: r.redirectChain, finalUrl: r.finalUrl, contentType: r.headers["content-type"] ?? null,
+      redirectChain: r.redirectChain, redirectStatuses: r.redirectStatuses, finalUrl: r.finalUrl, contentType: r.headers["content-type"] ?? null,
       xRobotsTag: r.headers["x-robots-tag"] ?? null, title: null, metaDescription: null, metaRobots: null, botMetaRobots: {}, signals: emptySignals(), canonical: null,
       securityHeaders: {
         hsts: !!r.headers["strict-transport-security"], csp: !!r.headers["content-security-policy"],
@@ -139,11 +145,14 @@ export async function crawl(o: CrawlOptions): Promise<CrawlSummary> {
       },
       h1: [], hreflang: [], schemaBlocks: [], outlinks: [], bytes: r.bytes, sha256: r.sha256, fetchedAt: new Date().toISOString(),
     };
-    if (r.ok && r.body && (base.contentType ?? "").includes("html")) Object.assign(base, parseHtml(r.body, r.finalUrl));
+    if (r.ok && r.body && (base.contentType ?? "").includes("html")) {
+      Object.assign(base, parseHtml(r.body, r.finalUrl));
+      await o.onBody?.(base, r.body);
+    }
     return base;
   };
 
   await Promise.all(Array.from({ length: concurrency }, workerLoop));
   await checkpoint();
-  return { pagesCrawled: pagesDone, sitemapUrls: [...sitemapUrls], robotsBlocked, stoppedEarly, robotsStatus, robotsTxt, llmsTxtStatus };
+  return { pagesCrawled: pagesDone, sitemapUrls: [...sitemapUrls], robotsBlocked, stoppedEarly, robotsStatus, robotsTxt, llmsTxtStatus, sitemapImageCount };
 }

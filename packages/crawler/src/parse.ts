@@ -135,9 +135,10 @@ export function parseHtml(html: string, baseUrl: string) {
   };
 }
 
-export function parseSitemap(xml: string): { urls: string[]; sitemaps: string[] } {
+export function parseSitemap(xml: string): { urls: string[]; sitemaps: string[]; imageCount: number } {
   const $ = cheerio.load(xml, { xml: true });
   return {
+    imageCount: (xml.match(/<image:loc[\s>]/g) ?? []).length,
     urls: $("urlset > url > loc").map((_, el) => $(el).text().trim()).get(),
     sitemaps: $("sitemapindex > sitemap > loc").map((_, el) => $(el).text().trim()).get(),
   };

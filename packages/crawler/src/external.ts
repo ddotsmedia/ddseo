@@ -22,6 +22,7 @@ export async function checkExternalLinks(
   urls: string[],
   headStatus: (url: string) => Promise<number | null>,
   concurrency = 2,
+  intervalMs = 0,
 ): Promise<ExternalStatus> {
   const result: ExternalStatus = new Map();
   let i = 0;
@@ -29,6 +30,7 @@ export async function checkExternalLinks(
     while (i < urls.length) {
       const u = urls[i++]!;
       result.set(u, await headStatus(u).catch(() => null));
+      if (intervalMs > 0) await new Promise((r) => setTimeout(r, intervalMs)); // rate limit per worker
     }
   };
   await Promise.all(Array.from({ length: Math.max(1, concurrency) }, worker));

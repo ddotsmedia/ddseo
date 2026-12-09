@@ -33,6 +33,7 @@ export interface PageRecord {
   fetchStatus: FetchStatus;
   error?: string;
   redirectChain: string[];   // hops after the requested url, final url last
+  redirectStatuses: number[]; // HTTP status of each hop (301/302/307/308), parallel to redirectChain
   finalUrl: string;
   contentType: string | null;
   xRobotsTag: string | null;

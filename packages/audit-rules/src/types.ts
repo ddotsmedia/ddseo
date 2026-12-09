@@ -12,7 +12,14 @@ export interface AuditContext {
   /** External outlink HTTP status; null or absent = unknown (never reported as broken). */
   externalStatus?: Map<string, number | null>;
   /** Site-level probes; null or absent = unknown. */
-  probes?: { httpRedirectsToHttps?: boolean | null; tlsDaysLeft?: number | null };
+  probes?: {
+    httpRedirectsToHttps?: boolean | null;
+    tlsDaysLeft?: number | null;
+    /** image:loc entries found in sitemaps; null = sitemaps not read. */
+    sitemapImageCount?: number | null;
+    /** url -> consecutive completed crawls (including this one) where it answered with a temporary 302/307. */
+    tempRedirectRuns?: Map<string, number>;
+  };
 }
 
 export interface RuleHit { url: string; detail?: Record<string, unknown> }

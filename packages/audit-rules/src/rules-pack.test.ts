@@ -13,7 +13,7 @@ const signals = (): PageRecord["signals"] => ({
 const article = [{ valid: true, types: ["BlogPosting"] }];
 
 const page = (url: string, o: Partial<PageRecord> = {}): PageRecord => ({
-  url, depth: 1, statusCode: 200, fetchStatus: "ok", redirectChain: [], finalUrl: url, contentType: "text/html",
+  url, depth: 1, statusCode: 200, fetchStatus: "ok", redirectChain: [], redirectStatuses: [], finalUrl: url, contentType: "text/html",
   xRobotsTag: null, title: "T", metaDescription: "A description", metaRobots: null, botMetaRobots: {}, signals: signals(), securityHeaders: { hsts: true, csp: true, xContentTypeOptions: true, xFrameOptions: true }, canonical: url, h1: ["H"],
   hreflang: [], schemaBlocks: [], outlinks: [], bytes: 10, sha256: null, fetchedAt: "2026-12-09T00:00:00Z", ...o,
 });
@@ -230,6 +230,24 @@ describe("S2 rule pack (synthetic pages)", () => {
     expect(ids(probe({ tlsDaysLeft: null }))).not.toContain("ssl-expiry-soon");
     const art = page("https://x.com/blog/p", { schemaBlocks: article });
     expect(hits([art], [], "summary-block-missing")).toEqual(["https://x.com/blog/p"]);
+  });
+
+  it("image-sitemap-missing needs many images, a read sitemap and zero image entries", () => {
+    const start = page("https://x.com/", { depth: 0, signals: { ...signals(), images: 12 } });
+    const f = (n: number | null) => runAudit([start], ["https://x.com/"], undefined, null, [], new Map(), { sitemapImageCount: n }).map((x) => x.ruleId);
+    expect(f(0)).toContain("image-sitemap-missing");
+    expect(f(5)).not.toContain("image-sitemap-missing");
+    expect(f(null)).not.toContain("image-sitemap-missing");
+  });
+
+  it("temporary-redirect-persistent fires for 302/307 seen in 3+ crawls, not for 301 or fewer crawls", () => {
+    const temp = page("https://x.com/t", { redirectChain: ["https://x.com/u"], redirectStatuses: [302], finalUrl: "https://x.com/u" });
+    const perm = page("https://x.com/p", { redirectChain: ["https://x.com/u"], redirectStatuses: [301], finalUrl: "https://x.com/u" });
+    const runs = new Map([["https://x.com/t", 3], ["https://x.com/p", 5]]);
+    const out = runAudit([temp, perm], [], undefined, null, [], new Map(), { tempRedirectRuns: runs }).filter((x) => x.ruleId === "temporary-redirect-persistent").flatMap((x) => x.urls.map((u) => u.url));
+    expect(out).toEqual(["https://x.com/t"]);
+    const few = runAudit([temp], [], undefined, null, [], new Map(), { tempRedirectRuns: new Map([["https://x.com/t", 2]]) }).map((x) => x.ruleId);
+    expect(few).not.toContain("temporary-redirect-persistent");
   });
 
   it("holdAiActions holds only on pages named by a high/critical indexability blocker", () => {

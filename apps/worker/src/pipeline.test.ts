@@ -1,9 +1,13 @@
 import { describe, it, expect, beforeAll, afterAll } from "vitest";
 import pg from "pg";
+import { mkdtemp } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { FilesystemStorage, readEvidence } from "@ddseo/shared";
 import { createOrganisation, withTenant } from "@ddseo/db";
 import { startFixtureSite } from "@ddseo/crawler/testing";
 import { RULESET_VERSION, runAudit, freezeSnapshot } from "@ddseo/audit-rules";
-import { createProject, createCrawlRun, loadPages } from "./repo.js";
+import { createProject, createCrawlRun, loadPages, purgeExpiredEvidence } from "./repo.js";
 import { runCrawlJob } from "./pipeline.js";
 import { crawlQueue, enqueueCrawl, startCrawlWorker, redisConnection } from "./queue.js";
 
@@ -113,6 +117,40 @@ d("thin slice: crawl → finding → action → verified fix (blueprint §13)", 
     // title-missing was fixed by the earlier verification test; schema-json-invalid is still present in the fixture.
     expect(snap.html).toContain("schema-json-invalid");
     expect(snap.html).not.toContain("Sample data");
+  });
+
+  it("a 302 that stays in place for 3 completed crawls becomes a persistent-temporary-redirect finding", async () => {
+    const pid = await withTenant(orgId, (db) => createProject(db, orgId, "hop", `${site.origin}/hop-start`), pool);
+    const crawlOnce = async () => runCrawlJob(orgId, await withTenant(orgId, (db) => createCrawlRun(db, orgId, pid, { ruleVersion: RULESET_VERSION, maxPages: 20, maxDepth: 2 }), pool), { guard, perHostIntervalMs: 0, pool });
+    const found = async () => (await q("SELECT 1 FROM findings WHERE project_id = $1 AND rule_id = 'temporary-redirect-persistent'", [pid])).length;
+    await crawlOnce(); await crawlOnce();
+    expect(await found()).toBe(0);
+    await crawlOnce();
+    expect(await found()).toBe(1);
+  });
+
+  it("probes and evidence: external 404 becomes a finding; page HTML is stored with sha256 and purged after expiry", async () => {
+    const pid = await withTenant(orgId, (db) => createProject(db, orgId, "probed", `${site.origin}/`), pool);
+    const store = new FilesystemStorage(await mkdtemp(join(tmpdir(), "ddseo-evidence-")));
+    const probes = { headStatus: async (u: string) => (u.includes("example.com") ? 404 : 200), httpProbe: async () => ({ status: null }), tlsValidTo: async () => null };
+    const run = await withTenant(orgId, (db) => createCrawlRun(db, orgId, pid, { ruleVersion: RULESET_VERSION, maxPages: 50, maxDepth: 3 }), pool);
+    await runCrawlJob(orgId, run, { guard, perHostIntervalMs: 0, pool, probes, storage: store, evidenceRetainDays: 7 });
+
+    const broken = await q("SELECT 1 FROM findings WHERE project_id = $1 AND rule_id = 'broken-external-link'", [pid]);
+    expect(broken.length).toBe(1);
+
+    const [row] = await q("SELECT evidence_key, evidence_sha256, evidence_bytes, evidence_expires_at FROM crawl_pages WHERE crawl_run_id = $1 AND depth = 0", [run]);
+    expect(row.evidence_key).toMatch(/^evidence\/[0-9a-f]{2}\/[0-9a-f]{64}$/);
+    const ref = { key: row.evidence_key, sha256: row.evidence_sha256, bytes: row.evidence_bytes, expiresAt: new Date(row.evidence_expires_at).toISOString() };
+    expect(new TextDecoder().decode((await readEvidence(store, ref))!)).toContain("<title>Home</title>");
+    expect(new Date(ref.expiresAt).getTime()).toBeGreaterThan(Date.now() + 6 * 86_400_000);
+
+    await q("UPDATE crawl_pages SET evidence_expires_at = now() - interval '1 day' WHERE crawl_run_id = $1", [run]);
+    const removed = await withTenant(orgId, (db) => purgeExpiredEvidence(db, store), pool);
+    expect(removed).toBeGreaterThan(0);
+    expect(await store.get(ref.key)).toBeNull();
+    const [after] = await q("SELECT count(*)::int AS n FROM crawl_pages WHERE crawl_run_id = $1 AND evidence_key IS NOT NULL", [run]);
+    expect(after.n).toBe(0);
   });
 
   it("org isolation holds for crawl data", async () => {
