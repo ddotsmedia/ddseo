@@ -37,8 +37,10 @@ export class DataForSeoAi implements AiAnswerProvider {
       observedAt: new Date(), costUnits: 1, costUsd: cost, chargeRef: ref,
     });
     const surface = SURFACE_PATH[q.surface];
-    if (!surface) return mk(null, "unavailable");
-    const [path, body] = q.method === "ai_interface"
+    if (!surface && q.surface !== "google_ai_mode") return mk(null, "unavailable");
+    const [path, body] = q.surface === "google_ai_mode"
+      ? ["https://api.dataforseo.com/v3/serp/google/ai_mode/live/advanced", [{ keyword: q.prompt, location_code: q.locationCode, language_code: q.languageCode }]]
+      : q.method === "ai_interface"
       ? [`${BASE}/${surface}/llm_scraper/live/advanced`, [{ keyword: q.prompt, location_code: q.locationCode, language_code: q.languageCode }]]
       : [`${BASE}/${surface}/llm_responses/live`, [{ user_prompt: q.prompt, ...(q.locationCode ? { location_code: q.locationCode } : {}), language_code: q.languageCode }]];
     try {

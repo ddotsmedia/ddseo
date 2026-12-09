@@ -7,3 +7,5 @@ export * from "./platforms.js";
 export * from "./serp-analysis.js";
 export * from "./aeo.js";
 export * from "./extraction.js";
+export * from "./geo.js";
+export * from "./passages.js";

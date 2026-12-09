@@ -24,3 +24,5 @@
 - IndexNow: pings run only when INDEXNOW_KEY is set and the site hosts https://<host>/<key>.txt (owner action).
 - S4 live verification: DataForSEO SERP/Labs/Trends need DFS_LOGIN + DFS_PASSWORD. Built against injected fetch only. Remaining S4 items needing the provider: Labs question research, PAA/featured snippet/AI Overview visibility, zero-click exposure, search trends. Keyword→URL mapping, GSC query×page (cannibalisation input) and content-decay inputs need new GSC collectors (query×page, monthly page history) — helpers are ready.
 - DataForSEO LLM Scraper/Responses payload shapes (packages/providers/src/dataforseo-ai.ts) are normalised against recorded fixtures I wrote from the public docs; verify field names against a live response once DFS creds exist. 200-answer adjudicated set needs human adjudication (owner/analyst task).
+- Copilot and Meta AI surfaces: no DataForSEO/other provider endpoint known for them; skipped per RUN.md S5 until a provider supports them.
+- Entity recognition live checks (Knowledge Graph needs GOOGLE_API_KEY; Wikidata needs no key): providers built vs fixtures, not wired into an endpoint/UI yet.

@@ -53,9 +53,25 @@ describe("AI answer fixtures", () => {
     expect(r.methodology).not.toMatch(/Scraper/);
   });
   it("unsupported surface is unavailable; 401 refused; empty is no_data", async () => {
-    expect((await ai("llm-scraper").fetch({ prompt: "x", surface: "google_ai_mode" as never, method: "ai_interface", languageCode: "en" })).status).toBe("unavailable");
+    expect((await ai("llm-scraper").fetch({ prompt: "x", surface: "copilot" as never, method: "ai_interface", languageCode: "en" })).status).toBe("unavailable");
     expect((await new DataForSeoAi(auth, (async () => new Response("{}", { status: 401 })) as unknown as typeof fetch).fetch({ prompt: "x", surface: "chatgpt", method: "ai_interface", languageCode: "en" })).status).toBe("refused");
     const empty = (async () => new Response(JSON.stringify({ status_code: 20000, tasks: [{ id: "t", status_code: 20000, cost: 0.001, result: [{ items: [] }] }] }), { status: 200 })) as unknown as typeof fetch;
     expect((await new DataForSeoAi(auth, empty).fetch({ prompt: "x", surface: "chatgpt", method: "ai_interface", languageCode: "en" })).status).toBe("no_data");
+  });
+});
+
+import { kgSearch, wikidataSearch } from "./knowledge.js";
+describe("entity and AI Mode fixtures", () => {
+  it("Knowledge Graph and Wikidata presence parse; empty is no_data; no key is refused", async () => {
+    const kg = await kgSearch(serve("kg"), "k", "Ddotsmedia");
+    expect(kg).toMatchObject({ status: "ok", data: [{ id: "/g/11abc", name: "Ddotsmedia", url: "https://ddots.ae" }] });
+    expect((await kgSearch(serve("kg"), "", "x")).status).toBe("refused");
+    expect((await kgSearch((async () => new Response("{}", { status: 200 })) as unknown as typeof fetch, "k", "x")).status).toBe("no_data");
+    expect(await wikidataSearch(serve("wikidata"), "Ddotsmedia")).toMatchObject({ status: "ok", data: [{ id: "Q123456", description: "digital agency in Dubai" }] });
+  });
+  it("Google AI Mode answer is a separate surface with citations", async () => {
+    const r = await new DataForSeoAi(auth, serve("ai-mode")).fetch({ prompt: "seo dubai", surface: "google_ai_mode", method: "ai_interface", languageCode: "en", locationCode: 2784 });
+    expect(r).toMatchObject({ status: "ok", method: "ai_interface" });
+    expect(r.data!.citations.map((c) => c.domain)).toEqual(["ddots.ae", "rival.test"]);
   });
 });

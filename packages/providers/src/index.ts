@@ -19,7 +19,7 @@ export interface SerpQuery { keyword: string; locationCode: number; languageCode
 export interface SerpItem { rank: number; url: string; domain: string; type: string; title?: string; sources?: { url: string; domain: string }[] }
 export interface SerpProvider { estimateUsd(q: SerpQuery[], priority: "standard" | "live"): number; fetch(q: SerpQuery, priority: "standard" | "live"): Promise<ProviderResult<SerpItem[]>> }
 
-export interface AiAnswerQuery { prompt: string; surface: "chatgpt" | "gemini" | "claude" | "perplexity"; method: "ai_interface" | "ai_model_api"; locationCode?: number; languageCode: string }
+export interface AiAnswerQuery { prompt: string; surface: "chatgpt" | "gemini" | "claude" | "perplexity" | "google_ai_mode"; method: "ai_interface" | "ai_model_api"; locationCode?: number; languageCode: string }
 export interface AiAnswer { text: string; citations: { url: string; domain: string }[]; model: string | null }
 export interface AiAnswerProvider { estimateUsd(q: AiAnswerQuery[]): number; fetch(q: AiAnswerQuery): Promise<ProviderResult<AiAnswer>> }
 
@@ -36,3 +36,4 @@ export * from "./bing.js";
 export * from "./dataforseo.js";
 export * from "./dataforseo-labs.js";
 export * from "./dataforseo-ai.js";
+export * from "./knowledge.js";
