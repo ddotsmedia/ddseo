@@ -68,7 +68,7 @@ await page.screenshot({ path: OUT + "4-finding.png", fullPage: true });
 await page.goto(`${BASE}/en/actions`);
 ok((await page.locator("tbody tr").count()) > 0, "Actions list has rows");
 await page.screenshot({ path: OUT + "5-actions.png", fullPage: true });
-for (const p of ["licence", "admin", "keywords", "setup", "projects", "settings", "reports", "geo", "brand", "modules/local-seo"]) {
+for (const p of ["licence", "admin", "keywords", "setup", "projects", "settings", "reports", "geo", "brand", "kpis", "modules/local-seo"]) {
   const r = await page.goto(`${BASE}/en/${p}`);
   ok(r.status() === 200 && (await page.innerText("main")).length > 20, `/en/${p} is not blank`);
 }
@@ -81,6 +81,13 @@ await page.waitForSelector("text=accounting software");
 ok((await page.locator('form:has-text("Prompt ideas") li').count()) >= 3, "brand page generates best-X-for-Y prompt ideas");
 await page.goto(`${BASE}/en/geo`);
 ok((await page.innerText("main")).includes("Brand facts"), "GEO links to brand facts");
+// KPI target: add, see progress state, remove (cleans up).
+await page.goto(`${BASE}/en/kpis`);
+await page.fill('input[name="target"]', "5000");
+await page.click('button:has-text("Add target")');
+await page.waitForSelector('li:has-text("Search clicks (28 days)")');
+ok((await page.innerText("main")).includes("Action outcomes"), "KPI target added and outcomes section shown");
+while (await page.locator('li:has-text("Search clicks (28 days)") button:has-text("Remove")').count()) { await page.locator('li:has-text("Search clicks (28 days)") button:has-text("Remove")').first().click(); await page.waitForTimeout(600); }
 // Projects: create -> Overview of the new project, duplicate blocked, rename, archive (confirm dialog). Always cleans up.
 const pname = `suqly-smoke-${Date.now().toString(36)}`;
 let createdId = null;
