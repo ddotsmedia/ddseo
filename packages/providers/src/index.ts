@@ -35,3 +35,4 @@ export * from "./indexnow.js";
 export * from "./bing.js";
 export * from "./dataforseo.js";
 export * from "./dataforseo-labs.js";
+export * from "./dataforseo-ai.js";

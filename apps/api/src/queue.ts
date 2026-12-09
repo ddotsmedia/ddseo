@@ -63,3 +63,21 @@ export class BullRankQueue implements RankQueue, OnApplicationShutdown {
   }
   async onApplicationShutdown(): Promise<void> { await this.q.close(); }
 }
+
+export interface AiJobData { orgId: string; cohortId: string }
+export interface AiQueue { enqueue(data: AiJobData): Promise<void> }
+export const AI_QUEUE = Symbol("AI_QUEUE");
+
+/** Same queue name as apps/worker/src/queue.ts. One job per cohort per UTC day. */
+export class BullAiQueue implements AiQueue, OnApplicationShutdown {
+  private readonly q: Queue<AiJobData>;
+  constructor(url = process.env.REDIS_URL ?? "redis://localhost:6379") {
+    const u = new URL(url);
+    this.q = new Queue<AiJobData>("ddseo-ai", {
+      connection: { host: u.hostname, port: Number(u.port || 6379), password: u.password || undefined, maxRetriesPerRequest: null },
+      defaultJobOptions: { attempts: 1, removeOnComplete: 1000, removeOnFail: 5000 },
+    });
+  }
+  async enqueue(data: AiJobData): Promise<void> { await this.q.add("ai", data, { jobId: `ai-${data.cohortId}-${new Date().toISOString().slice(0, 10)}` }); }
+  async onApplicationShutdown(): Promise<void> { await this.q.close(); }
+}

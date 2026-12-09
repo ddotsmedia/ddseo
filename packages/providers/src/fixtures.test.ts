@@ -36,3 +36,26 @@ describe("recorded DataForSEO fixtures", () => {
     expect((await trendsExplore(empty, auth, { keyword: "x", locationCode: 1, languageCode: "en", dateFrom: "a", dateTo: "b" })).status).toBe("no_data");
   });
 });
+
+import { DataForSeoAi } from "./dataforseo-ai.js";
+describe("AI answer fixtures", () => {
+  const ai = (name: string) => new DataForSeoAi(auth, serve(name));
+  it("interface answer: text, deduped citations, method ai_interface", async () => {
+    const r = await ai("llm-scraper").fetch({ prompt: "best seo agency dubai", surface: "chatgpt", method: "ai_interface", languageCode: "en" });
+    expect(r).toMatchObject({ status: "ok", method: "ai_interface", infoClass: "observed", costUsd: 0.0012 });
+    expect(r.data!.citations.map((c) => c.domain)).toEqual(["ddots.ae", "rival.test"]);
+    expect(r.data!.text).toContain("Ddotsmedia");
+  });
+  it("model_api answer is a separate method with its own methodology", async () => {
+    const r = await ai("llm-responses").fetch({ prompt: "best seo agency dubai", surface: "claude", method: "ai_model_api", languageCode: "en" });
+    expect(r).toMatchObject({ status: "ok", method: "ai_model_api", endpoint: "llm_responses" });
+    expect(r.data).toMatchObject({ model: "claude-sonnet-4", text: "Rival Co is a popular choice.", citations: [{ domain: "rival.test" }] });
+    expect(r.methodology).not.toMatch(/Scraper/);
+  });
+  it("unsupported surface is unavailable; 401 refused; empty is no_data", async () => {
+    expect((await ai("llm-scraper").fetch({ prompt: "x", surface: "google_ai_mode" as never, method: "ai_interface", languageCode: "en" })).status).toBe("unavailable");
+    expect((await new DataForSeoAi(auth, (async () => new Response("{}", { status: 401 })) as unknown as typeof fetch).fetch({ prompt: "x", surface: "chatgpt", method: "ai_interface", languageCode: "en" })).status).toBe("refused");
+    const empty = (async () => new Response(JSON.stringify({ status_code: 20000, tasks: [{ id: "t", status_code: 20000, cost: 0.001, result: [{ items: [] }] }] }), { status: 200 })) as unknown as typeof fetch;
+    expect((await new DataForSeoAi(auth, empty).fetch({ prompt: "x", surface: "chatgpt", method: "ai_interface", languageCode: "en" })).status).toBe("no_data");
+  });
+});

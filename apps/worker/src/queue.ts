@@ -2,6 +2,7 @@ import { Queue, Worker, type ConnectionOptions } from "bullmq";
 import { runCrawlJob, type RunOptions } from "./pipeline.js";
 import { collectGoogle, type CollectDeps } from "./collect.js";
 import { trackRanks, type RankDeps } from "./rank.js";
+import { collectAiAnswers, type AiCollectDeps } from "./ai.js";
 
 export const CRAWL_QUEUE = "ddseo-crawl";
 export interface CrawlJobData { orgId: string; runId: string }
@@ -49,4 +50,12 @@ export interface RankJobData { orgId: string; projectId: string }
 /** Rank tracking for one project per job (DataForSEO). Spend is capped per run by deps.maxUsd. */
 export function startRankWorker(deps: RankDeps, connection = redisConnection()) {
   return new Worker<RankJobData>(RANK_QUEUE, async (job) => trackRanks(job.data.orgId, job.data.projectId, deps), { connection, concurrency: 1, lockDuration: 300_000 });
+}
+
+export const AI_QUEUE = "ddseo-ai";
+export interface AiJobData { orgId: string; cohortId: string }
+
+/** AI answer collection for one cohort per job (DataForSEO LLM Scraper / Responses), budget-reserved. */
+export function startAiWorker(deps: AiCollectDeps, connection = redisConnection()) {
+  return new Worker<AiJobData>(AI_QUEUE, async (job) => collectAiAnswers(job.data.orgId, job.data.cohortId, deps), { connection, concurrency: 1, lockDuration: 600_000 });
 }

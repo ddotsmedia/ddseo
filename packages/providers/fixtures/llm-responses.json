@@ -1,0 +1,1 @@
+{"status_code":20000,"tasks":[{"id":"fx-llm-2","status_code":20000,"cost":0.0031,"result":[{"model_name":"claude-sonnet-4","items":[{"type":"message","sections":[{"type":"text","text":"Rival Co is a popular choice."}],"annotations":[{"url":"https://rival.test/about","title":"About"}]}]}]}]}

@@ -6,3 +6,4 @@ export * from "./ai-referral.js";
 export * from "./platforms.js";
 export * from "./serp-analysis.js";
 export * from "./aeo.js";
+export * from "./extraction.js";

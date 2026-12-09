@@ -3,7 +3,7 @@ export type Module = { slug: string; key: string; sprint: string; href?: string 
 export const MODULES: Module[] = [
   { slug: "seo", key: "seo", sprint: "S4", href: "/keywords" },
   { slug: "aeo", key: "aeo", sprint: "S4", href: "/keywords#aeo" },
-  { slug: "geo", key: "geo", sprint: "S5" },
+  { slug: "geo", key: "geo", sprint: "S5", href: "/geo" },
   { slug: "ai-readiness", key: "aiReadiness", sprint: "S3", href: "/" },
   { slug: "sxo", key: "sxo", sprint: "S3" },
   { slug: "local-seo", key: "localSeo", sprint: "S9" },
