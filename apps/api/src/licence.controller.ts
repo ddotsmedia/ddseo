@@ -4,6 +4,7 @@ import { withTenant } from "@ddseo/db";
 import { LICENCE_DAYS, LICENCE_LIMITS, generateLicenceKey, hashLicenceKey, licenceState, normalizeLicenceKey } from "@ddseo/shared";
 import type { Response } from "express";
 import type pg from "pg";
+import { sendDueReminders, sendRedeemedEmail } from "./reminders.js";
 import { activeLimits, orgUsage } from "./usage.js";
 import { AUTH, AuthGuard, PG_POOL, Tenant, TenantGuard, UserId, type TenantCtx } from "./tenant.js";
 import type { Auth } from "./auth.js";
@@ -50,6 +51,11 @@ export class LicenceController {
     const csv = ["key,batch,bound_email,bound_domain,duration_days", ...keys.map((k) => [k, batch, email ?? "", domain ?? "", String(days)].map(csvCell).join(","))].join("\n");
     return { batch, keys, csv };
   }
+
+  /** Runs the reminder sweep now (also runs hourly in the API process). */
+  @Post("admin/licence-reminders")
+  @UseGuards(AdminGuard)
+  async reminders() { return { sent: await sendDueReminders(this.pool) }; }
 
   @Get("admin/licences")
   @UseGuards(AdminGuard)
@@ -99,6 +105,7 @@ export class LicenceController {
       if ((await c.query("SELECT 1 FROM licences WHERE redeemed_org = $1 AND status = 'redeemed'", [body.orgId])).rows[0]) throw new BadRequestException("This organisation already has a licence.");
       const r = (await c.query("UPDATE licences SET status = 'redeemed', redeemed_by = $2, redeemed_org = $3, redeemed_at = now(), expires_at = now() + make_interval(days => $4), org_name = $5 WHERE id = $1 RETURNING expires_at", [l.id, userId, body.orgId, l.duration_days, m.name])).rows[0];
       await c.query("COMMIT");
+      void sendRedeemedEmail(this.pool, email, m.name, r.expires_at, l.id).catch(() => {});
       return { redeemed: true, expiresAt: r.expires_at, limits: LICENCE_LIMITS };
     } catch (e) { await c.query("ROLLBACK").catch(() => {}); throw e; } finally { c.release(); }
   }

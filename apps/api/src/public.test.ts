@@ -120,3 +120,51 @@ d("api: public tools (free audit, free AI check, licence request)", () => {
     await app2.close();
   });
 });
+
+d("api: licence emails", () => {
+  const pool = new pg.Pool({ connectionString: url });
+  afterAll(async () => { await pool.end(); });
+  it("each reminder stage is sent once per licence; suspended licences get none", async () => {
+    const { sendDueReminders } = await import("./reminders.js");
+    const email = `rem-${randomUUID()}@test.local`;
+    const uid = (await pool.query("INSERT INTO users (email, name) VALUES ($1, 'r') RETURNING id", [email])).rows[0].id;
+    const { createOrganisation } = await import("@ddseo/db"); const org = await createOrganisation("Rem Org", {}, pool);
+    const lic = (await pool.query("INSERT INTO licences (key_hash, key_hint, status, redeemed_by, redeemed_org, redeemed_at, expires_at, org_name) VALUES ($1,'abcd','redeemed',$2,$3, now() - interval '76 days', now() + interval '14 days','Rem Org') RETURNING id", [randomUUID(), uid, org])).rows[0].id;
+    const sent: string[] = [];
+    const send = async (m: { kind: string }) => { sent.push(m.kind); return true; };
+    await sendDueReminders(pool, new Date(), send); await sendDueReminders(pool, new Date(), send);
+    expect(sent.filter((k) => k === "reminder_75")).toHaveLength(1);
+    await pool.query("UPDATE licences SET redeemed_at = now() - interval '89 days', expires_at = now() + interval '1 day' WHERE id = $1", [lic]);
+    await sendDueReminders(pool, new Date(), send);
+    expect(sent).toContain("reminder_88");
+    await pool.query("UPDATE licences SET expires_at = now() - interval '1 hour' WHERE id = $1", [lic]);
+    await sendDueReminders(pool, new Date(), send);
+    expect(sent).toContain("expired");
+    const n = sent.length;
+    await pool.query("UPDATE licences SET suspended = true WHERE id = $1", [lic]);
+    await sendDueReminders(pool, new Date(Date.now() + 86400000 * 5), send);
+    expect(sent.length).toBe(n);
+  });
+});
+
+d("api: verified-email sign-up", () => {
+  const pool = new pg.Pool({ connectionString: url });
+  afterAll(async () => { await pool.end(); });
+  it("with REQUIRE_EMAIL_VERIFICATION=1 sign-in is refused until the emailed link is opened", async () => {
+    process.env.REQUIRE_EMAIL_VERIFICATION = "1";
+    const noQ = { async enqueue() {} };
+    const app = await createApp(pool, { queue: noQ, collectQueue: noQ, rankQueue: noQ, aiQueue: noQ });
+    await app.init();
+    const h = request(app.getHttpServer());
+    const email = `v-${randomUUID()}@test.local`, O = { Origin: "http://localhost:3010" };
+    await h.post("/api/auth/sign-up/email").set(O).send({ email, password: "correct-horse-battery", name: "v" });
+    expect((await h.post("/api/auth/sign-in/email").set(O).send({ email, password: "correct-horse-battery" })).status).toBe(403);
+    const mail = (await pool.query("SELECT body FROM email_outbox WHERE to_email = $1 AND kind = 'verify_account'", [email])).rows[0];
+    expect(mail).toBeTruthy();
+    const link = new URL(/https?:\/\/\S+/.exec(mail.body)![0]);
+    expect((await h.get(link.pathname + link.search).set(O)).status).toBeLessThan(400);
+    expect((await h.post("/api/auth/sign-in/email").set(O).send({ email, password: "correct-horse-battery" })).status).toBe(200);
+    delete process.env.REQUIRE_EMAIL_VERIFICATION;
+    await app.close();
+  });
+});
