@@ -13,3 +13,4 @@
 - 2026-12-09 prod compose ports for api/web: needs the VPS audit (S3, Sonnet) before ports are chosen.
 - 2026-12-09 302/307 alive >=3 crawls: needs crawl history storage; not built.
 - 2026-12-09 image sitemap check: not built (sitemap image:loc not parsed).
+- 2026-12-09 RESOLVED: Docker running; e2e and 0007 round-trip tested green (see PROGRESS). Still open from S2: probe wiring via guarded fetch, image sitemap, 302/307 history, evidence wiring into pipeline, prod ports (S3 audit).

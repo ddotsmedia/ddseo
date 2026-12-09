@@ -2,8 +2,8 @@ import { describe, it, expect, beforeAll, afterAll } from "vitest";
 import pg from "pg";
 import { createOrganisation, withTenant } from "@ddseo/db";
 import { startFixtureSite } from "@ddseo/crawler/testing";
-import { RULESET_VERSION } from "@ddseo/audit-rules";
-import { createProject, createCrawlRun } from "./repo.js";
+import { RULESET_VERSION, runAudit, freezeSnapshot } from "@ddseo/audit-rules";
+import { createProject, createCrawlRun, loadPages } from "./repo.js";
 import { runCrawlJob } from "./pipeline.js";
 import { crawlQueue, enqueueCrawl, startCrawlWorker, redisConnection } from "./queue.js";
 
@@ -92,6 +92,28 @@ d("thin slice: crawl → finding → action → verified fix (blueprint §13)", 
     expect(done.status).toBe("completed");
     await worker.close(); await queue.obliterate({ force: true }); await queue.close();
   }, 20_000);
+
+  it("migration 0007: page signals and security headers round-trip through storage", async () => {
+    const [run] = await q<{ id: string }>("SELECT crawl_run_id AS id FROM crawl_pages WHERE org_id = $1 AND depth = 0 LIMIT 1", [orgId]);
+    const pages = await withTenant(orgId, (db) => loadPages(db, run!.id), pool);
+    const home = pages.find((p) => p.depth === 0)!;
+    expect(home.signals.wordCount).toBeGreaterThan(0);
+    expect(home.signals.canonicalCount).toBe(1);
+    expect(home.signals.policyLinks).toEqual({ about: expect.any(Boolean), contact: expect.any(Boolean), privacy: expect.any(Boolean) });
+    expect(Object.keys(home.securityHeaders).sort()).toEqual(["csp", "hsts", "xContentTypeOptions", "xFrameOptions"]);
+    expect(home.botMetaRobots).toEqual({});
+  });
+
+  it("report snapshot is built from stored pages and lists the open findings", async () => {
+    const [run] = await q<{ id: string }>("SELECT id FROM crawl_runs WHERE project_id = $1 AND status = 'completed' ORDER BY finished_at DESC NULLS LAST LIMIT 1", [projectId]);
+    const pages = await withTenant(orgId, (db) => loadPages(db, run!.id), pool);
+    const findings = runAudit(pages, [], undefined, null);
+    const snap = freezeSnapshot(findings, { projectName: "fixture", createdAt: new Date().toISOString(), isDemo: false });
+    expect(snap.findingIds.length).toBe(findings.length);
+    // title-missing was fixed by the earlier verification test; schema-json-invalid is still present in the fixture.
+    expect(snap.html).toContain("schema-json-invalid");
+    expect(snap.html).not.toContain("Sample data");
+  });
 
   it("org isolation holds for crawl data", async () => {
     const other = await createOrganisation("Other", {}, pool);
