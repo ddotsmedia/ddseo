@@ -19,9 +19,9 @@ export default async function Projects({ params }: { params: Promise<{ locale: s
       {list.length === 0 ? <p className="mt-3 text-[var(--muted)]">{t("empty")}</p> : (
         <ul className="mt-3 grid gap-2">
           {list.map((p) => (
-            <li key={p.id} className="card flex flex-wrap items-center justify-between gap-2">
-              <div><div className="font-medium">{p.name}</div><div className="break-all text-sm text-[var(--muted)]">{p.root_url}</div></div>
-              <div className="flex items-center gap-2">
+            <li key={p.id} className="card flex min-w-0 flex-wrap items-center justify-between gap-3">
+              <div className="min-w-0 flex-1 basis-56"><div className="break-words font-medium">{p.name}</div><div className="break-all text-sm text-[var(--muted)]">{p.root_url}</div></div>
+              <div className="flex shrink-0 flex-wrap items-center gap-2">
                 {p.is_demo && <SampleBadge />}
                 <OpenProject org={org} project={p.id} label={t("select")} />
                 <Link className="btn btn-ghost" href={`/${locale}/projects/${p.id}`}>{t("settings")}</Link>

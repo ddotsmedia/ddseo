@@ -39,8 +39,15 @@ d("api: projects (duplicate domains, rename, archive, isolation)", () => {
       const dup = await http.post("/api/projects").set(as(A, orgA)).send({ name: "Again", rootUrl: u });
       expect(dup.status).toBe(409);
       expect(dup.body.message).toBe("Project for this domain already exists");
+      expect(dup.body).toMatchObject({ domain: "suqly.com", existingProjectId: first.body.id });
     }
     expect((await http.post("/api/projects").set(as(B, orgB)).send({ name: "Suqly B", rootUrl: "https://suqly.com/" })).status).toBe(201);
+  });
+
+  it("a hostname that merely starts with www-letters is not treated as www.", async () => {
+    const a = await http.post("/api/projects").set(as(A, orgA)).send({ name: "wwwx", rootUrl: "https://wwwx.test/" });
+    expect(a.body.domain).toBe("wwwx.test");
+    expect((await http.post("/api/projects").set(as(A, orgA)).send({ name: "x", rootUrl: "https://x.test/" })).status).toBe(201);   // would collide if wwwx.test were stored as x.test
   });
 
   it("rename works; domain cannot change; viewers cannot rename or archive", async () => {
@@ -55,7 +62,7 @@ d("api: projects (duplicate domains, rename, archive, isolation)", () => {
   it("archive hides the project, frees the domain, and is not repeatable", async () => {
     const id = (await http.get("/api/projects").set(as(A, orgA))).body[0].id;
     expect((await http.post(`/api/projects/${id}/archive`).set(as(A, orgA))).body).toEqual({ id, archived: true });
-    expect((await http.get("/api/projects").set(as(A, orgA))).body).toEqual([]);
+    expect((await http.get("/api/projects").set(as(A, orgA))).body.some((x: { id: string }) => x.id === id)).toBe(false);
     expect((await http.post(`/api/projects/${id}/archive`).set(as(A, orgA))).status).toBe(404);
     expect((await http.post("/api/projects").set(as(A, orgA)).send({ name: "Suqly 2", rootUrl: "https://suqly.com/" })).status).toBe(201);
   });

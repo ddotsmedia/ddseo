@@ -176,7 +176,9 @@
     "archiveFailed": "Could not archive.",
     "notFound": "Project not found.",
     "alreadyArchived": "This project is archived.",
-    "creating": "Creating…"
+    "creating": "Creating…",
+    "duplicate": "A project for {domain} already exists —",
+    "openIt": "open it"
   },
   "reportsUi": {
     "title": "Reports",

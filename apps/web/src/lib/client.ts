@@ -6,7 +6,7 @@ export async function post(path: string, orgId: string, body?: unknown): Promise
     const data = await res.json().catch(() => undefined);
     return { ok: res.ok, status: res.status, data, error: res.ok ? undefined : describeError(res.status, data) };
   } catch (e) {
-    return { ok: false, status: 0, error: `Network error: ${(e as Error).message}` };
+    return { ok: false, status: 0, error: "Could not reach the server. Try again shortly." };
   }
 }
 
@@ -14,8 +14,8 @@ export async function post(path: string, orgId: string, body?: unknown): Promise
 export function describeError(status: number, data: any): string {
   const m = data?.message;
   const text = Array.isArray(m) ? m.join("; ") : typeof m === "string" ? m : data?.error ?? "no details";
-  const hint = status === 401 ? " (signed out? sign in again)" : status === 403 ? " (not a member of this organisation, or your role cannot do this)" : "";
-  return `${status}: ${text}${hint}`;
+  const hint = status === 401 ? " Sign in again." : status === 403 ? " You are not a member of this organisation, or your role cannot do this." : status === 0 || status >= 500 ? " Try again shortly." : "";
+  return `${text}${hint}`;
 }
 export async function get(path: string, orgId?: string): Promise<any> {
   const res = await fetch(path, { credentials: "include", headers: orgId ? { "x-org-id": orgId } : {}, cache: "no-store" });

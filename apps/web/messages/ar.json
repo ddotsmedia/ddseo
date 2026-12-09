@@ -176,7 +176,9 @@
     "archiveFailed": "تعذرت الأرشفة.",
     "notFound": "المشروع غير موجود.",
     "alreadyArchived": "هذا المشروع مؤرشف.",
-    "creating": "جارٍ الإنشاء…"
+    "creating": "جارٍ الإنشاء…",
+    "duplicate": "يوجد مشروع للنطاق {domain} بالفعل —",
+    "openIt": "افتحه"
   },
   "reportsUi": {
     "title": "التقارير",

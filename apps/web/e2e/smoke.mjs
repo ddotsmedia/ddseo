@@ -69,11 +69,19 @@ try {
   await page.fill('input[name="domain"]', `https://www.${pname.toUpperCase()}.test/x`);
   await page.click('button:has-text("Create project")');
   await page.waitForSelector('form [role="alert"]');
-  ok(/409: Project for this domain already exists/.test(await page.innerText('form [role="alert"]')), "duplicate domain shows the clear message");
+  ok(/A project for .+ already exists —/.test(await page.innerText('form [role="alert"]')) && !/409/.test(await page.innerText('form [role="alert"]')), "duplicate shows a friendly message without the status code");
+  await page.click('form [role="alert"] button:has-text("open it")');
+  await page.waitForURL((u) => u.pathname === "/en");
+  await page.waitForSelector(`h1:has-text("${pname}")`);
+  ok(true, "'open it' opens the existing project's Overview");
+  await page.goto(`${BASE}/en/projects`);
+  await page.fill('input[name="domain"]', `https://${pname}.test/`);
+  await page.click('button:has-text("Create project")');
+  await page.waitForSelector('form [role="alert"]');
   await page.fill('input[name="domain"]', "ftp://x.test/");
   await page.click('button:has-text("Create project")');
-  await page.waitForFunction(() => /400/.test(document.querySelector('form [role="alert"]')?.textContent ?? ""));
-  ok(/400: .*rootUrl required/.test(await page.innerText('form [role="alert"]')), "a failing create shows the real API error");
+  await page.waitForFunction(() => /rootUrl required/.test(document.querySelector('form [role="alert"]')?.textContent ?? ""));
+  ok(/rootUrl required/.test(await page.innerText('form [role="alert"]')), "a failing create shows the real API error");
 
   // Double-click on Create must produce exactly one project (button disables while saving; the API also rejects the duplicate).
   const dblName = pname + "-dbl";
@@ -115,7 +123,7 @@ try {
 }
 
 // Layout: no horizontal overflow and the sidebar stays in view.
-for (const w of [1280, 1024, 768, 390]) {
+for (const w of [1280, 1024, 900, 800, 768, 760, 390]) {
   await page.setViewportSize({ width: w, height: 800 });
   for (const p of ["", "/projects", "/site-health", "/keywords", "/geo", "/actions"]) {
     await page.goto(`${BASE}/en${p}`);
