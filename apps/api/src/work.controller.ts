@@ -1,10 +1,18 @@
-import { BadRequestException, Body, ConflictException, Controller, Get, Inject, NotFoundException, Param, ParseUUIDPipe, Post, Query, ServiceUnavailableException, UseGuards } from "@nestjs/common";
+import { BadRequestException, Body, ConflictException, Controller, Get, Inject, NotFoundException, Param, ParseUUIDPipe, Post, Query, Res, ServiceUnavailableException, UseGuards } from "@nestjs/common";
 import { withTenant, type Db } from "@ddseo/db";
 import { priorityScore, PRIORITY_VERSION, type PriorityComponents } from "@ddseo/shared";
 import { RULESET_VERSION } from "@ddseo/audit-rules";
 import type pg from "pg";
+import type { Response } from "express";
+import { FilesystemStorage, R2Storage, type StorageProvider } from "@ddseo/shared";
 import { CRAWL_QUEUE, type CrawlQueue } from "./queue.js";
 import { AuthGuard, PG_POOL, Roles, Tenant, TenantGuard, type TenantCtx } from "./tenant.js";
+
+/** Same selection rule as the worker: R2 when configured, else the local evidence dir. */
+function storageFromEnv(env = process.env): StorageProvider {
+  const { R2_ACCOUNT_ID: a, R2_ACCESS_KEY_ID: k, R2_SECRET_ACCESS_KEY: s, R2_BUCKET: b } = env;
+  return a && k && s && b ? new R2Storage({ endpoint: `https://${a}.r2.cloudflarestorage.com`, accessKeyId: k, secretAccessKey: s, bucket: b }) : new FilesystemStorage(env.EVIDENCE_DIR ?? "./data/evidence");
+}
 
 const WRITE = ["owner", "admin", "analyst"] as const;
 const FINDING_STATES = ["open", "in_action", "resolved", "dismissed"];
@@ -56,7 +64,23 @@ export class WorkController {
 
   @Get("projects/:projectId/crawl-runs")
   listRuns(@Tenant() t: TenantCtx, @Param("projectId", ParseUUIDPipe) projectId: string) {
-    return this.tx(t, async (db) => (await db.query("SELECT id, status, mode, rule_version, max_pages, max_depth, pages_crawled, started_at, finished_at, created_at FROM crawl_runs WHERE project_id = $1 ORDER BY created_at DESC LIMIT 50", [projectId])).rows);
+    return this.tx(t, async (db) => (await db.query("SELECT id, status, mode, rule_version, max_pages, max_depth, pages_crawled, started_at, finished_at, created_at, report_key IS NOT NULL AS has_report, report_pdf_key IS NOT NULL AS has_pdf FROM crawl_runs WHERE project_id = $1 ORDER BY created_at DESC LIMIT 50", [projectId])).rows);
+  }
+
+  /** Frozen report snapshot for a run (HTML always, PDF when rendered). Streams from evidence storage. */
+  @Get("crawl-runs/:id/report")
+  async report(@Tenant() t: TenantCtx, @Param("id", ParseUUIDPipe) id: string, @Query("format") format: string | undefined, @Res() res: Response) {
+    const fmt = format === "pdf" ? "pdf" : "html";
+    const row = await this.tx(t, async (db) => (await db.query("SELECT report_key, report_pdf_key FROM crawl_runs WHERE id = $1", [id])).rows[0]);
+    const key = fmt === "pdf" ? row?.report_pdf_key : row?.report_key;
+    if (!key) throw new NotFoundException("report not available");
+    const bytes = await storageFromEnv().get(key);
+    if (!bytes) throw new NotFoundException("report not available");
+    res.setHeader("content-type", fmt === "pdf" ? "application/pdf" : "text/html; charset=utf-8");
+    res.setHeader("content-disposition", `inline; filename="ddseo-report-${id.slice(0, 8)}.${fmt}"`);
+    res.setHeader("x-content-type-options", "nosniff");
+    if (fmt === "html") res.setHeader("content-security-policy", "default-src 'none'; style-src 'unsafe-inline'; img-src data:");
+    res.end(Buffer.from(bytes));
   }
 
   @Get("crawl-runs/:id")

@@ -14,14 +14,15 @@
     "seed": "tsx --env-file=../../.env src/seed.ts"
   },
   "dependencies": {
-    "@ddseo/shared": "workspace:*",
-    "@ddseo/db": "workspace:*",
-    "@ddseo/crawler": "workspace:*",
     "@ddseo/audit-rules": "workspace:*",
+    "@ddseo/crawler": "workspace:*",
+    "@ddseo/db": "workspace:*",
+    "@ddseo/providers": "workspace:*",
+    "@ddseo/shared": "workspace:*",
     "bullmq": "^5.60.0",
     "ioredis": "^5.6.0",
     "pg": "^8.16.0",
-    "@ddseo/providers": "workspace:*"
+    "playwright": "^1.65.2"
   },
   "files": [
     "dist"

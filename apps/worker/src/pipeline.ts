@@ -16,6 +16,8 @@ export interface RunOptions {
   storage?: StorageProvider;
   evidenceRetainDays?: number;
   /** Called with URLs of fixes verified by this run (IndexNow ping). Failures never fail the crawl. */
+  /** HTML → PDF renderer (Playwright). Absent = no PDF; a render failure never fails the crawl. */
+  renderPdf?: (html: string) => Promise<Uint8Array>;
   onVerifiedUrls?: (host: string, urls: string[]) => Promise<void>;
 }
 
@@ -90,6 +92,12 @@ export async function runCrawlJob(orgId: string, runId: string, o: RunOptions = 
     const snap = freezeSnapshot(findings, { projectName: run.project_name, createdAt: new Date().toISOString(), isDemo: run.is_demo });
     reportKey = (await putEvidence(o.storage, new TextEncoder().encode(snap.html), "text/html", { retainDays: 365 })).key;
     await t((db) => db.query("UPDATE crawl_runs SET report_key = $2 WHERE id = $1", [runId, reportKey]));
+    if (o.renderPdf) {
+      try {
+        const pdf = await putEvidence(o.storage, await o.renderPdf(snap.html), "application/pdf", { retainDays: 365 });
+        await t((db) => db.query("UPDATE crawl_runs SET report_pdf_key = $2 WHERE id = $1", [runId, pdf.key]));
+      } catch (e) { console.error(JSON.stringify({ level: "warn", msg: "report.pdf_failed", err: (e as Error).message })); }
+    }
     await t((db) => purgeExpiredEvidence(db, o.storage!));
   }
   return { status: "completed", pages: pages.length, findings: findings.length, reportKey };

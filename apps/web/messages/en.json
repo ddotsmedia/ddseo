@@ -162,8 +162,9 @@
   },
   "reportsUi": {
     "title": "Reports",
-    "body": "Frozen report snapshots will be listed here. Generate one after a completed crawl.",
-    "arrives": "Report generation from the UI arrives in sprint S3."
+    "body": "Frozen report snapshots from completed crawls.",
+    "none": "No reports yet. Run a crawl from the Overview.",
+    "pages": "pages"
   },
   "settingsUi": {
     "title": "Settings",

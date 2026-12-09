@@ -1,6 +1,7 @@
 import { FilesystemStorage, R2Storage, type StorageProvider } from "@ddseo/shared";
 import { guardedProbes } from "@ddseo/crawler";
 import { pingIndexNow } from "@ddseo/providers";
+import { renderHtmlToPdf } from "./pdf.js";
 import type { RunOptions } from "./pipeline.js";
 
 /** Evidence store: R2 when its credentials are set, else a local directory (dev). */
@@ -18,6 +19,7 @@ export function runOptionsFromEnv(env: NodeJS.ProcessEnv = process.env): RunOpti
     storage: storageFromEnv(env),
     evidenceRetainDays: Number(env.EVIDENCE_RETAIN_DAYS ?? 30),
     // IndexNow: needs INDEXNOW_KEY and the key file hosted at https://<host>/<key>.txt by the site owner.
+    renderPdf: env.REPORT_PDF === "0" ? undefined : renderHtmlToPdf,
     onVerifiedUrls: env.INDEXNOW_KEY ? async (host, urls) => { await pingIndexNow(fetch, { host, key: env.INDEXNOW_KEY!, urls }); } : undefined,
     probes: env.SITE_PROBES === "1" ? guardedProbes({}, env.CRAWL_USER_AGENT) : undefined,
   };

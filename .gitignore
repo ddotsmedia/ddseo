@@ -13,3 +13,4 @@ out
 docs/autorun.log
 docs/private/
 *.tsbuildinfo
+data/

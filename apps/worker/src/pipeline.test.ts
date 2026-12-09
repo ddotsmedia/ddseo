@@ -169,6 +169,22 @@ d("thin slice: crawl → finding → action → verified fix (blueprint §13)", 
     expect(row.report_key).toBe(r.reportKey);
   });
 
+  it("renders the report to PDF with Chromium and stores it; a renderer failure does not fail the crawl", async () => {
+    const pid = await withTenant(orgId, (db) => createProject(db, orgId, "pdf", `${site.origin}/`), pool);
+    const store = new FilesystemStorage(await mkdtemp(join(tmpdir(), "ddseo-pdf-")));
+    const mk = () => withTenant(orgId, (db) => createCrawlRun(db, orgId, pid, { ruleVersion: RULESET_VERSION, maxPages: 20, maxDepth: 2 }), pool);
+    const run = await mk();
+    const { renderHtmlToPdf } = await import("./pdf.js");
+    await runCrawlJob(orgId, run, { guard, perHostIntervalMs: 0, pool, storage: store, renderPdf: renderHtmlToPdf });
+    const [row] = await q("SELECT report_pdf_key FROM crawl_runs WHERE id = $1", [run]);
+    const pdf = (await store.get(row.report_pdf_key))!;
+    expect(new TextDecoder().decode(pdf.slice(0, 5))).toBe("%PDF-");
+    const run2 = await mk();
+    const r2 = await runCrawlJob(orgId, run2, { guard, perHostIntervalMs: 0, pool, storage: store, renderPdf: async () => { throw new Error("no chromium"); } });
+    expect(r2.status).toBe("completed");
+    expect((await q("SELECT report_pdf_key FROM crawl_runs WHERE id = $1", [run2]))[0].report_pdf_key).toBeNull();
+  }, 60_000);
+
   it("org isolation holds for crawl data", async () => {
     const other = await createOrganisation("Other", {}, pool);
     const rows = await withTenant(other, async (db) => (await db.query("SELECT count(*)::int AS n FROM crawl_pages")).rows[0].n, pool);
