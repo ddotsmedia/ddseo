@@ -1,0 +1,116 @@
+import type { PageRecord } from "@ddseo/crawler";
+import type { Rule, AuditContext } from "./types.js";
+
+const htmlOk = (p: PageRecord) => p.fetchStatus === "ok" && p.statusCode === 200 && (p.contentType ?? "").includes("html");
+const byFinal = (ctx: AuditContext) => {
+  const m = new Map<string, PageRecord>();
+  for (const p of ctx.pages.values()) { m.set(p.url, p); if (p.fetchStatus === "ok") m.set(p.finalUrl, p); }
+  return m;
+};
+const isNoindex = (p: PageRecord) => /noindex/.test(`${p.metaRobots ?? ""} ${p.xRobotsTag ?? ""}`.toLowerCase());
+const indexableHtml = (p: PageRecord) => htmlOk(p) && p.redirectChain.length === 0 && !isNoindex(p);
+
+export const RULES: Rule[] = [
+  {
+    id: "http-error-status", version: 1, severity: "high", confidence: 1, title: "Pages return 4xx or 5xx",
+    recommendation: "Restore the page, or redirect it to the closest equivalent and update links pointing to it.",
+    check: (ctx) => [...ctx.pages.values()].filter((p) => p.fetchStatus === "ok" && (p.statusCode ?? 0) >= 400)
+      .map((p) => ({ url: p.url, detail: { status: p.statusCode } })),
+  },
+  {
+    id: "redirect-chain", version: 1, severity: "medium", confidence: 1, title: "Redirect chains (2+ hops)",
+    recommendation: "Point the first URL directly at the final destination.",
+    check: (ctx) => [...ctx.pages.values()].filter((p) => p.redirectChain.length >= 2)
+      .map((p) => ({ url: p.url, detail: { hops: p.redirectChain } })),
+  },
+  {
+    id: "internal-link-to-redirect", version: 1, severity: "low", confidence: 1, title: "Internal links point to redirecting URLs",
+    recommendation: "Update the links to the final destination URL.",
+    check: (ctx) => {
+      const hits = [];
+      for (const p of ctx.pages.values()) for (const l of p.outlinks) {
+        const t = ctx.pages.get(l);
+        if (t && t.redirectChain.length > 0) hits.push({ url: p.url, detail: { link: l, target: t.finalUrl } });
+      }
+      return hits;
+    },
+  },
+  {
+    id: "broken-internal-link", version: 1, severity: "high", confidence: 1, title: "Internal links to error pages",
+    recommendation: "Fix or remove links that lead to 4xx/5xx pages.",
+    check: (ctx) => {
+      const hits = [];
+      for (const p of ctx.pages.values()) for (const l of p.outlinks) {
+        const t = ctx.pages.get(l);
+        if (t && t.fetchStatus === "ok" && (t.statusCode ?? 0) >= 400) hits.push({ url: p.url, detail: { link: l, status: t.statusCode } });
+      }
+      return hits;
+    },
+  },
+  {
+    id: "canonical-missing", version: 1, severity: "medium", confidence: 0.9, title: "Indexable pages without a canonical tag",
+    recommendation: "Add a self-referencing rel=canonical on each indexable page.",
+    check: (ctx) => [...ctx.pages.values()].filter((p) => indexableHtml(p) && !p.canonical).map((p) => ({ url: p.url })),
+  },
+  {
+    id: "canonical-target-not-ok", version: 1, severity: "high", confidence: 1, title: "Canonical points to an error, redirect or noindex page",
+    recommendation: "Point the canonical at a 200, indexable URL (usually the page itself).",
+    check: (ctx) => {
+      const idx = byFinal(ctx);
+      return [...ctx.pages.values()].filter((p) => htmlOk(p) && p.canonical && p.canonical !== p.finalUrl).flatMap((p) => {
+        const t = ctx.pages.get(p.canonical!) ?? idx.get(p.canonical!);
+        if (!t) return []; // not crawled: no evidence either way
+        const bad = t.fetchStatus !== "ok" || (t.statusCode ?? 0) >= 300 || t.redirectChain.length > 0 || isNoindex(t);
+        return bad ? [{ url: p.url, detail: { canonical: p.canonical, targetStatus: t.statusCode, targetRedirects: t.redirectChain.length } }] : [];
+      });
+    },
+  },
+  {
+    id: "title-missing", version: 1, severity: "high", confidence: 1, title: "Pages without a <title>",
+    recommendation: "Write a unique, descriptive title for each page.",
+    check: (ctx) => [...ctx.pages.values()].filter((p) => indexableHtml(p) && !p.title).map((p) => ({ url: p.url })),
+  },
+  {
+    id: "title-duplicate", version: 1, severity: "medium", confidence: 0.9, title: "Duplicate titles across pages",
+    recommendation: "Make each title describe its own page.",
+    check: (ctx) => {
+      const groups = new Map<string, string[]>();
+      for (const p of ctx.pages.values()) if (indexableHtml(p) && p.title) {
+        const k = p.title.trim().toLowerCase();
+        groups.set(k, [...(groups.get(k) ?? []), p.url]);
+      }
+      return [...groups.entries()].filter(([, u]) => u.length > 1).flatMap(([title, urls]) => urls.map((url) => ({ url, detail: { title, sharedWith: urls.filter((x) => x !== url) } })));
+    },
+  },
+  {
+    id: "h1-missing", version: 1, severity: "low", confidence: 0.9, title: "Indexable pages without an H1",
+    recommendation: "Add one H1 that states the page's main topic.",
+    check: (ctx) => [...ctx.pages.values()].filter((p) => indexableHtml(p) && p.h1.length === 0).map((p) => ({ url: p.url })),
+  },
+  {
+    id: "noindex-in-sitemap", version: 1, severity: "medium", confidence: 1, title: "Noindex pages listed in the XML sitemap",
+    recommendation: "Remove noindex pages from the sitemap, or remove noindex if the page should rank.",
+    check: (ctx) => [...ctx.sitemapUrls].map((u) => ctx.pages.get(u)).filter((p): p is PageRecord => !!p && htmlOk(p) && isNoindex(p))
+      .map((p) => ({ url: p.url, detail: { robots: p.metaRobots ?? p.xRobotsTag } })),
+  },
+  {
+    id: "hreflang-missing-return", version: 1, severity: "medium", confidence: 0.95, title: "Hreflang alternates without a return link",
+    recommendation: "Each alternate must link back with hreflang to the referring page.",
+    check: (ctx) => {
+      const hits = [];
+      for (const p of ctx.pages.values()) for (const alt of p.hreflang) {
+        if (alt.href === p.finalUrl) continue;
+        const t = ctx.pages.get(alt.href);
+        if (!t || !htmlOk(t)) continue; // no evidence
+        if (!t.hreflang.some((b) => b.href === p.finalUrl)) hits.push({ url: p.url, detail: { alternate: alt.href, lang: alt.lang } });
+      }
+      return hits;
+    },
+  },
+  {
+    id: "schema-json-invalid", version: 1, severity: "medium", confidence: 1, title: "Structured data that is not valid JSON",
+    recommendation: "Fix the JSON-LD syntax. Valid syntax is required but does not guarantee rich-result eligibility.",
+    check: (ctx) => [...ctx.pages.values()].filter((p) => p.schemaBlocks.some((b) => !b.valid))
+      .map((p) => ({ url: p.url, detail: { errors: p.schemaBlocks.filter((b) => !b.valid).map((b) => b.error) } })),
+  },
+];

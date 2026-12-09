@@ -1,0 +1,91 @@
+import { withTenant } from "@ddseo/db";
+import { crawl, type GuardOptions, type CrawlCheckpoint } from "@ddseo/crawler";
+import { runAudit, templateKey, RULESET_VERSION, type Finding } from "@ddseo/audit-rules";
+import { savePage, loadPages } from "./repo.js";
+import type pg from "pg";
+
+export interface RunOptions { guard?: GuardOptions; perHostIntervalMs?: number; concurrency?: number; shouldStop?: () => boolean; pool?: pg.Pool }
+
+/** One crawl job: resumable crawl → stored pages/observations → findings → technical verification. */
+export async function runCrawlJob(orgId: string, runId: string, o: RunOptions = {}): Promise<{ status: string; pages: number; findings: number }> {
+  const t = <T>(fn: Parameters<typeof withTenant<T>>[1]) => withTenant<T>(orgId, fn, o.pool);
+  const run = await t(async (db) => (await db.query(
+    "SELECT r.*, p.root_url FROM crawl_runs r JOIN projects p ON p.id = r.project_id WHERE r.id = $1", [runId])).rows[0]);
+  if (!run) throw new Error(`crawl run ${runId} not found for org`);
+  if (run.status === "completed") return { status: "completed", pages: run.pages_crawled, findings: 0 };
+  await t((db) => db.query("UPDATE crawl_runs SET status = 'running', started_at = coalesce(started_at, now()) WHERE id = $1", [runId]));
+
+  let stopped = false;
+  const summary = await crawl({
+    startUrl: run.root_url, maxPages: run.max_pages, maxDepth: run.max_depth, guard: o.guard,
+    concurrency: o.concurrency ?? Number(process.env.CRAWL_CONCURRENCY ?? 2), perHostIntervalMs: o.perHostIntervalMs ?? 1000,
+    userAgent: process.env.CRAWL_USER_AGENT, resumeFrom: (run.checkpoint as CrawlCheckpoint | null) ?? undefined, checkpointEvery: 50,
+    shouldStop: () => (stopped = !!o.shouldStop?.()),
+    onPage: (p) => t((db) => savePage(db, orgId, run.project_id, runId, p, templateKey(p.url))),
+    onCheckpoint: async (cp) => { await t((db) => db.query("UPDATE crawl_runs SET checkpoint = $2, pages_crawled = $3 WHERE id = $1", [runId, JSON.stringify(cp), cp.pagesDone])); },
+  });
+  if (stopped || summary.stoppedEarly) return { status: "interrupted", pages: summary.pagesCrawled, findings: 0 };
+
+  const pages = await t((db) => loadPages(db, runId));
+  const findings = runAudit(pages, summary.sitemapUrls);
+  await t(async (db) => {
+    await persistFindings(db, orgId, run.project_id, runId, findings, new Set(pages.filter((p) => p.fetchStatus === "ok").map((p) => p.url)), summary.sitemapUrls.length > 0);
+    await db.query("UPDATE crawl_runs SET status = 'completed', finished_at = now(), pages_crawled = $2, sitemap_urls = $3 WHERE id = $1",
+      [runId, pages.length, summary.sitemapUrls]);
+    await db.query("INSERT INTO audit_events (org_id, actor, action, target, detail) VALUES ($1,'worker','crawl.completed',$2,$3)",
+      [orgId, runId, JSON.stringify({ pages: pages.length, findings: findings.length, ruleset: RULESET_VERSION })]);
+  });
+  return { status: "completed", pages: pages.length, findings: findings.length };
+}
+
+const SITEMAP_RULES = new Set(["noindex-in-sitemap"]);
+
+/** URLs a hit's evidence depends on (link targets, canonical, alternates, duplicates). */
+function dependentUrls(detail: unknown): string[] {
+  if (!detail || typeof detail !== "object") return [];
+  return Object.values(detail as Record<string, unknown>).flatMap((v) =>
+    typeof v === "string" && /^https?:\/\//.test(v) ? [v] : Array.isArray(v) ? v.filter((x): x is string => typeof x === "string" && /^https?:\/\//.test(x)) : []);
+}
+
+async function persistFindings(db: pg.PoolClient, orgId: string, projectId: string, runId: string, findings: Finding[], crawledOk: Set<string>, sitemapRead: boolean) {
+  const seenIds: string[] = [];
+  for (const f of findings) {
+    const { rows } = await db.query(
+      `INSERT INTO findings (org_id, project_id, rule_id, rule_version, severity, template_key, detection_confidence, affected_count, first_seen_run, last_seen_run, evidence)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$9,$10)
+       ON CONFLICT (project_id, rule_id, template_key) DO UPDATE SET
+         rule_version = EXCLUDED.rule_version, affected_count = EXCLUDED.affected_count, last_seen_run = EXCLUDED.last_seen_run,
+         evidence = EXCLUDED.evidence, state = CASE WHEN findings.state IN ('resolved','dismissed') THEN 'open' ELSE findings.state END
+       RETURNING id`,
+      [orgId, projectId, f.ruleId, f.ruleVersion, f.severity, f.templateKey, f.confidence, f.urls.length, runId,
+        JSON.stringify({ title: f.title, recommendation: f.recommendation, crawl_run_id: runId, sample: f.urls.slice(0, 20) })]);
+    const id = rows[0].id as string;
+    seenIds.push(id);
+    await db.query("DELETE FROM finding_urls WHERE finding_id = $1", [id]);
+    for (const u of f.urls) await db.query("INSERT INTO finding_urls (org_id, finding_id, url, detail) VALUES ($1,$2,$3,$4) ON CONFLICT DO NOTHING", [orgId, id, u.url, JSON.stringify(u.detail ?? null)]);
+    // Still present: any action waiting for verification fails it, with evidence.
+    const waiting = await db.query("SELECT id FROM actions WHERE finding_id = $1 AND technical_status = 'awaiting_verification'", [id]);
+    for (const a of waiting.rows) {
+      await db.query("INSERT INTO validations (org_id, action_id, crawl_run_id, passed, evidence) VALUES ($1,$2,$3,false,$4)", [orgId, a.id, runId, JSON.stringify({ still_affected: f.urls.map((u) => u.url) })]);
+      await db.query("UPDATE actions SET technical_status = 'failed_verification' WHERE id = $1", [a.id]);
+    }
+  }
+  // Previously open findings not seen now: resolve ONLY if every previously affected URL was re-crawled OK.
+  const stale = await db.query(
+    "SELECT f.id, f.rule_id, array_agg(fu.url) AS urls, json_agg(fu.detail) AS details FROM findings f LEFT JOIN finding_urls fu ON fu.finding_id = f.id WHERE f.project_id = $1 AND f.state IN ('open','in_action') AND NOT (f.id = ANY($2::uuid[])) GROUP BY f.id",
+    [projectId, seenIds]);
+  for (const s of stale.rows) {
+    const urls: string[] = (s.urls ?? []).filter(Boolean);
+    const deps = (s.details ?? []).flatMap(dependentUrls);
+    const unverified = [...urls, ...deps].filter((u) => !crawledOk.has(u));
+    // Insufficient evidence: keep state, never claim a fix the run could not observe.
+    if (unverified.length || (SITEMAP_RULES.has(s.rule_id) && !sitemapRead)) continue;
+    await db.query("UPDATE findings SET state = 'resolved', last_seen_run = $2 WHERE id = $1", [s.id, runId]);
+    const acts = await db.query("SELECT id FROM actions WHERE finding_id = $1 AND technical_status IN ('in_progress','awaiting_verification')", [s.id]);
+    for (const a of acts.rows) {
+      await db.query("INSERT INTO validations (org_id, action_id, crawl_run_id, passed, evidence) VALUES ($1,$2,$3,true,$4)",
+        [orgId, a.id, runId, JSON.stringify({ rule_id: s.rule_id, rechecked_urls: urls })]);
+      await db.query("UPDATE actions SET technical_status = 'verified' WHERE id = $1", [a.id]);
+    }
+  }
+}

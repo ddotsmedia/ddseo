@@ -1,0 +1,53 @@
+"use client";
+
+import { useState } from "react";
+import { useTranslations } from "next-intl";
+
+// Better Auth lives on the API (/api/auth/*). The base URL is public because the browser posts to it.
+const AUTH_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://127.0.0.1:3001";
+
+export default function SignIn() {
+  const t = useTranslations("signIn");
+  const [error, setError] = useState(false);
+  const [pending, setPending] = useState(false);
+
+  async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    setPending(true);
+    setError(false);
+    const form = new FormData(e.currentTarget);
+    try {
+      const res = await fetch(`${AUTH_URL}/api/auth/sign-in/email`, {
+        method: "POST",
+        credentials: "include",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ email: form.get("email"), password: form.get("password") }),
+      });
+      if (!res.ok) setError(true);
+    } catch {
+      setError(true);
+    } finally {
+      setPending(false);
+    }
+  }
+
+  return (
+    <section className="max-w-sm">
+      <h1 className="text-2xl font-semibold">{t("title")}</h1>
+      <form onSubmit={onSubmit} className="mt-4 flex flex-col gap-3">
+        <label className="flex flex-col gap-1 text-sm">
+          {t("email")}
+          <input name="email" type="email" required autoComplete="email" className="rounded border border-[var(--border)] bg-transparent px-2 py-1" />
+        </label>
+        <label className="flex flex-col gap-1 text-sm">
+          {t("password")}
+          <input name="password" type="password" required autoComplete="current-password" className="rounded border border-[var(--border)] bg-transparent px-2 py-1" />
+        </label>
+        <button type="submit" disabled={pending} className="rounded bg-[var(--accent)] px-3 py-2 text-white disabled:opacity-50">
+          {t("submit")}
+        </button>
+        {error && <p role="alert" className="text-sm text-red-600">{t("failed")}</p>}
+      </form>
+    </section>
+  );
+}

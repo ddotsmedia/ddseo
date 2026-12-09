@@ -1,0 +1,128 @@
+# DDSEO autonomous runbook (Claude Code follows this; owner only types "continue")
+Each session: read CLAUDE.md, docs/PROGRESS.md, then this file. Take the first unchecked task, build, test, commit, tick it in PROGRESS.md, repeat.
+[S] = Sonnet task; everything else Haiku. Full spec per sprint: Build Plan v2 (https://claude.ai/artifact/KPtiNHcnfKzFLxR1vhaYpJ).
+Model rule: never skip a task because of the model. If the next task is [S] and you are not Sonnet, stop and print exactly one line:
+"NEXT: [S] <task> — run /model sonnet, then continue". If you are Sonnet and the next task is not [S], print "NEXT: Haiku task — run /model haiku, then continue".
+Permission denial: never retry or route around it. Log it in BLOCKERS.md, print one line "BLOCKED: <command> — owner approval needed", then continue with the next task that does not depend on it.
+
+## Fine-tune rules (plan §2F–§2N, 2026-12-09)
+- AI writes words, never numbers: every figure from a provider/connected source with its info class; AI text = `generated`.
+- Every automated site change needs human approval: no unattended publishing, no auto-accepted links.
+- Each rule carries default severity critical/high/medium; priorityScore = severity × pages × traffic.
+- No rich-result promises (FAQ/HowTo), no llms.txt visibility claims, no composite scores.
+- Order: build S2→S6 (paid beta) first; S7–S9 after the S6 gate.
+
+## Owner one-time steps (outside automation)
+- Git + GitHub repo: auto mode refuses creating a repo and the first push. Owner switches to normal permission mode once (Shift+Tab) and approves Claude Code's prompt; afterwards back to auto mode.
+
+## S0 Readiness
+- Repo exists (owner created https://github.com/ddotsmedia/ddseo, 2026-12-09). If no .git: `git init -b main`, `git remote add origin https://github.com/ddotsmedia/ddseo.git`, commit all, `git push -u origin main`. If push is denied, log BLOCKED once and continue building. Secrets VPS_HOST/VPS_USER/VPS_SSH_KEY via `gh secret set` if available (else BLOCKERS.md).
+- Fill docs/benchmarks/*.csv: 300 keywords (150 AR/150 EN, UAE), 60 prompts, 30 UAE/GCC domains. Mark status "draft — owner review".
+
+## S1 Foundations (done 2026-11-27; tick when CI green on GitHub)
+- CI green on GitHub (fix only what CI reports).
+
+## S2 Thin slice
+- [S] apps/api: NestJS + Better Auth (email/password, TOTP 2FA, organisations), tenant guard → withTenant; GET /api/health; isolation tests per endpoint.
+- API: projects, crawl runs (enqueue), findings, actions (create/assign/request verification), validations.
+- apps/web: Next.js App Router, next-intl en/ar RTL, shadcn; screens: sign-in, Overview (stub), Site Health, Finding detail with evidence, Actions. "Sample data" badge when is_demo.
+- Report snapshot v0: freeze observation/finding ids → HTML.
+- AI Readiness Audit HTTP checks (pass/fail + evidence, no composite score): robots.txt access for GPTBot, ClaudeBot, PerplexityBot, Google-Extended, CCBot; meta robots/X-Robots per AI bot; structured data present+valid; main text present in raw HTML; llms.txt present/absent (no ranking claim). Fixtures + tests.
+- Schema completeness by page template (Organization, LocalBusiness, Product/Offer, AggregateRating, FAQPage, Article): present + valid; machine readability only, no rich-result promise.
+- More crawl rules (fixtures + tests each): https-mixed-content, http-not-redirected-to-https, click-depth>3, orphan-in-sitemap, near-duplicate (simhash), meta-description missing/duplicate, image-alt-missing.
+- E-E-A-T presence rules: author byline/page, Person/Organization schema, about/contact/privacy pages (presence only, no score).
+- Info checks: RSS feed presence/validity; AMP↔canonical pairing.
+- UI naming: GEO = Generative Engine Optimisation (tooltip); location SEO = Local SEO module.
+- R2 StorageProvider (+ filesystem driver for dev); store page HTML evidence with sha256 + expiry.
+- Dockerfiles api/web; add to prod compose on audited ports; e2e: crawl → finding → action → verified → report.
+- Indexability pack: X-Robots-Tag, robots.txt fetch 4xx/5xx, sitemap URLs blocked by robots, canonical conflicts (target non-200/noindex/redirect; multiple canonicals), sitemap hygiene (non-200/noindex/non-canonical), soft 404, 404 vs 410, redirect loops, internal links to redirects, 302/307 alive ≥3 crawls.
+- URL hygiene pack: trailing slash, www/non-www, http/https, letter-case duplicates; parameter classification (session, sort, filter, print, search, tag, archive) + index advice; faceted navigation.
+- hreflang pack: return links, valid codes, x-default, self-reference, targets canonical + 200; high severity on en/ar sites.
+- Page weight pack: HTML size, DOM node count, broken external links (HEAD, rate-limited), BreadcrumbList, image sitemap. Info: security headers, SSL expiry.
+- Extractability: question headings, answer within ~60 words of heading, summary block, comparison tables as HTML not images, visible date = dateModified, About page states what/who/where/contact.
+- Product schema completeness: offers (price, currency, availability), aggregateRating, brand, GTIN/SKU. Add meta-externalagent + meta-externalfetcher to AI-crawler access.
+- Foundations-first engine rule: hold AI-visibility actions on pages with blocking indexability findings and name the blocker. Flag outdated FAQ/HowTo rich-result advice.
+
+## S3 Connected data + first deploy
+- [S] Google OAuth (webmasters.readonly, analytics.readonly), encrypted tokens, revoke; GSC + GA4 collectors as `connected` observations (no_data ≠ 0).
+- Unified Analytics data: GA4 sessions by channel incl. explicit AI-referral rule (chatgpt.com, perplexity.ai, gemini.google.com, copilot.microsoft.com, claude.ai — rule text stored + shown), key events = leads, ecommerce = revenue; connected class only, gaps not zeros.
+- SXO Intelligence: PSI + CrUX Core Web Vitals (field vs lab labelled) joined with GA4 engagement/conversion per landing page.
+- SXO conversion-readiness checks on commercial-intent landing pages: visible CTA, pricing/contact route, form presence, mobile tap targets.
+- GSC URL Inspection for priority pages (quota-aware queue): index status + Google reason.
+- Overview dashboard; report templates HTML/PDF → R2; email via Resend.
+- [S] Run docs/vps-audit-spec.md (read-only) → docs/vps-audit-YYYY-MM.md with GO/NO-GO and chosen ports.
+- [S] First deploy: only if audit = GO → `gh workflow run deploy -f confirm_audit_go=GO`; nginx file + certbot via deploy job; verify site visually and 5 reference sites.
+- Nightly pg_dump → R2 (14 daily + 8 weekly) + one restore drill logged.
+- Setup checklist: GSC, Bing, GA4 connected; sitemap submitted; robots.txt; SEO plugin detected (generator meta); manual actions + security issues owner-confirmed with date (not in GSC API); reminder on sitewide traffic drop.
+- Bing Webmaster connector + IndexNow ping after a verified fix. AI conversions per AI source (GA4 key events). PSI diagnostics labelled 'speed' + TTFB.
+
+## S4 Keywords and rankings
+- DataForSEO SerpProvider + Labs (standard queue), keyword sets, rank tracking with SERP evidence.
+- AEO Intelligence: question research (Labs questions + PAA from stored SERPs), answer visibility per question cohort (PAA, featured snippet, AI Overview presence) with numerator/denominator.
+- AEO zero-click exposure: GSC queries with high impressions + low CTR where SERP shows AI Overview/featured snippet.
+- Keyword mapping (keyword → target URL) + cannibalisation flag (2+ own URLs with impressions for one query, GSC query×page).
+- Topic clusters by SERP overlap (shared top-10 URLs; deterministic).
+- Search trends (DataForSEO Google Trends/Trends API) as `estimated`.
+- Content decay: pages with GSC clicks below own 3/6-month baseline → refresh action.
+- Paid vs organic overlap from ads already in stored SERPs (no extra provider cost).
+- Platform registry: packages/shared/src/platforms.ts — versioned host list tagged by type (docs, dev_community, publishing, reviews_launch, documents, site_builder, ugc), incl. subdomain hosts (*.github.io, *.netlify.app, *.vercel.app, *.gitbook.io, *.hashnode.dev, telegra.ph, notion.site).
+- Third-party share of SERP: per keyword set, top-10 share for owned / competitor / third-party platform (by registry type).
+- Competitor Intelligence v1: SERP overlap + share of ranking keywords vs competitors (same market/date).
+- Budgets: reservation FOR UPDATE, ledger, cost preview, 50-parallel race test.
+- BOFU page gaps incl. '[competitor] alternatives' and 'X vs Y' queries with no matching page.
+- Refresh queue: triggered by decay, rank loss or outdated facts; optional per-page interval; refresh counts only with a content diff.
+- AI actions (Haiku, words only): long-tail ideas grouped from DataForSEO data; SERP angle analysis from stored top 10 (all cover / none cover / 5 angles).
+
+## S5 AI visibility pilot
+- [S] Versioned cohorts, aliases (AR/EN/translit), LLM Scraper (interface) + LLM Responses (model_api), extraction + user corrections, 4 metrics with coverage; 200-answer adjudicated set.
+- GEO Intelligence: competitor recommendations (which brands AI answers recommend per prompt) + AI share of voice vs competitors, per surface, never merging interface and model_api.
+- GEO brand accuracy (AIO): brand_facts table (services, prices, locations, hours, contact) per project; compare AI answers → flag wrong/outdated claims with answer text; extraction = generated, analyst confirms.
+- GEO 'best X for Y' prompt templates per market (AR/EN).
+- Cited-passage finder: map AI citations to the exact section of the customer page.
+- Google AI Mode tracking (DataForSEO AI Mode SERP API): answer + cited sources per keyword, separate series from AI Overviews.
+- Entity recognition: Knowledge Graph Search API + Wikidata presence; sameAs consistency check.
+- AI citation source map: cited domains grouped by registry type + market.
+- AI brand perception, citation gap audit, prompt research (AI keyword volume + GSC conversational queries), buyer-journey coverage matrix.
+- Brand fact publisher: fact sheet → Organization/LocalBusiness JSON-LD + sameAs, optional llms.txt draft, Wikidata checklist (never edit Wikidata/Reddit). Entity annotation (Wikidata/KG ids as about/mentions).
+- Copilot and Meta AI surfaces only if a provider supports them; otherwise log in BLOCKERS.
+
+## S6 Paid beta
+- Stripe UAE plans AED 199/599/1,499 + metered overage, idempotent webhooks.
+- Unified Analytics dashboard (search, AI traffic, leads, revenue).
+- Unified Analytics journey view: found (AEO) → cited (GEO) → visited → chosen; per-stage metric + source, no combined score.
+- Microsoft Clarity connector (customer token): daily snapshot job (limit 10 req/project/day, last 1-3 days) → SXO behaviour metrics.
+- KPI targets per goal with progress; action outcome view (connected leads/revenue in observation window vs baseline, labelled 'association, not proven cause').
+- Own launch assets (genuine only): Product Hunt, G2/Capterra/Trustpilot profiles, GitHub org docs, Show HN/Indie Hackers posts, Dev.to/Hashnode cross-posts with canonical to ddseoddseo.com — log as owner tasks in BLOCKERS.md (needs owner accounts).
+- Public site (13 pages + one page per module, en/ar), free 50-page audit, methodology page.
+- All 8 acceptance suites in tests/acceptance green.
+- Dashboard adds: AI conversions, rolling 28-day mention/citation view, foundations-first roadmap, technical checklist (critical/high/medium, exportable), five-pillar client report, monthly summary (Haiku; every claim links to its metric).
+- Free AI visibility check (5 prompts × 2 surfaces) + public tool comparison page.
+
+## S7 Backlinks + content (Haiku)
+- SEO Intelligence backlinks: DataForSEO Backlinks — new/lost, referring domains, overlap, link gaps (Competitor Intelligence).
+- Link source classification: referring domains tagged by registry type + rel (nofollow/ugc/sponsored); profile links not counted as editorial.
+- Off-site presence check: brand profiles on platforms the market's AI answers/SERPs actually cite (observed evidence only).
+- Risk flag (info only): visibility dependent on manufactured third-party pages; link Google site reputation abuse policy.
+- NEVER build: auto-publishing to third-party platforms, review generation, link schemes.
+- Unlinked brand mentions + sentiment (DataForSEO Content Analysis API).
+- Backlinks anchor-text distribution + link relevance.
+- Log file analysis: upload access logs → Googlebot (reverse-DNS verified) + AI-crawler hits per URL/day; drop IPs after verification.
+- Intrusive interstitial check (renderer, mobile).
+- Google Merchant API (customer OAuth): feed disapprovals/issues.
+- Reputation view (ORM): reviews + mention sentiment + AI brand-accuracy flags; alert when negatives rise vs own baseline.
+- Ecommerce checks: Product schema with price/availability, duplicate variant URLs, thin collection pages.
+- Content Intelligence: inventory, topic coverage vs SERP, freshness, internal links, briefs (AI drafts = generated class, linked evidence).
+- AI Readiness render checks + accessibility checks on rendered pages (renderer profile, only if VPS audit allows).
+- Rendering pack (renderer): raw vs rendered diff (content, links, canonical, robots), JS-only links, infinite scroll without paginated URLs, mobile/desktop parity. Crawl budget from logs for >10k-URL sites.
+- Backlink gap (DataForSEO domain intersection); brand profile consistency across sameAs profiles; YouTube presence; original-value inventory; cluster link gaps; BOFU gaps report.
+- Internal link queue (suggest only); AI actions: content brief v2, competitor coverage matrix (≤3 pages), title/meta options (5, length-checked), content upgrade; drafts pushed to CMS as draft only (WordPress REST).
+- CTA-intent match per landing page; AI product card check (ecommerce, if provider returns cards).
+
+## S8 Change delivery
+- [S] Change scheduler: schedule/pause/rollback; channels WordPress plugin, Cloudflare Worker, API; approval queue for every change; re-crawl verification. Deploys brand facts, template schema rules, internal links, title/meta.
+- [S] Page-group split tests + AEO/GEO experiments: test/control by template, GSC forecast, confidence range, evidence not proof.
+
+## S9 Local SEO (weeks 17–19)
+- [S] Google Business Profile API (customer OAuth; needs Google access approval — log in BLOCKERS if pending).
+- Reviews & ratings: DataForSEO Reviews APIs (Google, Trustpilot) + GBP — count, rating, trend.
+- Local ranking grids via DataForSEO Maps (grid points with coordinates, reproducible); reviews, categories, listing consistency monitoring.

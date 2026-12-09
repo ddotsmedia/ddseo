@@ -1,0 +1,39 @@
+import { describe, it, expect, beforeAll, afterAll } from "vitest";
+import { crawl, type PageRecord } from "@ddseo/crawler";
+import { startFixtureSite } from "@ddseo/crawler/testing";
+import { runAudit, templateKey, RULES } from "./index.js";
+
+describe("audit rules on the fixture site (each known issue fires once, clean pages stay clean)", () => {
+  let site: Awaited<ReturnType<typeof startFixtureSite>>;
+  let findings: ReturnType<typeof runAudit>;
+  const urlsFor = (id: string) => findings.filter((f) => f.ruleId === id).flatMap((f) => f.urls.map((u) => u.url.replace(site.origin, ""))).sort();
+
+  beforeAll(async () => {
+    site = await startFixtureSite();
+    const pages: PageRecord[] = [];
+    const s = await crawl({ startUrl: `${site.origin}/`, guard: { allowLoopbackForTesting: true }, perHostIntervalMs: 0, concurrency: 3, onPage: (p) => { pages.push(p); } });
+    findings = runAudit(pages, s.sitemapUrls);
+  });
+  afterAll(() => site.close());
+
+  const expected: Record<string, string[]> = {
+    "http-error-status": ["/missing"],
+    "redirect-chain": ["/old"],
+    "internal-link-to-redirect": ["/"],
+    "broken-internal-link": ["/"],
+    "canonical-missing": ["/blog/post-1"],
+    "canonical-target-not-ok": ["/blog/post-2"],
+    "title-missing": ["/no-title"],
+    "title-duplicate": ["/dup-a", "/dup-b"],
+    "h1-missing": ["/no-h1"],
+    "noindex-in-sitemap": ["/noindex"],
+    "hreflang-missing-return": ["/en"],
+    "schema-json-invalid": ["/bad-schema"],
+  };
+  it("covers every rule", () => expect(Object.keys(expected).sort()).toEqual(RULES.map((r) => r.id).sort()));
+  it.each(Object.entries(expected))("%s fires exactly on its fixture", (id, urls) => expect(urlsFor(id)).toEqual(urls));
+  it("groups by template", () => {
+    expect(templateKey("https://x.com/blog/post-1")).toBe("/blog/*");
+    expect(findings.find((f) => f.ruleId === "canonical-missing")?.templateKey).toBe("/blog/*");
+  });
+});

@@ -1,0 +1,27 @@
+# DDSEO
+
+Search intelligence and execution platform: turn search evidence into prioritised work, reviewed changes, verified fixes and clear client reports.
+
+## Status — Sprint 1 foundations (2026-11-27)
+| Package | What it does | Tests |
+| --- | --- | --- |
+| `packages/shared` | Information classes, observation statuses, versioned AI metrics, priority score | 9 |
+| `packages/db` | 5 SQL migrations: all core records, RLS (FORCEd), tenant-scoped composite FKs, provider registry | 9 (cross-tenant negative tests) |
+| `packages/crawler` | Bounded crawler: SSRF guard (DNS-checked per hop), byte/time/page/depth caps, robots, sitemap, checkpoint/resume | 38 |
+| `packages/audit-rules` | 12 deterministic rules, template grouping | 14 (fixture site) |
+| `packages/providers` | Adapter contract with provenance + cost; DataForSEO rates | — |
+| `apps/worker` | BullMQ crawl jobs → pages → observations → findings → technical verification; CLI | 7 (end-to-end thin slice) |
+
+Next: Sprint 2 — API (NestJS + Better Auth), Site Health + Actions UI (en/ar), report snapshots, R2 evidence storage.
+
+## Local development (Windows: D:\Websites\ddseo, Docker Desktop)
+```bash
+pnpm install
+docker compose -f infra/compose/docker-compose.dev.yml up -d
+cp .env.example .env      # set DATABASE_URL / DB_OWNER_URL / REDIS_URL (dev passwords: devowner / devapp)
+pnpm build && pnpm db:migrate && pnpm test
+pnpm --filter @ddseo/worker crawl audit https://ddotsmedia.com/ --max-pages 50
+```
+
+## Deploy
+Manual `deploy` workflow only, after the Phase 0 read-only VPS audit (docs/vps-audit-spec.md) reports GO. See CLAUDE.md for the shared-VPS rules.

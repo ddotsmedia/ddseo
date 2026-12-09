@@ -1,0 +1,32 @@
+import type { PageRecord } from "@ddseo/crawler";
+
+export type Severity = "critical" | "high" | "medium" | "low";
+
+export interface AuditContext {
+  pages: Map<string, PageRecord>;   // keyed by requested url
+  sitemapUrls: Set<string>;
+}
+
+export interface RuleHit { url: string; detail?: Record<string, unknown> }
+
+export interface Rule {
+  id: string;
+  version: number;
+  severity: Severity;
+  /** How sure detection is (not business impact — that is separate, blueprint §3). */
+  confidence: number;
+  title: string;
+  recommendation: string;
+  check(ctx: AuditContext): RuleHit[];
+}
+
+export interface Finding {
+  ruleId: string;
+  ruleVersion: number;
+  severity: Severity;
+  confidence: number;
+  title: string;
+  recommendation: string;
+  templateKey: string;
+  urls: RuleHit[];
+}

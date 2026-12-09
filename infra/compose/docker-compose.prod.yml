@@ -1,0 +1,51 @@
+# Production on srv988590. Isolation contract: project "ddseo", own network/volumes,
+# CPU+RAM caps, capped logs, no host ports for data stores. web/api join in Sprints 2-3
+# on 127.0.0.1:3040/3041 once the read-only audit confirms those ports are free.
+name: ddseo
+x-common: &common
+  restart: unless-stopped
+  env_file: .env
+  networks: [ddseo_net]
+  logging: { driver: json-file, options: { max-size: "10m", max-file: "3" } }
+  security_opt: ["no-new-privileges:true"]
+
+services:
+  postgres:
+    <<: *common
+    image: postgres:16-alpine
+    container_name: ddseo-postgres
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_SUPER_PASSWORD:?set in .env}
+      DDSEO_OWNER_PASSWORD: ${DDSEO_OWNER_PASSWORD:?set in .env}
+      DDSEO_APP_PASSWORD: ${DDSEO_APP_PASSWORD:?set in .env}
+    command: ["postgres", "-c", "shared_buffers=256MB", "-c", "max_connections=60"]
+    volumes:
+      - ddseo_pg:/var/lib/postgresql/data
+      - ./db-init.sh:/docker-entrypoint-initdb.d/10-ddseo.sh:ro
+      - ./sql:/ddseo-sql:ro
+    healthcheck: { test: ["CMD-SHELL", "pg_isready -U postgres"], interval: 10s, retries: 10 }
+    deploy: { resources: { limits: { cpus: "1.0", memory: 1g } } }
+
+  redis:
+    <<: *common
+    image: redis:7-alpine
+    container_name: ddseo-redis
+    command: ["redis-server", "--appendonly", "yes", "--maxmemory", "200mb", "--maxmemory-policy", "noeviction"]
+    volumes: [ddseo_redis:/data]
+    healthcheck: { test: ["CMD", "redis-cli", "ping"], interval: 10s }
+    deploy: { resources: { limits: { cpus: "0.25", memory: 256m } } }
+
+  worker:
+    <<: *common
+    image: ghcr.io/ddotsmedia/ddseo-worker:${DDSEO_TAG:?set in .env}
+    container_name: ddseo-worker
+    depends_on: { postgres: { condition: service_healthy }, redis: { condition: service_healthy } }
+    environment: { CRAWL_CONCURRENCY: "2", CRAWL_JOBS_CONCURRENCY: "1" }
+    deploy: { resources: { limits: { cpus: "1.0", memory: 768m } } }
+    pids_limit: 512
+
+networks:
+  ddseo_net: { name: ddseo_net, driver: bridge }
+volumes:
+  ddseo_pg: { name: ddseo_pg }
+  ddseo_redis: { name: ddseo_redis }

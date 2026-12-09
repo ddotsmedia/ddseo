@@ -1,0 +1,301 @@
+keyword,lang,country,device,intent,category,notes
+dentist Dubai,en,AE,desktop,transactional,local-service,seed:templated
+best dentist in Abu Dhabi,en,AE,mobile,commercial,local-service,seed:templated
+dentist near me Sharjah,en,AE,desktop,local,local-service,seed:templated
+dentist Ajman,en,AE,mobile,transactional,local-service,seed:templated
+best dentist in Riyadh,en,SA,desktop,commercial,local-service,seed:templated
+dentist near me Jeddah,en,SA,mobile,local,local-service,seed:templated
+dentist Doha,en,QA,desktop,transactional,local-service,seed:templated
+best dentist in Kuwait City,en,KW,mobile,commercial,local-service,seed:templated
+dentist near me Muscat,en,OM,desktop,local,local-service,seed:templated
+dentist Manama,en,BH,mobile,transactional,local-service,seed:templated
+best dermatologist in Dubai,en,AE,desktop,commercial,local-service,seed:templated
+dermatologist near me Abu Dhabi,en,AE,mobile,local,local-service,seed:templated
+dermatologist Sharjah,en,AE,desktop,transactional,local-service,seed:templated
+best dermatologist in Ajman,en,AE,mobile,commercial,local-service,seed:templated
+dermatologist near me Riyadh,en,SA,desktop,local,local-service,seed:templated
+dermatologist Jeddah,en,SA,mobile,transactional,local-service,seed:templated
+best dermatologist in Doha,en,QA,desktop,commercial,local-service,seed:templated
+dermatologist near me Kuwait City,en,KW,mobile,local,local-service,seed:templated
+dermatologist Muscat,en,OM,desktop,transactional,local-service,seed:templated
+best dermatologist in Manama,en,BH,mobile,commercial,local-service,seed:templated
+plumber near me Dubai,en,AE,desktop,local,local-service,seed:templated
+plumber Abu Dhabi,en,AE,mobile,transactional,local-service,seed:templated
+best plumber in Sharjah,en,AE,desktop,commercial,local-service,seed:templated
+plumber near me Ajman,en,AE,mobile,local,local-service,seed:templated
+plumber Riyadh,en,SA,desktop,transactional,local-service,seed:templated
+best plumber in Jeddah,en,SA,mobile,commercial,local-service,seed:templated
+plumber near me Doha,en,QA,desktop,local,local-service,seed:templated
+plumber Kuwait City,en,KW,mobile,transactional,local-service,seed:templated
+best plumber in Muscat,en,OM,desktop,commercial,local-service,seed:templated
+plumber near me Manama,en,BH,mobile,local,local-service,seed:templated
+AC repair Dubai,en,AE,desktop,transactional,local-service,seed:templated
+best AC repair in Abu Dhabi,en,AE,mobile,commercial,local-service,seed:templated
+AC repair near me Sharjah,en,AE,desktop,local,local-service,seed:templated
+AC repair Ajman,en,AE,mobile,transactional,local-service,seed:templated
+best AC repair in Riyadh,en,SA,desktop,commercial,local-service,seed:templated
+AC repair near me Jeddah,en,SA,mobile,local,local-service,seed:templated
+AC repair Doha,en,QA,desktop,transactional,local-service,seed:templated
+best AC repair in Kuwait City,en,KW,mobile,commercial,local-service,seed:templated
+AC repair near me Muscat,en,OM,desktop,local,local-service,seed:templated
+AC repair Manama,en,BH,mobile,transactional,local-service,seed:templated
+best car service in Dubai,en,AE,desktop,commercial,local-service,seed:templated
+car service near me Abu Dhabi,en,AE,mobile,local,local-service,seed:templated
+car service Sharjah,en,AE,desktop,transactional,local-service,seed:templated
+best car service in Ajman,en,AE,mobile,commercial,local-service,seed:templated
+car service near me Riyadh,en,SA,desktop,local,local-service,seed:templated
+car service Jeddah,en,SA,mobile,transactional,local-service,seed:templated
+best car service in Doha,en,QA,desktop,commercial,local-service,seed:templated
+car service near me Kuwait City,en,KW,mobile,local,local-service,seed:templated
+car service Muscat,en,OM,desktop,transactional,local-service,seed:templated
+best car service in Manama,en,BH,mobile,commercial,local-service,seed:templated
+real estate agent near me Dubai,en,AE,desktop,local,local-service,seed:templated
+real estate agent Abu Dhabi,en,AE,mobile,transactional,local-service,seed:templated
+best real estate agent in Sharjah,en,AE,desktop,commercial,local-service,seed:templated
+real estate agent near me Ajman,en,AE,mobile,local,local-service,seed:templated
+real estate agent Riyadh,en,SA,desktop,transactional,local-service,seed:templated
+best real estate agent in Jeddah,en,SA,mobile,commercial,local-service,seed:templated
+real estate agent near me Doha,en,QA,desktop,local,local-service,seed:templated
+real estate agent Kuwait City,en,KW,mobile,transactional,local-service,seed:templated
+best real estate agent in Muscat,en,OM,desktop,commercial,local-service,seed:templated
+real estate agent near me Manama,en,BH,mobile,local,local-service,seed:templated
+law firm Dubai,en,AE,desktop,transactional,local-service,seed:templated
+best law firm in Abu Dhabi,en,AE,mobile,commercial,local-service,seed:templated
+law firm near me Sharjah,en,AE,desktop,local,local-service,seed:templated
+law firm Ajman,en,AE,mobile,transactional,local-service,seed:templated
+best law firm in Riyadh,en,SA,desktop,commercial,local-service,seed:templated
+law firm near me Jeddah,en,SA,mobile,local,local-service,seed:templated
+law firm Doha,en,QA,desktop,transactional,local-service,seed:templated
+best law firm in Kuwait City,en,KW,mobile,commercial,local-service,seed:templated
+law firm near me Muscat,en,OM,desktop,local,local-service,seed:templated
+law firm Manama,en,BH,mobile,transactional,local-service,seed:templated
+best accounting firm in Dubai,en,AE,desktop,commercial,local-service,seed:templated
+accounting firm near me Abu Dhabi,en,AE,mobile,local,local-service,seed:templated
+accounting firm Sharjah,en,AE,desktop,transactional,local-service,seed:templated
+best accounting firm in Ajman,en,AE,mobile,commercial,local-service,seed:templated
+accounting firm near me Riyadh,en,SA,desktop,local,local-service,seed:templated
+accounting firm Jeddah,en,SA,mobile,transactional,local-service,seed:templated
+best accounting firm in Doha,en,QA,desktop,commercial,local-service,seed:templated
+accounting firm near me Kuwait City,en,KW,mobile,local,local-service,seed:templated
+accounting firm Muscat,en,OM,desktop,transactional,local-service,seed:templated
+best accounting firm in Manama,en,BH,mobile,commercial,local-service,seed:templated
+interior designer near me Dubai,en,AE,desktop,local,local-service,seed:templated
+interior designer Abu Dhabi,en,AE,mobile,transactional,local-service,seed:templated
+best interior designer in Sharjah,en,AE,desktop,commercial,local-service,seed:templated
+interior designer near me Ajman,en,AE,mobile,local,local-service,seed:templated
+interior designer Riyadh,en,SA,desktop,transactional,local-service,seed:templated
+best interior designer in Jeddah,en,SA,mobile,commercial,local-service,seed:templated
+interior designer near me Doha,en,QA,desktop,local,local-service,seed:templated
+interior designer Kuwait City,en,KW,mobile,transactional,local-service,seed:templated
+best interior designer in Muscat,en,OM,desktop,commercial,local-service,seed:templated
+interior designer near me Manama,en,BH,mobile,local,local-service,seed:templated
+pest control Dubai,en,AE,desktop,transactional,local-service,seed:templated
+best pest control in Abu Dhabi,en,AE,mobile,commercial,local-service,seed:templated
+pest control near me Sharjah,en,AE,desktop,local,local-service,seed:templated
+pest control Ajman,en,AE,mobile,transactional,local-service,seed:templated
+best pest control in Riyadh,en,SA,desktop,commercial,local-service,seed:templated
+pest control near me Jeddah,en,SA,mobile,local,local-service,seed:templated
+pest control Doha,en,QA,desktop,transactional,local-service,seed:templated
+best pest control in Kuwait City,en,KW,mobile,commercial,local-service,seed:templated
+pest control near me Muscat,en,OM,desktop,local,local-service,seed:templated
+pest control Manama,en,BH,mobile,transactional,local-service,seed:templated
+best private school in Dubai,en,AE,desktop,commercial,local-service,seed:templated
+private school near me Abu Dhabi,en,AE,mobile,local,local-service,seed:templated
+private school Sharjah,en,AE,desktop,transactional,local-service,seed:templated
+best private school in Ajman,en,AE,mobile,commercial,local-service,seed:templated
+private school near me Riyadh,en,SA,desktop,local,local-service,seed:templated
+private school Jeddah,en,SA,mobile,transactional,local-service,seed:templated
+best private school in Doha,en,QA,desktop,commercial,local-service,seed:templated
+private school near me Kuwait City,en,KW,mobile,local,local-service,seed:templated
+private school Muscat,en,OM,desktop,transactional,local-service,seed:templated
+best private school in Manama,en,BH,mobile,commercial,local-service,seed:templated
+medical clinic near me Dubai,en,AE,desktop,local,local-service,seed:templated
+medical clinic Abu Dhabi,en,AE,mobile,transactional,local-service,seed:templated
+best medical clinic in Sharjah,en,AE,desktop,commercial,local-service,seed:templated
+medical clinic near me Ajman,en,AE,mobile,local,local-service,seed:templated
+medical clinic Riyadh,en,SA,desktop,transactional,local-service,seed:templated
+best medical clinic in Jeddah,en,SA,mobile,commercial,local-service,seed:templated
+medical clinic near me Doha,en,QA,desktop,local,local-service,seed:templated
+medical clinic Kuwait City,en,KW,mobile,transactional,local-service,seed:templated
+best medical clinic in Muscat,en,OM,desktop,commercial,local-service,seed:templated
+medical clinic near me Manama,en,BH,mobile,local,local-service,seed:templated
+restaurant Dubai,en,AE,desktop,transactional,local-service,seed:templated
+best restaurant in Abu Dhabi,en,AE,mobile,commercial,local-service,seed:templated
+restaurant near me Sharjah,en,AE,desktop,local,local-service,seed:templated
+restaurant Ajman,en,AE,mobile,transactional,local-service,seed:templated
+best restaurant in Riyadh,en,SA,desktop,commercial,local-service,seed:templated
+restaurant near me Jeddah,en,SA,mobile,local,local-service,seed:templated
+restaurant Doha,en,QA,desktop,transactional,local-service,seed:templated
+best restaurant in Kuwait City,en,KW,mobile,commercial,local-service,seed:templated
+restaurant near me Muscat,en,OM,desktop,local,local-service,seed:templated
+restaurant Manama,en,BH,mobile,transactional,local-service,seed:templated
+best hotel in Dubai,en,AE,desktop,commercial,local-service,seed:templated
+hotel near me Abu Dhabi,en,AE,mobile,local,local-service,seed:templated
+hotel Sharjah,en,AE,desktop,transactional,local-service,seed:templated
+best hotel in Ajman,en,AE,mobile,commercial,local-service,seed:templated
+hotel near me Riyadh,en,SA,desktop,local,local-service,seed:templated
+hotel Jeddah,en,SA,mobile,transactional,local-service,seed:templated
+best hotel in Doha,en,QA,desktop,commercial,local-service,seed:templated
+hotel near me Kuwait City,en,KW,mobile,local,local-service,seed:templated
+hotel Muscat,en,OM,desktop,transactional,local-service,seed:templated
+best hotel in Manama,en,BH,mobile,commercial,local-service,seed:templated
+gym near me Dubai,en,AE,desktop,local,local-service,seed:templated
+gym Abu Dhabi,en,AE,mobile,transactional,local-service,seed:templated
+best gym in Sharjah,en,AE,desktop,commercial,local-service,seed:templated
+gym near me Ajman,en,AE,mobile,local,local-service,seed:templated
+gym Riyadh,en,SA,desktop,transactional,local-service,seed:templated
+best gym in Jeddah,en,SA,mobile,commercial,local-service,seed:templated
+gym near me Doha,en,QA,desktop,local,local-service,seed:templated
+gym Kuwait City,en,KW,mobile,transactional,local-service,seed:templated
+best gym in Muscat,en,OM,desktop,commercial,local-service,seed:templated
+gym near me Manama,en,BH,mobile,local,local-service,seed:templated
+طبيب أسنان في Dubai,ar,AE,desktop,transactional,mixed-language,seed:templated
+أفضل طبيب أسنان في أبوظبي,ar,AE,mobile,commercial,local-service,seed:templated
+طبيب أسنان قريب مني الشارقة,ar,AE,desktop,local,local-service,seed:templated
+طبيب أسنان في عجمان,ar,AE,mobile,transactional,local-service,seed:templated
+أفضل طبيب أسنان في الرياض,ar,SA,desktop,commercial,local-service,seed:templated
+طبيب أسنان قريب مني جدة,ar,SA,mobile,local,local-service,seed:templated
+طبيب أسنان في الدوحة,ar,QA,desktop,transactional,local-service,seed:templated
+أفضل طبيب أسنان في الكويت,ar,KW,mobile,commercial,local-service,seed:templated
+طبيب أسنان قريب مني مسقط,ar,OM,desktop,local,local-service,seed:templated
+طبيب أسنان في المنامة,ar,BH,mobile,transactional,local-service,seed:templated
+أفضل طبيب جلدية في Dubai,ar,AE,desktop,commercial,mixed-language,seed:templated
+طبيب جلدية قريب مني أبوظبي,ar,AE,mobile,local,local-service,seed:templated
+طبيب جلدية في الشارقة,ar,AE,desktop,transactional,local-service,seed:templated
+أفضل طبيب جلدية في عجمان,ar,AE,mobile,commercial,local-service,seed:templated
+طبيب جلدية قريب مني الرياض,ar,SA,desktop,local,local-service,seed:templated
+طبيب جلدية في جدة,ar,SA,mobile,transactional,local-service,seed:templated
+أفضل طبيب جلدية في الدوحة,ar,QA,desktop,commercial,local-service,seed:templated
+طبيب جلدية قريب مني الكويت,ar,KW,mobile,local,local-service,seed:templated
+طبيب جلدية في مسقط,ar,OM,desktop,transactional,local-service,seed:templated
+أفضل طبيب جلدية في المنامة,ar,BH,mobile,commercial,local-service,seed:templated
+سباك قريب مني Dubai,ar,AE,desktop,local,mixed-language,seed:templated
+سباك في أبوظبي,ar,AE,mobile,transactional,local-service,seed:templated
+أفضل سباك في الشارقة,ar,AE,desktop,commercial,local-service,seed:templated
+سباك قريب مني عجمان,ar,AE,mobile,local,local-service,seed:templated
+سباك في الرياض,ar,SA,desktop,transactional,local-service,seed:templated
+أفضل سباك في جدة,ar,SA,mobile,commercial,local-service,seed:templated
+سباك قريب مني الدوحة,ar,QA,desktop,local,local-service,seed:templated
+سباك في الكويت,ar,KW,mobile,transactional,local-service,seed:templated
+أفضل سباك في مسقط,ar,OM,desktop,commercial,local-service,seed:templated
+سباك قريب مني المنامة,ar,BH,mobile,local,local-service,seed:templated
+صيانة مكيفات في Dubai,ar,AE,desktop,transactional,mixed-language,seed:templated
+أفضل صيانة مكيفات في أبوظبي,ar,AE,mobile,commercial,local-service,seed:templated
+صيانة مكيفات قريب مني الشارقة,ar,AE,desktop,local,local-service,seed:templated
+صيانة مكيفات في عجمان,ar,AE,mobile,transactional,local-service,seed:templated
+أفضل صيانة مكيفات في الرياض,ar,SA,desktop,commercial,local-service,seed:templated
+صيانة مكيفات قريب مني جدة,ar,SA,mobile,local,local-service,seed:templated
+صيانة مكيفات في الدوحة,ar,QA,desktop,transactional,local-service,seed:templated
+أفضل صيانة مكيفات في الكويت,ar,KW,mobile,commercial,local-service,seed:templated
+صيانة مكيفات قريب مني مسقط,ar,OM,desktop,local,local-service,seed:templated
+صيانة مكيفات في المنامة,ar,BH,mobile,transactional,local-service,seed:templated
+أفضل صيانة سيارات في Dubai,ar,AE,desktop,commercial,mixed-language,seed:templated
+صيانة سيارات قريب مني أبوظبي,ar,AE,mobile,local,local-service,seed:templated
+صيانة سيارات في الشارقة,ar,AE,desktop,transactional,local-service,seed:templated
+أفضل صيانة سيارات في عجمان,ar,AE,mobile,commercial,local-service,seed:templated
+صيانة سيارات قريب مني الرياض,ar,SA,desktop,local,local-service,seed:templated
+صيانة سيارات في جدة,ar,SA,mobile,transactional,local-service,seed:templated
+أفضل صيانة سيارات في الدوحة,ar,QA,desktop,commercial,local-service,seed:templated
+صيانة سيارات قريب مني الكويت,ar,KW,mobile,local,local-service,seed:templated
+صيانة سيارات في مسقط,ar,OM,desktop,transactional,local-service,seed:templated
+أفضل صيانة سيارات في المنامة,ar,BH,mobile,commercial,local-service,seed:templated
+وكيل عقاري قريب مني Dubai,ar,AE,desktop,local,mixed-language,seed:templated
+وكيل عقاري في أبوظبي,ar,AE,mobile,transactional,local-service,seed:templated
+أفضل وكيل عقاري في الشارقة,ar,AE,desktop,commercial,local-service,seed:templated
+وكيل عقاري قريب مني عجمان,ar,AE,mobile,local,local-service,seed:templated
+وكيل عقاري في الرياض,ar,SA,desktop,transactional,local-service,seed:templated
+أفضل وكيل عقاري في جدة,ar,SA,mobile,commercial,local-service,seed:templated
+وكيل عقاري قريب مني الدوحة,ar,QA,desktop,local,local-service,seed:templated
+وكيل عقاري في الكويت,ar,KW,mobile,transactional,local-service,seed:templated
+أفضل وكيل عقاري في مسقط,ar,OM,desktop,commercial,local-service,seed:templated
+وكيل عقاري قريب مني المنامة,ar,BH,mobile,local,local-service,seed:templated
+مكتب محاماة في Dubai,ar,AE,desktop,transactional,mixed-language,seed:templated
+أفضل مكتب محاماة في أبوظبي,ar,AE,mobile,commercial,local-service,seed:templated
+مكتب محاماة قريب مني الشارقة,ar,AE,desktop,local,local-service,seed:templated
+مكتب محاماة في عجمان,ar,AE,mobile,transactional,local-service,seed:templated
+أفضل مكتب محاماة في الرياض,ar,SA,desktop,commercial,local-service,seed:templated
+مكتب محاماة قريب مني جدة,ar,SA,mobile,local,local-service,seed:templated
+مكتب محاماة في الدوحة,ar,QA,desktop,transactional,local-service,seed:templated
+أفضل مكتب محاماة في الكويت,ar,KW,mobile,commercial,local-service,seed:templated
+مكتب محاماة قريب مني مسقط,ar,OM,desktop,local,local-service,seed:templated
+مكتب محاماة في المنامة,ar,BH,mobile,transactional,local-service,seed:templated
+أفضل مكتب محاسبة في Dubai,ar,AE,desktop,commercial,mixed-language,seed:templated
+مكتب محاسبة قريب مني أبوظبي,ar,AE,mobile,local,local-service,seed:templated
+مكتب محاسبة في الشارقة,ar,AE,desktop,transactional,local-service,seed:templated
+أفضل مكتب محاسبة في عجمان,ar,AE,mobile,commercial,local-service,seed:templated
+مكتب محاسبة قريب مني الرياض,ar,SA,desktop,local,local-service,seed:templated
+مكتب محاسبة في جدة,ar,SA,mobile,transactional,local-service,seed:templated
+أفضل مكتب محاسبة في الدوحة,ar,QA,desktop,commercial,local-service,seed:templated
+مكتب محاسبة قريب مني الكويت,ar,KW,mobile,local,local-service,seed:templated
+مكتب محاسبة في مسقط,ar,OM,desktop,transactional,local-service,seed:templated
+أفضل مكتب محاسبة في المنامة,ar,BH,mobile,commercial,local-service,seed:templated
+مصمم داخلي قريب مني Dubai,ar,AE,desktop,local,mixed-language,seed:templated
+مصمم داخلي في أبوظبي,ar,AE,mobile,transactional,local-service,seed:templated
+أفضل مصمم داخلي في الشارقة,ar,AE,desktop,commercial,local-service,seed:templated
+مصمم داخلي قريب مني عجمان,ar,AE,mobile,local,local-service,seed:templated
+مصمم داخلي في الرياض,ar,SA,desktop,transactional,local-service,seed:templated
+أفضل مصمم داخلي في جدة,ar,SA,mobile,commercial,local-service,seed:templated
+مصمم داخلي قريب مني الدوحة,ar,QA,desktop,local,local-service,seed:templated
+مصمم داخلي في الكويت,ar,KW,mobile,transactional,local-service,seed:templated
+أفضل مصمم داخلي في مسقط,ar,OM,desktop,commercial,local-service,seed:templated
+مصمم داخلي قريب مني المنامة,ar,BH,mobile,local,local-service,seed:templated
+مكافحة حشرات في Dubai,ar,AE,desktop,transactional,mixed-language,seed:templated
+أفضل مكافحة حشرات في أبوظبي,ar,AE,mobile,commercial,local-service,seed:templated
+مكافحة حشرات قريب مني الشارقة,ar,AE,desktop,local,local-service,seed:templated
+مكافحة حشرات في عجمان,ar,AE,mobile,transactional,local-service,seed:templated
+أفضل مكافحة حشرات في الرياض,ar,SA,desktop,commercial,local-service,seed:templated
+مكافحة حشرات قريب مني جدة,ar,SA,mobile,local,local-service,seed:templated
+مكافحة حشرات في الدوحة,ar,QA,desktop,transactional,local-service,seed:templated
+أفضل مكافحة حشرات في الكويت,ar,KW,mobile,commercial,local-service,seed:templated
+مكافحة حشرات قريب مني مسقط,ar,OM,desktop,local,local-service,seed:templated
+مكافحة حشرات في المنامة,ar,BH,mobile,transactional,local-service,seed:templated
+أفضل مدرسة خاصة في Dubai,ar,AE,desktop,commercial,mixed-language,seed:templated
+مدرسة خاصة قريب مني أبوظبي,ar,AE,mobile,local,local-service,seed:templated
+مدرسة خاصة في الشارقة,ar,AE,desktop,transactional,local-service,seed:templated
+أفضل مدرسة خاصة في عجمان,ar,AE,mobile,commercial,local-service,seed:templated
+مدرسة خاصة قريب مني الرياض,ar,SA,desktop,local,local-service,seed:templated
+مدرسة خاصة في جدة,ar,SA,mobile,transactional,local-service,seed:templated
+أفضل مدرسة خاصة في الدوحة,ar,QA,desktop,commercial,local-service,seed:templated
+مدرسة خاصة قريب مني الكويت,ar,KW,mobile,local,local-service,seed:templated
+مدرسة خاصة في مسقط,ar,OM,desktop,transactional,local-service,seed:templated
+أفضل مدرسة خاصة في المنامة,ar,BH,mobile,commercial,local-service,seed:templated
+عيادة طبية قريب مني Dubai,ar,AE,desktop,local,mixed-language,seed:templated
+عيادة طبية في أبوظبي,ar,AE,mobile,transactional,local-service,seed:templated
+أفضل عيادة طبية في الشارقة,ar,AE,desktop,commercial,local-service,seed:templated
+عيادة طبية قريب مني عجمان,ar,AE,mobile,local,local-service,seed:templated
+عيادة طبية في الرياض,ar,SA,desktop,transactional,local-service,seed:templated
+أفضل عيادة طبية في جدة,ar,SA,mobile,commercial,local-service,seed:templated
+عيادة طبية قريب مني الدوحة,ar,QA,desktop,local,local-service,seed:templated
+عيادة طبية في الكويت,ar,KW,mobile,transactional,local-service,seed:templated
+أفضل عيادة طبية في مسقط,ar,OM,desktop,commercial,local-service,seed:templated
+عيادة طبية قريب مني المنامة,ar,BH,mobile,local,local-service,seed:templated
+مطعم في Dubai,ar,AE,desktop,transactional,mixed-language,seed:templated
+أفضل مطعم في أبوظبي,ar,AE,mobile,commercial,local-service,seed:templated
+مطعم قريب مني الشارقة,ar,AE,desktop,local,local-service,seed:templated
+مطعم في عجمان,ar,AE,mobile,transactional,local-service,seed:templated
+أفضل مطعم في الرياض,ar,SA,desktop,commercial,local-service,seed:templated
+مطعم قريب مني جدة,ar,SA,mobile,local,local-service,seed:templated
+مطعم في الدوحة,ar,QA,desktop,transactional,local-service,seed:templated
+أفضل مطعم في الكويت,ar,KW,mobile,commercial,local-service,seed:templated
+مطعم قريب مني مسقط,ar,OM,desktop,local,local-service,seed:templated
+مطعم في المنامة,ar,BH,mobile,transactional,local-service,seed:templated
+أفضل فندق في Dubai,ar,AE,desktop,commercial,mixed-language,seed:templated
+فندق قريب مني أبوظبي,ar,AE,mobile,local,local-service,seed:templated
+فندق في الشارقة,ar,AE,desktop,transactional,local-service,seed:templated
+أفضل فندق في عجمان,ar,AE,mobile,commercial,local-service,seed:templated
+فندق قريب مني الرياض,ar,SA,desktop,local,local-service,seed:templated
+فندق في جدة,ar,SA,mobile,transactional,local-service,seed:templated
+أفضل فندق في الدوحة,ar,QA,desktop,commercial,local-service,seed:templated
+فندق قريب مني الكويت,ar,KW,mobile,local,local-service,seed:templated
+فندق في مسقط,ar,OM,desktop,transactional,local-service,seed:templated
+أفضل فندق في المنامة,ar,BH,mobile,commercial,local-service,seed:templated
+نادي رياضي قريب مني Dubai,ar,AE,desktop,local,mixed-language,seed:templated
+نادي رياضي في أبوظبي,ar,AE,mobile,transactional,local-service,seed:templated
+أفضل نادي رياضي في الشارقة,ar,AE,desktop,commercial,local-service,seed:templated
+نادي رياضي قريب مني عجمان,ar,AE,mobile,local,local-service,seed:templated
+نادي رياضي في الرياض,ar,SA,desktop,transactional,local-service,seed:templated
+أفضل نادي رياضي في جدة,ar,SA,mobile,commercial,local-service,seed:templated
+نادي رياضي قريب مني الدوحة,ar,QA,desktop,local,local-service,seed:templated
+نادي رياضي في الكويت,ar,KW,mobile,transactional,local-service,seed:templated
+أفضل نادي رياضي في مسقط,ar,OM,desktop,commercial,local-service,seed:templated
+نادي رياضي قريب مني المنامة,ar,BH,mobile,local,local-service,seed:templated

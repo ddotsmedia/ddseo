@@ -1,0 +1,12 @@
+node_modules
+dist
+.env
+.env.local
+.turbo
+coverage
+*.log
+dump.rdb
+ddseo-sprint1.zip
+.next
+next-env.d.ts
+out

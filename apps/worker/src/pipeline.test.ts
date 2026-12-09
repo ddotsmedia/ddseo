@@ -1,0 +1,101 @@
+import { describe, it, expect, beforeAll, afterAll } from "vitest";
+import pg from "pg";
+import { createOrganisation, withTenant } from "@ddseo/db";
+import { startFixtureSite } from "@ddseo/crawler/testing";
+import { RULESET_VERSION } from "@ddseo/audit-rules";
+import { createProject, createCrawlRun } from "./repo.js";
+import { runCrawlJob } from "./pipeline.js";
+import { crawlQueue, enqueueCrawl, startCrawlWorker, redisConnection } from "./queue.js";
+
+const ready = process.env.DATABASE_URL && process.env.REDIS_URL;
+const d = ready ? describe : describe.skip;
+const guard = { allowLoopbackForTesting: true };
+
+d("thin slice: crawl → finding → action → verified fix (blueprint §13)", () => {
+  const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL });
+  let site: Awaited<ReturnType<typeof startFixtureSite>>;
+  let orgId: string, projectId: string;
+  const q = <T = any>(sql: string, p: unknown[] = []) => withTenant(orgId, async (db) => (await db.query(sql, p)).rows as T[], pool);
+  const newRun = () => withTenant(orgId, (db) => createCrawlRun(db, orgId, projectId, { ruleVersion: RULESET_VERSION, maxPages: 200, maxDepth: 5 }), pool);
+
+  beforeAll(async () => {
+    site = await startFixtureSite();
+    orgId = await createOrganisation("E2E Agency", {}, pool);
+    projectId = await withTenant(orgId, (db) => createProject(db, orgId, "fixture", `${site.origin}/`), pool);
+  });
+  afterAll(async () => { await site.close(); await pool.end(); });
+
+  it("first crawl stores pages, observations and grouped findings", async () => {
+    const run = await newRun();
+    const r = await runCrawlJob(orgId, run, { guard, perHostIntervalMs: 0, pool });
+    expect(r.status).toBe("completed");
+    const [{ n }] = await q("SELECT count(*)::int AS n FROM crawl_pages WHERE crawl_run_id = $1", [run]);
+    expect(n).toBe(r.pages);
+    const rules = (await q("SELECT rule_id FROM findings WHERE project_id = $1", [projectId])).map((x) => x.rule_id);
+    expect(rules).toEqual(expect.arrayContaining(["title-missing", "http-error-status", "schema-json-invalid"]));
+    const failedObs = await q("SELECT count(*)::int AS n FROM observations WHERE status <> 'ok' AND value IS NOT NULL");
+    expect(failedObs[0].n).toBe(0);
+  });
+
+  it("after the fix, a recrawl verifies the action with evidence", async () => {
+    const [f] = await q("SELECT id FROM findings WHERE project_id = $1 AND rule_id = 'title-missing'", [projectId]);
+    const [a] = await q(
+      "INSERT INTO actions (org_id, project_id, finding_id, title, priority_components, priority_score, technical_status) VALUES ($1,$2,$3,'Add title to /no-title','{}',70,'awaiting_verification') RETURNING id",
+      [orgId, projectId, f.id]);
+    site.override("/no-title", `<html><head><title>Now titled</title><link rel="canonical" href="${site.origin}/no-title"></head><body><h1>Fixed</h1></body></html>`);
+    const run2 = await newRun();
+    await runCrawlJob(orgId, run2, { guard, perHostIntervalMs: 0, pool });
+    const [act] = await q("SELECT technical_status FROM actions WHERE id = $1", [a.id]);
+    expect(act.technical_status).toBe("verified");
+    const [fd] = await q("SELECT state FROM findings WHERE id = $1", [f.id]);
+    expect(fd.state).toBe("resolved");
+    const [v] = await q("SELECT passed, evidence FROM validations WHERE action_id = $1", [a.id]);
+    expect(v.passed).toBe(true);
+    expect(v.evidence.rechecked_urls).toContain(`${site.origin}/no-title`);
+  });
+
+  it("an unfixed issue fails verification instead of being marked done", async () => {
+    const [f] = await q("SELECT id FROM findings WHERE project_id = $1 AND rule_id = 'schema-json-invalid'", [projectId]);
+    const [a] = await q("INSERT INTO actions (org_id, project_id, finding_id, title, priority_components, priority_score, technical_status) VALUES ($1,$2,$3,'Fix JSON-LD','{}',50,'awaiting_verification') RETURNING id", [orgId, projectId, f.id]);
+    await runCrawlJob(orgId, await newRun(), { guard, perHostIntervalMs: 0, pool });
+    const [act] = await q("SELECT technical_status FROM actions WHERE id = $1", [a.id]);
+    expect(act.technical_status).toBe("failed_verification");
+  });
+
+  it("a partial crawl never resolves findings it could not recheck", async () => {
+    const [before] = await q("SELECT count(*)::int AS n FROM findings WHERE project_id = $1 AND state = 'open'", [projectId]);
+    const run = await withTenant(orgId, (db) => createCrawlRun(db, orgId, projectId, { ruleVersion: RULESET_VERSION, maxPages: 1, maxDepth: 0 }), pool);
+    await runCrawlJob(orgId, run, { guard, perHostIntervalMs: 0, pool });
+    const [after] = await q("SELECT count(*)::int AS n FROM findings WHERE project_id = $1 AND state IN ('open')", [projectId]);
+    expect(after.n).toBe(before.n);
+  });
+
+  it("an interrupted job resumes from its checkpoint", async () => {
+    const run = await newRun();
+    let n = 0;
+    const r1 = await runCrawlJob(orgId, run, { guard, perHostIntervalMs: 0, concurrency: 1, pool, shouldStop: () => ++n > 8 });
+    expect(r1.status).toBe("interrupted");
+    const r2 = await runCrawlJob(orgId, run, { guard, perHostIntervalMs: 0, concurrency: 1, pool });
+    expect(r2.status).toBe("completed");
+    const [{ dupes }] = await q("SELECT count(*) - count(DISTINCT url) AS dupes FROM crawl_pages WHERE crawl_run_id = $1", [run]);
+    expect(Number(dupes)).toBe(0);
+  });
+
+  it("BullMQ: duplicate submits run once; the job completes", async () => {
+    const queue = crawlQueue();
+    const worker = startCrawlWorker({ guard, perHostIntervalMs: 0, pool });
+    const run = await newRun();
+    const j1 = await enqueueCrawl(queue, { orgId, runId: run });
+    const j2 = await enqueueCrawl(queue, { orgId, runId: run });
+    expect(j1.id).toBe(j2.id);
+    const done = await new Promise<any>((res) => worker.on("completed", (job, r) => job.id === j1.id && res(r)));
+    expect(done.status).toBe("completed");
+    await worker.close(); await queue.obliterate({ force: true }); await queue.close();
+  }, 20_000);
+
+  it("org isolation holds for crawl data", async () => {
+    const other = await createOrganisation("Other", {}, pool);
+    const rows = await withTenant(other, async (db) => (await db.query("SELECT count(*)::int AS n FROM crawl_pages")).rows[0].n, pool);
+    expect(rows).toBe(0);
+  });
+});

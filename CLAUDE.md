@@ -1,0 +1,43 @@
+# DDSEO — rules for every Claude Code session
+
+Product: SEO + AI-search intelligence platform (ddseoddseo.com). Plan: "DDSEO — Build Plan v2" doc. Blueprint: Search Intelligence Platform Blueprint (27 Nov 2026).
+
+## PROJECT RULE 1 — 100% automation, zero questions, until the project is finished
+- Never ask the owner anything. Decide using the plan, docs/RUN.md and this file; record each decision in docs/REQUIREMENTS.md (Decisions).
+- Missing credential or external dependency: skip only that item, log it in docs/BLOCKERS.md, continue with the next task.
+- Work task after task from docs/RUN.md, across sprint boundaries, until every task through S9 is done. Never pause to ask "continue?", never offer options, never wait for review between tasks or sprints.
+- Stop only for: (a) model switch line `NEXT: ...`, (b) `BLOCKED: ...` that blocks every remaining task, (c) context/session limit, (d) project complete (`DONE: all RUN.md tasks complete`). Update docs/PROGRESS.md before any stop.
+- After a stop, the owner types only `continue` (or the printed /model command, then `continue`).
+- The hard rules below still apply.
+
+## PROJECT RULE 2 — minimal Claude tokens across the whole project
+- Read only the files the current task needs; never re-read unchanged files; no repo-wide dumps.
+- Edit with small diffs; never rewrite whole files to change a few lines.
+- Terse output: no summaries of code, no restating tasks, no long explanations. Commit messages one line.
+- Run only the tests for packages you changed; the full suite runs once at sprint end.
+- Reuse existing patterns (repo.ts, pipeline.ts, rules.ts, migrations) instead of inventing new ones.
+- Haiku by default; Sonnet only for tasks marked [S] in docs/RUN.md.
+- No plans or summaries printed before/after tasks; one progress line per task in PROGRESS.md is the only report.
+- Use /compact when context grows; never re-explore the repo after compaction, read PROGRESS.md and the current task only.
+
+## Models
+Haiku: features, rules, tests, migrations, UI. Sonnet: architecture, security/auth, VPS/deploy specs, cryptic failures. Never Opus. State the model at the start of each task.
+
+## Shared VPS safety (srv988590 hosts 30+ live sites) — HARD RULES
+- Only `docker compose -p ddseo ...`. Never: `docker system prune`, `docker * prune`, any `pm2` command, `restart all`, `down` on other projects, edits to other projects' files, nginx restart (reload only after `nginx -t`).
+- Every server-touching change: blast-radius check (ports via ss/pm2/docker/nginx, shared DB/Redis) + preflight.sh before + postcheck.sh after.
+- Deploy only through .github/workflows/deploy.yml (manual, requires Phase 0 audit GO).
+- Destructive commands (rm -rf, git reset --hard, git push --force, git clean) need explicit owner confirmation.
+
+## Engineering rules
+- Test locally first: `docker compose -f infra/compose/docker-compose.dev.yml up -d`, `pnpm build && pnpm db:migrate && pnpm test`.
+- Migrations are additive only (new numbered file in packages/db/migrations). Never edit an applied migration.
+- Every tenant table: `org_id`, RLS policy (0002), composite tenant FK (0004 pattern). Add a negative cross-tenant test for every new table/endpoint.
+- Runtime DB role `ddseo_app` (not owner). Migrations use `ddseo_owner`.
+- Observations: info_class + source + method + status always; non-ok status never carries a value; missing data is never 0.
+- Estimates need `methodology`; AI output is class `generated` and links its evidence.
+- Metrics are versioned (packages/shared/src/metrics.ts); never silently change a definition — bump the version.
+- Provider data obeys `provider_contracts.allowed_outputs`; never expose raw provider rows via export/API.
+- Demo/sample data: `is_demo = true` and a visible "Sample data" badge.
+- A finding is resolved only when every affected URL and every URL its evidence depends on was re-crawled OK.
+- Crawler: never weaken ssrf.ts; `allowLoopbackForTesting` is tests-only.

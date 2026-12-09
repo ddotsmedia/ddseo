@@ -1,0 +1,20 @@
+# Local dev: Postgres + Redis on non-default ports, bound to 127.0.0.1 only.
+name: ddseo-dev
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_PASSWORD: devsuper
+      DDSEO_OWNER_PASSWORD: devowner
+      DDSEO_APP_PASSWORD: devapp
+    ports: ["127.0.0.1:5440:5432"]
+    volumes:
+      - ddseo_dev_pg:/var/lib/postgresql/data
+      - ../scripts/db-init.sh:/docker-entrypoint-initdb.d/10-ddseo.sh:ro
+      - ../../packages/db/sql:/ddseo-sql:ro
+    healthcheck: { test: ["CMD-SHELL", "pg_isready -U postgres"], interval: 5s, retries: 20 }
+  redis:
+    image: redis:7-alpine
+    ports: ["127.0.0.1:6390:6379"]
+volumes:
+  ddseo_dev_pg: {}

@@ -1,0 +1,48 @@
+import { CanActivate, ExecutionContext, ForbiddenException, Inject, Injectable, SetMetadata, UnauthorizedException, createParamDecorator } from "@nestjs/common";
+import { Reflector } from "@nestjs/core";
+import { fromNodeHeaders } from "better-auth/node";
+import { withTenant } from "@ddseo/db";
+import type pg from "pg";
+import type { Auth } from "./auth.js";
+
+export const AUTH = Symbol("AUTH");
+export const PG_POOL = Symbol("PG_POOL");
+export type Role = "owner" | "admin" | "analyst" | "client_viewer";
+export interface TenantCtx { orgId: string; userId: string; role: Role }
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** Valid Better Auth session required; sets req.userId. */
+@Injectable()
+export class AuthGuard implements CanActivate {
+  constructor(@Inject(AUTH) private readonly auth: Auth) {}
+  async canActivate(ctx: ExecutionContext): Promise<boolean> {
+    const req = ctx.switchToHttp().getRequest();
+    const session = await this.auth.api.getSession({ headers: fromNodeHeaders(req.headers) });
+    if (!session) throw new UnauthorizedException();
+    req.userId = session.user.id;
+    return true;
+  }
+}
+
+/** x-org-id is untrusted: membership is looked up inside that org's RLS context, so non-members get no row. */
+@Injectable()
+export class TenantGuard implements CanActivate {
+  constructor(@Inject(PG_POOL) private readonly pool: pg.Pool, @Inject(Reflector) private readonly reflector: Reflector) {}
+  async canActivate(ctx: ExecutionContext): Promise<boolean> {
+    const req = ctx.switchToHttp().getRequest();
+    const orgId = req.headers["x-org-id"];
+    if (typeof orgId !== "string" || !UUID.test(orgId) || !req.userId) throw new ForbiddenException();
+    const { rows } = await withTenant(orgId, (db) => db.query<{ role: Role }>("SELECT role FROM memberships WHERE org_id = $1 AND user_id = $2", [orgId, req.userId]), this.pool);
+    const role = rows[0]?.role;
+    if (!role) throw new ForbiddenException();
+    const allowed = this.reflector.getAllAndOverride<Role[] | undefined>("roles", [ctx.getHandler(), ctx.getClass()]);
+    if (allowed && !allowed.includes(role)) throw new ForbiddenException();
+    req.tenant = { orgId, userId: req.userId, role } satisfies TenantCtx;
+    return true;
+  }
+}
+
+export const Roles = (...roles: Role[]) => SetMetadata("roles", roles);
+export const Tenant = createParamDecorator((_d: unknown, ctx: ExecutionContext): TenantCtx => ctx.switchToHttp().getRequest().tenant);
+export const UserId = createParamDecorator((_d: unknown, ctx: ExecutionContext): string => ctx.switchToHttp().getRequest().userId);

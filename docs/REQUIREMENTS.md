@@ -1,0 +1,38 @@
+# DDSEO requirements log
+Updated at every sprint gate. Owner-confirmed requirements override the blueprint.
+
+| Date | Requirement | Source | Status |
+| --- | --- | --- | --- |
+| 2026-11-27 | Brand DDSEO; domain ddseoddseo.com | Owner | Confirmed; DNS checked in Phase 0 |
+| 2026-11-27 | Development by Claude Code only | Owner | Confirmed |
+| 2026-11-27 | Docker on existing shared VPS; isolated config, containers, networks, storage | Owner | Compose project `ddseo`; go/no-go audit first |
+| 2026-11-27 | Review VPS services, routing, ports and resources before deployment | Owner | docs/vps-audit-spec.md |
+| 2026-11-27 | MVP first, then expand | Owner | Sprints S0–S8 |
+| 2026-11-27 | Real integrations in production; demo data labelled | Owner | `is_demo` + UI badge |
+| 2026-11-27 | Providers, credentials, recurring costs documented | Owner | docs/PROVIDERS.md |
+| 2026-11-27 | Measurement classes, metric definitions, AI protocol, rights rules, 8 acceptance gates | Blueprint §4, §5, §12 | Adopted |
+| 2026-12-01 | 10 product modules: SEO, AEO, GEO, AI Readiness Audit, SXO, Local SEO, Content, Technical Audit, Competitor, Unified Analytics | Owner | Added to plan + RUN.md; Local SEO = new S9; AI Readiness as pass/fail checks, no composite score |
+| 2026-12-01 | Third-party platform intelligence (registry, SERP share, AI citation map, link classification, off-site presence, risk flag); no parasite-SEO publishing | Owner + Google spam policy | Plan §2B; RUN.md S4/S5/S6/S7 |
+| 2026-12-05 | AIO folded into GEO (brand accuracy, best-X-for-Y prompts, cited-passage finder); zero-click exposure; schema completeness; SXO conversion-readiness; ecommerce checks; journey view | Owner | Plan §2C; RUN.md S2–S7 |
+| 2026-12-06 | 7-layer gap fill: keyword mapping/cannibalisation, topic clusters, trends, extra crawl rules, URL Inspection, interstitials, E-E-A-T presence, unlinked mentions, anchor text, reviews, content decay, log files, Clarity, AI Mode, entity recognition, Merchant feed | Owner | Plan §2D; RUN.md S2–S9 |
+| 2026-12-06 | Vocabulary check: reputation view (ORM), paid vs organic overlap, KPI targets + action outcome view, RSS/AMP checks; LSI and SMO not built; ASO deferred; GEO = generative, location = Local SEO | Owner | Plan §2E; RUN.md S2–S7 |
+
+## Decisions
+| Date | Decision | Why |
+| --- | --- | --- |
+| 2026-11-27 | DataForSEO = first licensed data source | Pay-as-you-go, in-product use permitted, covers SERP/Labs/AI/backlinks |
+| 2026-11-27 | Own HTTP crawler (undici + cheerio) instead of Crawlee for HTTP mode | Per-hop SSRF validation at socket level; Crawlee kept as option for render mode |
+| 2026-11-27 | Plain SQL migrations + `pg` (no ORM) | RLS and composite FKs are SQL-native; no binary engine in images |
+| 2026-11-27 | Composite tenant FKs on every tenant relation | FK checks bypass RLS (found by test) |
+| 2026-11-27 | Findings resolve only with full re-check evidence incl. dependent URLs | Partial crawl wrongly resolved link findings (found by test) |
+| 2026-11-27 | Benchmark CSVs seeded from templates (300 kw, 60 prompts, 30 domains), marked draft | Owner data not supplied; rows tagged seed:templated; owner reviews before use |
+| 2026-11-27 | Benchmark domains are unverified well-known UAE/GCC brands | Reachability and owner approval pending; small-domain entries missing (see BLOCKERS) |
+| 2026-11-27 | Better Auth owns identity tables (session/account/verification/twoFactor) with users shared via modelName; its organization plugin NOT used | Tenancy stays in memberships + RLS (one source of truth) |
+| 2026-11-27 | Tenant guard reads untrusted x-org-id and checks membership inside that org RLS context | Non-members get zero rows -> 403; no RLS bypass needed |
+| 2026-11-27 | Read-only policies keyed on app.user_id let a user list own orgs/memberships without tenant context | Avoids SECURITY DEFINER/BYPASSRLS; write paths unchanged |
+| 2026-11-27 | API never sets findings to resolved; only the worker does, from re-crawl evidence | Enforces "resolved only when every affected + dependent URL re-crawled OK" |
+| 2026-11-27 | Action priority derived from finding (severity->urgency, affected/100->scope, detection_confidence, effort s/m/l); businessRelevance defaults 0.5 and is flagged in priority_components.defaulted | Estimate, not measured; PRIORITY_VERSION stored with components |
+| 2026-11-27 | request-verification = status awaiting_verification + queued re-crawl of the project (needs a linked finding); restores prior status if enqueue fails | Worker already writes validations on run completion |
+| 2026-11-27 | API enqueues to BullMQ queue ddseo-crawl directly (duplicate of worker contract, jobId crawl-<runId>) | apps/worker is not importable as a library |
+| 2026-12-09 | apps/web: no standalone output for now | Windows build hits EPERM on standalone symlinks; re-add in Dockerfile task (Linux) | Haiku S2 scaffold
+| 2026-12-09 | apps/web uses hand-styled components, not shadcn CLI | CLI is interactive; components added as needed | Haiku S2 scaffold

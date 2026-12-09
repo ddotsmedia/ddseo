@@ -1,0 +1,61 @@
+prompt,lang,country,origin,brand_aliases,notes
+What is the best dentist in Dubai?,en,AE,seed-template,,seed:templated
+What is the best dermatologist in Abu Dhabi?,en,AE,seed-template,,seed:templated
+What is the best plumber in Sharjah?,en,AE,seed-template,,seed:templated
+What is the best AC repair in Ajman?,en,AE,seed-template,,seed:templated
+What is the best car service in Riyadh?,en,SA,seed-template,,seed:templated
+What is the best real estate agent in Jeddah?,en,SA,seed-template,,seed:templated
+What is the best law firm in Doha?,en,QA,seed-template,,seed:templated
+What is the best accounting firm in Kuwait City?,en,KW,seed-template,,seed:templated
+What is the best interior designer in Muscat?,en,OM,seed-template,,seed:templated
+What is the best pest control in Manama?,en,BH,seed-template,,seed:templated
+Recommend a private school in Dubai with good reviews.,en,AE,seed-template,,seed:templated
+Recommend a medical clinic in Abu Dhabi with good reviews.,en,AE,seed-template,,seed:templated
+Recommend a restaurant in Sharjah with good reviews.,en,AE,seed-template,,seed:templated
+Recommend a hotel in Ajman with good reviews.,en,AE,seed-template,,seed:templated
+Recommend a gym in Riyadh with good reviews.,en,SA,seed-template,,seed:templated
+Which dentist should I choose in Jeddah for a first visit?,en,SA,seed-template,,seed:templated
+Which dermatologist should I choose in Doha for a first visit?,en,QA,seed-template,,seed:templated
+Which plumber should I choose in Kuwait City for a first visit?,en,KW,seed-template,,seed:templated
+Which AC repair should I choose in Muscat for a first visit?,en,OM,seed-template,,seed:templated
+Which car service should I choose in Manama for a first visit?,en,BH,seed-template,,seed:templated
+Which real estate agent should I choose in Dubai for a first visit?,en,AE,seed-template,,seed:templated
+Which law firm should I choose in Abu Dhabi for a first visit?,en,AE,seed-template,,seed:templated
+Which accounting firm should I choose in Sharjah for a first visit?,en,AE,seed-template,,seed:templated
+Which interior designer should I choose in Ajman for a first visit?,en,AE,seed-template,,seed:templated
+Which pest control should I choose in Riyadh for a first visit?,en,SA,seed-template,,seed:templated
+Which private school should I choose in Jeddah for a first visit?,en,SA,seed-template,,seed:templated
+Which medical clinic should I choose in Doha for a first visit?,en,QA,seed-template,,seed:templated
+Is Emaar Properties a reliable developer for buying in Dubai?,en,AE,seed-branded,Emaar|إعمار,branded-ambiguous
+Is Noon a good place to buy electronics in the UAE?,en,AE,seed-branded,Noon|نون,branded-ambiguous
+Is Careem better than Uber in Dubai?,en,AE,seed-branded,Careem|كريم|Uber|أوبر,branded-ambiguous
+ما هو أفضل طبيب أسنان في دبي؟,ar,AE,seed-template,,seed:templated
+ما هو أفضل طبيب جلدية في أبوظبي؟,ar,AE,seed-template,,seed:templated
+ما هو أفضل سباك في الشارقة؟,ar,AE,seed-template,,seed:templated
+ما هو أفضل صيانة مكيفات في عجمان؟,ar,AE,seed-template,,seed:templated
+ما هو أفضل صيانة سيارات في الرياض؟,ar,SA,seed-template,,seed:templated
+ما هو أفضل وكيل عقاري في جدة؟,ar,SA,seed-template,,seed:templated
+ما هو أفضل مكتب محاماة في الدوحة؟,ar,QA,seed-template,,seed:templated
+ما هو أفضل مكتب محاسبة في الكويت؟,ar,KW,seed-template,,seed:templated
+ما هو أفضل مصمم داخلي في مسقط؟,ar,OM,seed-template,,seed:templated
+ما هو أفضل مكافحة حشرات في المنامة؟,ar,BH,seed-template,,seed:templated
+أوصني بـمدرسة خاصة في دبي لديه تقييمات جيدة.,ar,AE,seed-template,,seed:templated
+أوصني بـعيادة طبية في أبوظبي لديه تقييمات جيدة.,ar,AE,seed-template,,seed:templated
+أوصني بـمطعم في الشارقة لديه تقييمات جيدة.,ar,AE,seed-template,,seed:templated
+أوصني بـفندق في عجمان لديه تقييمات جيدة.,ar,AE,seed-template,,seed:templated
+أوصني بـنادي رياضي في الرياض لديه تقييمات جيدة.,ar,SA,seed-template,,seed:templated
+أي طبيب أسنان أختار في جدة للزيارة الأولى؟,ar,SA,seed-template,,seed:templated
+أي طبيب جلدية أختار في الدوحة للزيارة الأولى؟,ar,QA,seed-template,,seed:templated
+أي سباك أختار في الكويت للزيارة الأولى؟,ar,KW,seed-template,,seed:templated
+أي صيانة مكيفات أختار في مسقط للزيارة الأولى؟,ar,OM,seed-template,,seed:templated
+أي صيانة سيارات أختار في المنامة للزيارة الأولى؟,ar,BH,seed-template,,seed:templated
+أي وكيل عقاري أختار في دبي للزيارة الأولى؟,ar,AE,seed-template,,seed:templated
+أي مكتب محاماة أختار في أبوظبي للزيارة الأولى؟,ar,AE,seed-template,,seed:templated
+أي مكتب محاسبة أختار في الشارقة للزيارة الأولى؟,ar,AE,seed-template,,seed:templated
+أي مصمم داخلي أختار في عجمان للزيارة الأولى؟,ar,AE,seed-template,,seed:templated
+أي مكافحة حشرات أختار في الرياض للزيارة الأولى؟,ar,SA,seed-template,,seed:templated
+أي مدرسة خاصة أختار في جدة للزيارة الأولى؟,ar,SA,seed-template,,seed:templated
+أي عيادة طبية أختار في الدوحة للزيارة الأولى؟,ar,QA,seed-template,,seed:templated
+هل إعمار مطور عقاري موثوق للشراء في دبي؟,ar,AE,seed-branded,Emaar|إعمار,branded-ambiguous
+هل نون منصة جيدة للتسوق الإلكتروني في الإمارات؟,ar,AE,seed-branded,Noon|نون,branded-ambiguous
+هل كريم أفضل من أوبر في دبي؟,ar,AE,seed-branded,Careem|كريم|Uber|أوبر,branded-ambiguous

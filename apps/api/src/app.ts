@@ -1,0 +1,32 @@
+import "reflect-metadata";
+import { Module, type DynamicModule } from "@nestjs/common";
+import { NestFactory } from "@nestjs/core";
+import type { NestExpressApplication } from "@nestjs/platform-express";
+import { toNodeHandler } from "better-auth/node";
+import express from "express";
+import type pg from "pg";
+import { createAuth, type Auth } from "./auth.js";
+import { HealthController, OrgsController, ProjectsController } from "./controllers.js";
+import { BullCrawlQueue, CRAWL_QUEUE, type CrawlQueue } from "./queue.js";
+import { AUTH, AuthGuard, PG_POOL, TenantGuard } from "./tenant.js";
+import { WorkController } from "./work.controller.js";
+
+@Module({})
+class AppModule {
+  static forPool(pool: pg.Pool, auth: Auth, queue: CrawlQueue): DynamicModule {
+    return {
+      module: AppModule,
+      controllers: [HealthController, OrgsController, ProjectsController, WorkController],
+      providers: [{ provide: PG_POOL, useValue: pool }, { provide: AUTH, useValue: auth }, { provide: CRAWL_QUEUE, useValue: queue }, AuthGuard, TenantGuard],
+    };
+  }
+}
+
+/** Better Auth owns /api/auth/*; it must see the raw body, so mount it before express.json(). */
+export async function createApp(pool: pg.Pool, opts: { queue?: CrawlQueue } = {}): Promise<NestExpressApplication> {
+  const auth = createAuth(pool);
+  const app = await NestFactory.create<NestExpressApplication>(AppModule.forPool(pool, auth, opts.queue ?? new BullCrawlQueue()), { bodyParser: false, logger: ["error", "warn"] });
+  app.use("/api/auth", toNodeHandler(auth));
+  app.use(express.json({ limit: "256kb" }));
+  return app;
+}

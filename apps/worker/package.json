@@ -1,0 +1,27 @@
+{
+  "name": "@ddseo/worker",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "main": "dist/main.js",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run --passWithNoTests",
+    "start": "node dist/main.js",
+    "crawl": "node dist/cli.js"
+  },
+  "dependencies": {
+    "@ddseo/shared": "workspace:*",
+    "@ddseo/db": "workspace:*",
+    "@ddseo/crawler": "workspace:*",
+    "@ddseo/audit-rules": "workspace:*",
+    "bullmq": "^5.60.0",
+    "ioredis": "^5.6.0",
+    "pg": "^8.16.0",
+    "@ddseo/providers": "workspace:*"
+  },
+  "files": [
+    "dist"
+  ]
+}

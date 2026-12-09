@@ -1,0 +1,45 @@
+{
+  "nav": {
+    "overview": "Overview",
+    "siteHealth": "Site Health",
+    "actions": "Actions",
+    "signIn": "Sign in",
+    "geoTooltip": "GEO = Generative Engine Optimisation"
+  },
+  "common": {
+    "sampleData": "Sample data",
+    "empty": "No data yet.",
+    "apiUnavailable": "The API is unavailable. Try again shortly."
+  },
+  "overview": {
+    "title": "Overview",
+    "body": "Overview dashboard arrives in S3."
+  },
+  "signIn": {
+    "title": "Sign in",
+    "email": "Email",
+    "password": "Password",
+    "submit": "Sign in",
+    "failed": "Sign-in failed. Check your details."
+  },
+  "siteHealth": {
+    "title": "Site Health",
+    "status": "Status",
+    "severity": "Severity",
+    "url": "URL",
+    "finding": "Finding"
+  },
+  "findingDetail": {
+    "title": "Finding detail",
+    "evidence": "Evidence",
+    "affectedUrls": "Affected URLs",
+    "infoClass": "Info class",
+    "status": "Status"
+  },
+  "actions": {
+    "title": "Actions",
+    "priority": "Priority",
+    "status": "Status",
+    "assignee": "Assignee"
+  }
+}

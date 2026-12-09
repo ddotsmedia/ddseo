@@ -1,0 +1,68 @@
+import { BadRequestException, Body, Controller, Get, Inject, Post, UseGuards } from "@nestjs/common";
+import { createOrganisation, withTenant } from "@ddseo/db";
+import type pg from "pg";
+import { AuthGuard, PG_POOL, Roles, Tenant, TenantGuard, UserId, type TenantCtx } from "./tenant.js";
+
+@Controller("api/health")
+export class HealthController {
+  constructor(@Inject(PG_POOL) private readonly pool: pg.Pool) {}
+  @Get()
+  async health() {
+    await this.pool.query("SELECT 1");
+    return { ok: true };
+  }
+}
+
+@Controller("api/orgs")
+@UseGuards(AuthGuard)
+export class OrgsController {
+  constructor(@Inject(PG_POOL) private readonly pool: pg.Pool) {}
+
+  /** Lists only the caller's orgs, via the user-scoped read policies (no tenant context needed). */
+  @Get()
+  async list(@UserId() userId: string) {
+    const c = await this.pool.connect();
+    try {
+      await c.query("BEGIN");
+      await c.query("SELECT set_config('app.user_id', $1, true)", [userId]);
+      const { rows } = await c.query("SELECT o.id, o.name, m.role FROM memberships m JOIN organisations o ON o.id = m.org_id WHERE m.user_id = $1 ORDER BY o.created_at", [userId]);
+      await c.query("COMMIT");
+      return rows;
+    } catch (e) {
+      await c.query("ROLLBACK").catch(() => {});
+      throw e;
+    } finally {
+      c.release();
+    }
+  }
+
+  @Post()
+  async create(@UserId() userId: string, @Body() body: { name?: string }) {
+    const name = body?.name?.trim();
+    if (!name || name.length > 120) throw new BadRequestException("name required (max 120 chars)");
+    const id = await createOrganisation(name, {}, this.pool);
+    await withTenant(id, (db) => db.query("INSERT INTO memberships (org_id, user_id, role) VALUES ($1,$2,'owner')", [id, userId]), this.pool);
+    return { id, name, role: "owner" };
+  }
+}
+
+@Controller("api/projects")
+@UseGuards(AuthGuard, TenantGuard)
+export class ProjectsController {
+  constructor(@Inject(PG_POOL) private readonly pool: pg.Pool) {}
+
+  @Get()
+  list(@Tenant() t: TenantCtx) {
+    return withTenant(t.orgId, async (db) => (await db.query("SELECT id, name, root_url, is_demo, created_at FROM projects ORDER BY created_at")).rows, this.pool);
+  }
+
+  @Post()
+  @Roles("owner", "admin", "analyst")
+  async create(@Tenant() t: TenantCtx, @Body() body: { name?: string; rootUrl?: string }) {
+    const name = body?.name?.trim();
+    let url: URL;
+    try { url = new URL(body?.rootUrl ?? ""); } catch { throw new BadRequestException("rootUrl must be a valid http(s) URL"); }
+    if (!name || !/^https?:$/.test(url.protocol)) throw new BadRequestException("name and http(s) rootUrl required");
+    return withTenant(t.orgId, async (db) => (await db.query("INSERT INTO projects (org_id, name, root_url) VALUES ($1,$2,$3) RETURNING id, name, root_url", [t.orgId, name, url.href])).rows[0], this.pool);
+  }
+}

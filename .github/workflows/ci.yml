@@ -1,0 +1,38 @@
+name: ci
+on:
+  push: { branches: [main] }
+  pull_request:
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env: { POSTGRES_PASSWORD: ci }
+        ports: ["5440:5432"]
+        options: --health-cmd "pg_isready -U postgres" --health-interval 5s --health-retries 20
+      redis:
+        image: redis:7-alpine
+        ports: ["6390:6379"]
+    env:
+      DATABASE_URL: postgres://ddseo_app:devapp@localhost:5440/ddseo
+      DB_OWNER_URL: postgres://ddseo_owner:devowner@localhost:5440/ddseo
+      REDIS_URL: redis://localhost:6390
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - name: DB roles + database
+        env: { PGPASSWORD: ci }
+        run: |
+          psql -h localhost -p 5440 -U postgres -v owner_pw=devowner -v app_pw=devapp -f packages/db/sql/00_roles.sql
+          psql -h localhost -p 5440 -U postgres -c "CREATE DATABASE ddseo OWNER ddseo_owner"
+          psql -h localhost -p 5440 -U postgres -d ddseo -c "CREATE EXTENSION IF NOT EXISTS pgcrypto"
+      - run: pnpm build
+      - run: pnpm db:migrate
+      - run: pnpm typecheck
+      - run: pnpm test
+      - name: Build worker image (no push)
+        run: docker build -f infra/docker/Dockerfile.worker -t ddseo-worker:ci .
