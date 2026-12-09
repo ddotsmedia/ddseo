@@ -109,7 +109,6 @@ Owner saw only "Choose a project to see its overview." Make the local app a usab
 - Copilot and Meta AI surfaces only if a provider supports them; otherwise log in BLOCKERS.
 
 ## S6 Paid beta
-- Stripe UAE plans AED 199/599/1,499 + metered overage, idempotent webhooks.
 - Unified Analytics dashboard (search, AI traffic, leads, revenue).
 - Unified Analytics journey view: found (AEO) → cited (GEO) → visited → chosen; per-stage metric + source, no combined score.
 - Microsoft Clarity connector (customer token): daily snapshot job (limit 10 req/project/day, last 1-3 days) → SXO behaviour metrics.
@@ -119,6 +118,14 @@ Owner saw only "Choose a project to see its overview." Make the local app a usab
 - All 8 acceptance suites in tests/acceptance green.
 - Dashboard adds: AI conversions, rolling 28-day mention/citation view, foundations-first roadmap, technical checklist (critical/high/medium, exportable), five-pillar client report, monthly summary (Haiku; every claim links to its metric).
 - Free AI visibility check (5 prompts × 2 surfaces) + public tool comparison page.
+- Public signup: email + verified email (Resend), Cloudflare Turnstile on signup, one licence per email and company domain; Google sign-in when OAuth keys exist.
+- Launch = free licence keys, no payments (owner 2026-12-09). Owner admin generates keys (format DDSEO-XXXX-XXXX-XXXX, stored hashed, single-use, optional email/domain binding, batch create + CSV export). Signup requires a valid key; redeeming gives Growth features for 90 days from redemption.
+- Licence limits per month (cost guard): 3 projects, 2,000 crawled pages, 300 tracked keywords, 50 AI prompts, provider spend cap AED 60/month via budget ledger; banner with days left; emails at redemption, day 75, day 88, expiry.
+- Expiry: workspace read-only (data kept 30 days, then deleted with notice), "Request renewal" button notifies owner; owner can extend/revoke/suspend from admin.
+- Stripe Checkout/Portal (AED 199/599/1,499) = deferred to P2 after launch; keep plan/limits model so billing plugs in later.
+- Free forever (lead gen, no login): 50-page audit + free AI visibility check, rate-limited per IP/domain, result page with "Request a free licence key" (form → owner admin queue).
+- Legal + trust pages: Terms, Privacy (UAE PDPL), Refund, Data retention, Methodology; company = Ddotsmedia Technologies LLC; cookie notice only if analytics cookies used.
+- Admin: owner-only page with licence keys (create/revoke/extend), signups, active licences, provider spend per workspace, suspend.
 
 ## S7 Backlinks + content (Haiku)
 - SEO Intelligence backlinks: DataForSEO Backlinks — new/lost, referring domains, overlap, link gaps (Competitor Intelligence).

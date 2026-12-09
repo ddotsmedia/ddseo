@@ -43,3 +43,23 @@ export class BullCollectQueue implements CollectQueue, OnApplicationShutdown {
     await this.q.close();
   }
 }
+
+export interface RankJobData { orgId: string; projectId: string }
+export interface RankQueue { enqueue(data: RankJobData): Promise<void> }
+export const RANK_QUEUE = Symbol("RANK_QUEUE");
+
+/** Same queue name as apps/worker/src/queue.ts. One job per project per UTC day, so repeat clicks cannot multiply provider spend. */
+export class BullRankQueue implements RankQueue, OnApplicationShutdown {
+  private readonly q: Queue<RankJobData>;
+  constructor(url = process.env.REDIS_URL ?? "redis://localhost:6379") {
+    const u = new URL(url);
+    this.q = new Queue<RankJobData>("ddseo-rank", {
+      connection: { host: u.hostname, port: Number(u.port || 6379), password: u.password || undefined, maxRetriesPerRequest: null },
+      defaultJobOptions: { attempts: 2, backoff: { type: "exponential", delay: 60_000 }, removeOnComplete: 1000, removeOnFail: 5000 },
+    });
+  }
+  async enqueue(data: RankJobData): Promise<void> {
+    await this.q.add("rank", data, { jobId: `rank-${data.projectId}-${new Date().toISOString().slice(0, 10)}` });
+  }
+  async onApplicationShutdown(): Promise<void> { await this.q.close(); }
+}

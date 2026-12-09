@@ -4,7 +4,7 @@ Product: SEO + AI-search intelligence platform (ddseoddseo.com). Plan: "DDSEO â€
 
 ## PROJECT RULE 1 â€” 100% automation, zero questions, until the project is finished
 - Never ask the owner anything. Decide using the plan, docs/RUN.md and this file; record each decision in docs/REQUIREMENTS.md (Decisions).
-- Missing credential or external dependency: skip only that item, log it in docs/BLOCKERS.md, continue with the next task.
+- Missing credential or external dependency (DataForSEO, Google, Bing, PSI, Resend, R2, Stripe, LLM keys): never stop and never ask. Build against injected fakes/recorded fixtures like the Google work, log the missing key once in docs/BLOCKERS.md, continue with the next task. PDF: render with Playwright (already installed).
 - Work task after task from docs/RUN.md, across sprint boundaries, until every task through S9 is done. Never pause to ask "continue?", never offer options, never wait for review between tasks or sprints.
 - Never stop for a model switch: run [S] tasks by delegating to the `ddseo-sonnet` subagent (Task tool), then continue in the main session.
 - Stop only for: (a) `BLOCKED: ...` that blocks every remaining task, (b) context/session limit, (c) project complete (`DONE: all RUN.md tasks complete`). Update docs/PROGRESS.md before any stop.

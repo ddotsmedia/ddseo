@@ -1,6 +1,7 @@
 import { Queue, Worker, type ConnectionOptions } from "bullmq";
 import { runCrawlJob, type RunOptions } from "./pipeline.js";
 import { collectGoogle, type CollectDeps } from "./collect.js";
+import { trackRanks, type RankDeps } from "./rank.js";
 
 export const CRAWL_QUEUE = "ddseo-crawl";
 export interface CrawlJobData { orgId: string; runId: string }
@@ -40,4 +41,12 @@ export function startCollectWorker(deps: CollectDeps, connection = redisConnecti
     concurrency: Number(process.env.COLLECT_JOBS_CONCURRENCY ?? 1),
     lockDuration: 120_000,
   });
+}
+
+export const RANK_QUEUE = "ddseo-rank";
+export interface RankJobData { orgId: string; projectId: string }
+
+/** Rank tracking for one project per job (DataForSEO). Spend is capped per run by deps.maxUsd. */
+export function startRankWorker(deps: RankDeps, connection = redisConnection()) {
+  return new Worker<RankJobData>(RANK_QUEUE, async (job) => trackRanks(job.data.orgId, job.data.projectId, deps), { connection, concurrency: 1, lockDuration: 300_000 });
 }

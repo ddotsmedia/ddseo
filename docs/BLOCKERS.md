@@ -22,3 +22,4 @@
 - backup.sh R2 upload unverified: needs R2_* creds and aws cli on host; install cron only after first deploy (audit GO).
 - Bing Webmaster collector not wired end-to-end: provider (packages/providers/bing.ts) is built and tested with injected fetch; needs a Bing Webmaster API key stored per project (sealed like Google tokens) and a connector UI. Needs owner key.
 - IndexNow: pings run only when INDEXNOW_KEY is set and the site hosts https://<host>/<key>.txt (owner action).
+- S4 live verification: DataForSEO SERP/Labs/Trends need DFS_LOGIN + DFS_PASSWORD. Built against injected fetch only. Remaining S4 items needing the provider: Labs question research, PAA/featured snippet/AI Overview visibility, zero-click exposure, search trends. Keyword→URL mapping, GSC query×page (cannibalisation input) and content-decay inputs need new GSC collectors (query×page, monthly page history) — helpers are ready.

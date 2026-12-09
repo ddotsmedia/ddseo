@@ -1,4 +1,6 @@
-import { startCollectWorker, startCrawlWorker } from "./queue.js";
+import { startCollectWorker, startCrawlWorker, startRankWorker } from "./queue.js";
+import { DataForSeoSerp } from "@ddseo/providers";
+import { storageFromEnv } from "./config.js";
 import { googleConfigFromEnv } from "@ddseo/providers";
 import { encKeyFromEnv } from "@ddseo/shared";
 import { closePool } from "@ddseo/db";
@@ -14,8 +16,12 @@ const googleCfg = googleConfigFromEnv();
 const collector = googleCfg && process.env.TOKEN_ENC_KEY ? startCollectWorker({ cfg: googleCfg, key: encKeyFromEnv() }) : null;
 if (!collector) console.warn(JSON.stringify({ level: "warn", msg: "collect.disabled", reason: "GOOGLE_CLIENT_ID/SECRET/REDIRECT_URI or TOKEN_ENC_KEY not set" }));
 collector?.on("failed", (job, e) => console.error(JSON.stringify({ level: "error", msg: "collect.failed", job: job?.id, err: e.message })));
-console.log(JSON.stringify({ level: "info", msg: "worker.started", role, collect: !!collector }));
+const { DFS_LOGIN, DFS_PASSWORD } = process.env;
+const ranker = DFS_LOGIN && DFS_PASSWORD ? startRankWorker({ serp: new DataForSeoSerp({ login: DFS_LOGIN, password: DFS_PASSWORD }), storage: storageFromEnv(), maxUsd: Number(process.env.RANK_MAX_USD_PER_RUN ?? 1) }) : null;
+if (!ranker) console.warn(JSON.stringify({ level: "warn", msg: "rank.disabled", reason: "DFS_LOGIN/DFS_PASSWORD not set" }));
+ranker?.on("failed", (job, e) => console.error(JSON.stringify({ level: "error", msg: "rank.failed", job: job?.id, err: e.message })));
+console.log(JSON.stringify({ level: "info", msg: "worker.started", role, collect: !!collector, rank: !!ranker }));
 
-const shutdown = async () => { await worker.close(); await collector?.close(); await closePool(); process.exit(0); };
+const shutdown = async () => { await worker.close(); await collector?.close(); await ranker?.close(); await closePool(); process.exit(0); };
 process.on("SIGTERM", shutdown);
 process.on("SIGINT", shutdown);

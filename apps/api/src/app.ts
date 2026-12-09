@@ -13,22 +13,24 @@ import { AUTH, AuthGuard, PG_POOL, TenantGuard } from "./tenant.js";
 import { WorkController } from "./work.controller.js";
 import { OverviewController } from "./overview.controller.js";
 import { SetupController } from "./setup.controller.js";
+import { KeywordsController } from "./keywords.controller.js";
+import { BullRankQueue, RANK_QUEUE, type RankQueue } from "./queue.js";
 
 @Module({})
 class AppModule {
-  static forPool(pool: pg.Pool, auth: Auth, queue: CrawlQueue, google: GoogleDeps, collectQueue: CollectQueue): DynamicModule {
+  static forPool(pool: pg.Pool, auth: Auth, queue: CrawlQueue, google: GoogleDeps, collectQueue: CollectQueue, rankQueue: RankQueue): DynamicModule {
     return {
       module: AppModule,
-      controllers: [HealthController, OrgsController, ProjectsController, WorkController, ConnectorsController, OverviewController, SetupController],
-      providers: [{ provide: PG_POOL, useValue: pool }, { provide: AUTH, useValue: auth }, { provide: CRAWL_QUEUE, useValue: queue }, { provide: GOOGLE, useValue: google }, { provide: COLLECT_QUEUE, useValue: collectQueue }, AuthGuard, TenantGuard],
+      controllers: [HealthController, OrgsController, ProjectsController, WorkController, ConnectorsController, OverviewController, SetupController, KeywordsController],
+      providers: [{ provide: PG_POOL, useValue: pool }, { provide: AUTH, useValue: auth }, { provide: CRAWL_QUEUE, useValue: queue }, { provide: GOOGLE, useValue: google }, { provide: COLLECT_QUEUE, useValue: collectQueue }, { provide: RANK_QUEUE, useValue: rankQueue }, AuthGuard, TenantGuard],
     };
   }
 }
 
 /** Better Auth owns /api/auth/*; it must see the raw body, so mount it before express.json(). */
-export async function createApp(pool: pg.Pool, opts: { queue?: CrawlQueue; google?: GoogleDeps; collectQueue?: CollectQueue } = {}): Promise<NestExpressApplication> {
+export async function createApp(pool: pg.Pool, opts: { queue?: CrawlQueue; google?: GoogleDeps; collectQueue?: CollectQueue; rankQueue?: RankQueue } = {}): Promise<NestExpressApplication> {
   const auth = createAuth(pool);
-  const app = await NestFactory.create<NestExpressApplication>(AppModule.forPool(pool, auth, opts.queue ?? new BullCrawlQueue(), opts.google ?? defaultGoogleDeps(), opts.collectQueue ?? new BullCollectQueue()), { bodyParser: false, logger: ["error", "warn"] });
+  const app = await NestFactory.create<NestExpressApplication>(AppModule.forPool(pool, auth, opts.queue ?? new BullCrawlQueue(), opts.google ?? defaultGoogleDeps(), opts.collectQueue ?? new BullCollectQueue(), opts.rankQueue ?? new BullRankQueue()), { bodyParser: false, logger: ["error", "warn"] });
   app.use("/api/auth", toNodeHandler(auth));
   app.use(express.json({ limit: "256kb" }));
   return app;
