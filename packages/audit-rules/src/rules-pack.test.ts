@@ -37,4 +37,37 @@ describe("S2 rule pack (synthetic pages)", () => {
     const start = page("https://x.com/", { depth: 0 });
     expect(hits([start], ["https://x.com/"], "orphan-in-sitemap")).toEqual([]);
   });
+
+  it("redirect-loop fires on a chain that revisits a URL", () => {
+    const loop = page("https://x.com/l", { redirectChain: ["https://x.com/m", "https://x.com/l"], finalUrl: "https://x.com/l" });
+    const ok = page("https://x.com/o", { redirectChain: ["https://x.com/p"] });
+    expect(hits([loop, ok], [], "redirect-loop")).toEqual(["https://x.com/l"]);
+  });
+
+  it("sitemap-url-not-200 fires on sitemap URLs that redirect or error", () => {
+    const pages = [page("https://x.com/r", { statusCode: 301 }), page("https://x.com/ok")];
+    expect(hits(pages, ["https://x.com/r", "https://x.com/ok"], "sitemap-url-not-200")).toEqual(["https://x.com/r"]);
+  });
+
+  it("sitemap-url-noncanonical fires when canonical differs from the URL", () => {
+    const pages = [page("https://x.com/a", { canonical: "https://x.com/b" }), page("https://x.com/b")];
+    expect(hits(pages, ["https://x.com/a", "https://x.com/b"], "sitemap-url-noncanonical")).toEqual(["https://x.com/a"]);
+  });
+
+  it("hreflang-invalid-code accepts BCP 47 forms and rejects junk", () => {
+    const ok = page("https://x.com/a", { hreflang: [{ lang: "en-ae", href: "https://x.com/a" }, { lang: "x-default", href: "https://x.com/a" }, { lang: "ar", href: "https://x.com/b" }] });
+    const bad = page("https://x.com/b", { hreflang: [{ lang: "english", href: "https://x.com/b" }] });
+    expect(hits([ok, bad], [], "hreflang-invalid-code")).toEqual(["https://x.com/b"]);
+  });
+
+  it("hreflang-self-reference-missing fires when a set omits the page itself", () => {
+    const pages = [page("https://x.com/a", { hreflang: [{ lang: "ar", href: "https://x.com/b" }] }), page("https://x.com/b", { hreflang: [{ lang: "en", href: "https://x.com/b" }] })];
+    expect(hits(pages, [], "hreflang-self-reference-missing")).toEqual(["https://x.com/a"]);
+  });
+
+  it("hreflang-target-not-ok fires when an alternate is noindex or non-200", () => {
+    const a = page("https://x.com/a", { hreflang: [{ lang: "ar", href: "https://x.com/b" }] });
+    const b = page("https://x.com/b", { statusCode: 404, metaRobots: null });
+    expect(hits([a, b], [], "hreflang-target-not-ok")).toEqual(["https://x.com/a"]);
+  });
 });

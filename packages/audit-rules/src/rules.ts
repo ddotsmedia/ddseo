@@ -145,4 +145,48 @@ export const RULES: Rule[] = [
         .map((p) => ({ url: p.url }));
     },
   },
+  {
+    id: "redirect-loop", version: 1, severity: "high", confidence: 1, title: "Redirect loops",
+    recommendation: "Remove the circular redirect so the URL resolves to one final page.",
+    check: (ctx) => [...ctx.pages.values()].filter((p) => new Set(p.redirectChain).size < p.redirectChain.length || p.redirectChain.includes(p.url))
+      .map((p) => ({ url: p.url, detail: { hops: p.redirectChain } })),
+  },
+  {
+    id: "sitemap-url-not-200", version: 1, severity: "medium", confidence: 1, title: "Sitemap URLs that do not return 200",
+    recommendation: "List only URLs that return 200 directly, not redirects or errors.",
+    check: (ctx) => [...ctx.sitemapUrls].map((u) => ctx.pages.get(u)).filter((p): p is PageRecord => !!p && p.fetchStatus === "ok" && (p.statusCode ?? 0) !== 200)
+      .map((p) => ({ url: p.url, detail: { status: p.statusCode } })),
+  },
+  {
+    id: "sitemap-url-noncanonical", version: 1, severity: "low", confidence: 0.9, title: "Sitemap URLs whose canonical points elsewhere",
+    recommendation: "List only the canonical URL of each page in the sitemap.",
+    check: (ctx) => [...ctx.sitemapUrls].map((u) => ctx.pages.get(u)).filter((p): p is PageRecord => !!p && htmlOk(p) && !!p.canonical && p.canonical !== p.finalUrl)
+      .map((p) => ({ url: p.url, detail: { canonical: p.canonical } })),
+  },
+  {
+    id: "hreflang-invalid-code", version: 1, severity: "medium", confidence: 1, title: "Hreflang values that are not valid language codes",
+    recommendation: "Use BCP 47 codes such as en, ar, en-AE, ar-AE, or x-default.",
+    check: (ctx) => {
+      const valid = /^(x-default|[a-z]{2,3}(-[a-z]{4})?(-([a-z]{2}|\d{3}))?)$/;
+      return [...ctx.pages.values()].filter((p) => p.hreflang.some((h) => !valid.test(h.lang)))
+        .map((p) => ({ url: p.url, detail: { codes: p.hreflang.filter((h) => !valid.test(h.lang)).map((h) => h.lang) } }));
+    },
+  },
+  {
+    id: "hreflang-self-reference-missing", version: 1, severity: "medium", confidence: 0.95, title: "Hreflang sets without a self-reference",
+    recommendation: "Include the page itself in its hreflang set.",
+    check: (ctx) => [...ctx.pages.values()].filter((p) => htmlOk(p) && p.hreflang.length > 0 && !p.hreflang.some((h) => h.href === p.finalUrl))
+      .map((p) => ({ url: p.url })),
+  },
+  {
+    id: "hreflang-target-not-ok", version: 1, severity: "high", confidence: 1, title: "Hreflang alternates pointing to error, redirect or noindex pages",
+    recommendation: "Point hreflang alternates at 200, indexable URLs.",
+    check: (ctx) => [...ctx.pages.values()].filter((p) => htmlOk(p)).flatMap((p) => p.hreflang.flatMap((alt) => {
+      if (alt.href === p.finalUrl) return [];
+      const t = ctx.pages.get(alt.href);
+      if (!t) return [];
+      const bad = t.fetchStatus !== "ok" || (t.statusCode ?? 0) !== 200 || t.redirectChain.length > 0 || isNoindex(t);
+      return bad ? [{ url: p.url, detail: { alternate: alt.href, targetStatus: t.statusCode } }] : [];
+    })),
+  },
 ];

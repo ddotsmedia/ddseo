@@ -31,7 +31,8 @@ describe("audit rules on the fixture site (each known issue fires once, clean pa
     "schema-json-invalid": ["/bad-schema"],
   };
   // Rules whose fixture output would be noisy (e.g. every page lacks a meta description); covered in rules-pack.test.ts.
-  const UNIT_ONLY = ["meta-description-missing", "meta-description-duplicate", "click-depth-gt-3", "orphan-in-sitemap"];
+  const UNIT_ONLY = ["meta-description-missing", "meta-description-duplicate", "click-depth-gt-3", "orphan-in-sitemap",
+    "redirect-loop", "sitemap-url-not-200", "sitemap-url-noncanonical", "hreflang-invalid-code", "hreflang-self-reference-missing", "hreflang-target-not-ok"];
   it("covers every rule", () => expect([...Object.keys(expected), ...UNIT_ONLY].sort()).toEqual(RULES.map((r) => r.id).sort()));
   it.each(Object.entries(expected))("%s fires exactly on its fixture", (id, urls) => expect(urlsFor(id)).toEqual(urls));
   it("groups by template", () => {
