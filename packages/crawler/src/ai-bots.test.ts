@@ -1,5 +1,20 @@
 import { describe, it, expect } from "vitest";
-import { checkAiBots, AI_BOTS } from "./ai-bots.js";
+import { checkAiBots, AI_BOTS, llmsTxtPresence } from "./ai-bots.js";
+import { parseHtml } from "./parse.js";
+
+describe("llms.txt presence and per-bot meta robots (evidence only)", () => {
+  it("llms.txt: 200 present, other status absent, null unknown", () => {
+    expect(llmsTxtPresence(200)).toBe("present");
+    expect(llmsTxtPresence(404)).toBe("absent");
+    expect(llmsTxtPresence(null)).toBe("unknown");
+  });
+
+  it("parseHtml captures per-AI-bot meta robots and ignores other names", () => {
+    const html = `<html><head><meta name="GPTBot" content="NoIndex"><meta name="description" content="x"><meta name="googlebot" content="noindex"></head><body></body></html>`;
+    const parsed = parseHtml(html, "https://example.ae/");
+    expect(parsed.botMetaRobots).toEqual({ gptbot: "noindex" });
+  });
+});
 
 const ORIGIN = "https://example.ae";
 const statusOf = (rows: { bot: string; status: string }[], bot: string) => rows.find((r) => r.bot === bot)?.status;

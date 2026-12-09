@@ -211,6 +211,14 @@ export const RULES: Rule[] = [
       return classes.length ? [{ url: p.url, detail: { classes } }] : [];
     }),
   },
+  {
+    id: "ai-bot-meta-noindex", version: 1, severity: "low", confidence: 1, title: "Pages with a per-AI-bot noindex meta tag",
+    recommendation: "Remove the bot-specific noindex if the page should be visible to that AI crawler.",
+    check: (ctx) => [...ctx.pages.values()].flatMap((p) => {
+      const bots = Object.entries(p.botMetaRobots ?? {}).filter(([, v]) => v.includes("noindex")).map(([k]) => k);
+      return bots.length ? [{ url: p.url, detail: { bots } }] : [];
+    }),
+  },
 ];
 
 export type ParamClass = "session" | "sort" | "filter" | "print" | "search" | "tag";

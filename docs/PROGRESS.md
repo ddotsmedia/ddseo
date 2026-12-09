@@ -10,3 +10,4 @@
 - 2026-12-09 (Haiku) S2 rules batch 2: redirect-loop, sitemap-url-not-200, sitemap-url-noncanonical, hreflang-invalid-code, hreflang-self-reference-missing, hreflang-target-not-ok (pure, synthetic tests). audit-rules tests green.
 - 2026-12-09 (Haiku) S2: URL hygiene rules (case duplicates, trailing-slash duplicates), parameter classification + url-param-advice, foundations-first holdAiActions (engine). audit-rules 29 tests green.
 - 2026-12-09 (Haiku) S2 AI Readiness: crawl summary records robots.txt status + body (null = unknown); checkAiBots for GPTBot, ClaudeBot, PerplexityBot, Google-Extended, CCBot, meta-externalagent, meta-externalfetcher (allowed/blocked/unknown); crawler 44 tests green.
+- 2026-12-09 (Haiku) S2 AI Readiness: per-AI-bot meta robots captured (botMetaRobots) + ai-bot-meta-noindex rule; llms.txt status recorded as evidence (llmsTxtPresence, no ranking claim). crawler 46 + audit-rules 30 tests green.

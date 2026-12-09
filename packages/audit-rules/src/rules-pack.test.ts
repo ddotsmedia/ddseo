@@ -6,7 +6,7 @@ import { classifyParam } from "./rules.js";
 
 const page = (url: string, o: Partial<PageRecord> = {}): PageRecord => ({
   url, depth: 1, statusCode: 200, fetchStatus: "ok", redirectChain: [], finalUrl: url, contentType: "text/html",
-  xRobotsTag: null, title: "T", metaDescription: "A description", metaRobots: null, canonical: url, h1: ["H"],
+  xRobotsTag: null, title: "T", metaDescription: "A description", metaRobots: null, botMetaRobots: {}, canonical: url, h1: ["H"],
   hreflang: [], schemaBlocks: [], outlinks: [], bytes: 10, sha256: null, fetchedAt: "2026-12-09T00:00:00Z", ...o,
 });
 
@@ -86,6 +86,11 @@ describe("S2 rule pack (synthetic pages)", () => {
   it("url-param-advice flags indexable pages with classified params only", () => {
     const pages = [page("https://x.com/shop?sort=price"), page("https://x.com/blog?page=2"), page("https://x.com/a?sort=x", { metaRobots: "noindex" })];
     expect(hits(pages, [], "url-param-advice")).toEqual(["https://x.com/shop?sort=price"]);
+  });
+
+  it("ai-bot-meta-noindex flags per-bot noindex tags only", () => {
+    const pages = [page("https://x.com/a", { botMetaRobots: { gptbot: "noindex" } }), page("https://x.com/b", { botMetaRobots: { claudebot: "index" } })];
+    expect(hits(pages, [], "ai-bot-meta-noindex")).toEqual(["https://x.com/a"]);
   });
 
   it("holdAiActions holds only on pages named by a high/critical indexability blocker", () => {

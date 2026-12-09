@@ -16,6 +16,12 @@ export type AiBotStatus = "allowed" | "blocked" | "unknown";
 
 export interface AiBotCheck { bot: string; status: AiBotStatus }
 
+/** llms.txt presence as evidence: 200 = present, other HTTP status = absent, null = not checked. Never a ranking signal. */
+export function llmsTxtPresence(status: number | null): "present" | "absent" | "unknown" {
+  if (status === null) return "unknown";
+  return status === 200 ? "present" : "absent";
+}
+
 export function checkAiBots(robotsTxt: string | null, origin: string, bots: readonly string[] = AI_BOTS): AiBotCheck[] {
   if (robotsTxt === null) return bots.map((bot) => ({ bot, status: "unknown" as const }));
   const robots = robotsParser(`${origin}/robots.txt`, robotsTxt);

@@ -25,6 +25,8 @@ export interface CrawlSummary {
   /** HTTP status of /robots.txt; null when the fetch failed or robots was not requested (missing data, not 0). */
   robotsStatus: number | null;
   robotsTxt: string | null;
+  /** HTTP status of /llms.txt; null = not fetched or failed. Presence is informational only. */
+  llmsTxtStatus: number | null;
 }
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -57,6 +59,9 @@ export async function crawl(o: CrawlOptions): Promise<CrawlSummary> {
       sitemapRefs.push(...robots.getSitemaps());
     }
   }
+  // llms.txt: presence is recorded as evidence only (no ranking claim)
+  const llms = await guardedFetch(`${origin}/llms.txt`, fopts);
+  const llmsTxtStatus: number | null = llms.ok ? llms.status : null;
   const allowed = (u: string) => !robots || robots.isAllowed(u, ua) !== false;
 
   // sitemaps (inventory for orphan / sitemap-consistency checks)
@@ -127,7 +132,7 @@ export async function crawl(o: CrawlOptions): Promise<CrawlSummary> {
     const base: PageRecord = {
       url, depth, statusCode: r.status, fetchStatus: r.ok ? "ok" : r.blocked ? "refused" : "failed", error: r.error,
       redirectChain: r.redirectChain, finalUrl: r.finalUrl, contentType: r.headers["content-type"] ?? null,
-      xRobotsTag: r.headers["x-robots-tag"] ?? null, title: null, metaDescription: null, metaRobots: null, canonical: null,
+      xRobotsTag: r.headers["x-robots-tag"] ?? null, title: null, metaDescription: null, metaRobots: null, botMetaRobots: {}, canonical: null,
       h1: [], hreflang: [], schemaBlocks: [], outlinks: [], bytes: r.bytes, sha256: r.sha256, fetchedAt: new Date().toISOString(),
     };
     if (r.ok && r.body && (base.contentType ?? "").includes("html")) Object.assign(base, parseHtml(r.body, r.finalUrl));
@@ -136,5 +141,5 @@ export async function crawl(o: CrawlOptions): Promise<CrawlSummary> {
 
   await Promise.all(Array.from({ length: concurrency }, workerLoop));
   await checkpoint();
-  return { pagesCrawled: pagesDone, sitemapUrls: [...sitemapUrls], robotsBlocked, stoppedEarly, robotsStatus, robotsTxt };
+  return { pagesCrawled: pagesDone, sitemapUrls: [...sitemapUrls], robotsBlocked, stoppedEarly, robotsStatus, robotsTxt, llmsTxtStatus };
 }

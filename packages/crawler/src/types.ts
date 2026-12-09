@@ -16,6 +16,8 @@ export interface PageRecord {
   title: string | null;
   metaDescription: string | null;
   metaRobots: string | null;
+  /** Per-AI-bot meta robots, e.g. <meta name="GPTBot" content="noindex">; keys lowercased. */
+  botMetaRobots: Record<string, string>;
   canonical: string | null;
   h1: string[];
   hreflang: HreflangLink[];

@@ -1,5 +1,6 @@
 import * as cheerio from "cheerio";
 import type { HreflangLink, SchemaBlock } from "./types.js";
+import { AI_BOTS } from "./ai-bots.js";
 
 export function normaliseUrl(href: string, base: string): string | null {
   try {
@@ -39,10 +40,17 @@ export function parseHtml(html: string, baseUrl: string) {
     const u = normaliseUrl($(el).attr("href")!, baseUrl);
     if (u) outlinks.add(u);
   });
+  const aiNames = new Set<string>(AI_BOTS.map((b) => b.toLowerCase()));
+  const botMetaRobots: Record<string, string> = {};
+  $("meta[name]").each((_, el) => {
+    const n = ($(el).attr("name") ?? "").toLowerCase().trim();
+    if (aiNames.has(n)) botMetaRobots[n] = ($(el).attr("content") ?? "").toLowerCase().trim();
+  });
   return {
     title: $("head > title").first().length ? text($("head > title").first().text()) : null,
     metaDescription: $('meta[name="description"]').attr("content")?.trim() ?? null,
     metaRobots: $('meta[name="robots"]').attr("content")?.toLowerCase().trim() ?? null,
+    botMetaRobots,
     canonical: canonicalHref ? normaliseUrl(canonicalHref, baseUrl) : null,
     h1: $("h1").map((_, el) => text($(el).text())).get().filter(Boolean),
     hreflang,
