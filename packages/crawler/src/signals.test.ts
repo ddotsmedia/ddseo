@@ -2,6 +2,16 @@ import { describe, it, expect } from "vitest";
 import { parseHtml } from "./parse.js";
 
 describe("page signals (presence and counts only)", () => {
+  it("counts visible words (no scripts) and gives similar texts close simhashes", () => {
+    const body = (extra: string) => `<html><head><script>var x = "lots of words here inside script";</script></head><body><p>${"alpha beta gamma delta epsilon zeta ".repeat(20)} ${extra}</p></body></html>`;
+    const a = parseHtml(body("one"), "https://example.ae/a").signals;
+    const b = parseHtml(body("two"), "https://example.ae/b").signals;
+    expect(a.wordCount).toBe(20 * 6 + 1);
+    expect(a.simhash).toMatch(/^[0-9a-f]{16}$/);
+    const dist = [...(BigInt("0x" + a.simhash!) ^ BigInt("0x" + b.simhash!)).toString(2)].filter((c) => c === "1").length;
+    expect(dist).toBeLessThanOrEqual(12);
+  });
+
   it("counts canonical links and reads Product completeness flags", () => {
     const product = { "@type": "Product", name: "Mug", brand: "X", sku: "S1", offers: { price: "10", priceCurrency: "AED", availability: "https://schema.org/InStock" } };
     const html = `<html><head><link rel="canonical" href="/a"><link rel="canonical" href="/b"><script type="application/ld+json">${JSON.stringify(product)}</script></head><body></body></html>`;

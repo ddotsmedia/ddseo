@@ -361,6 +361,53 @@ export const EXTRA_RULES: Rule[] = [
       .map((p) => ({ url: p.url })),
   },
   {
+    id: "security-headers-missing", version: 1, severity: "low", confidence: 1, title: "Start page missing security response headers (info)",
+    recommendation: "Send Strict-Transport-Security, Content-Security-Policy, X-Content-Type-Options and X-Frame-Options (or frame-ancestors).",
+    check: (ctx) => {
+      const start = startPage(ctx);
+      if (!start || !htmlOk(start)) return [];
+      const missing = (["hsts", "csp", "xContentTypeOptions", "xFrameOptions"] as const).filter((k) => !start.securityHeaders?.[k]);
+      return missing.length ? [{ url: start.url, detail: { missing } }] : [];
+    },
+  },
+  {
+    id: "main-text-missing", version: 1, severity: "medium", confidence: 0.7, title: "Indexable pages with very little text in the raw HTML",
+    recommendation: "Put the main content in the server-rendered HTML, not only after JavaScript runs. The 150-word threshold is a heuristic.",
+    check: (ctx) => [...ctx.pages.values()].filter((p) => indexableHtml(p) && p.signals.wordCount < 150)
+      .map((p) => ({ url: p.url, detail: { words: p.signals.wordCount } })),
+  },
+  {
+    id: "near-duplicate-content", version: 1, severity: "medium", confidence: 0.75, title: "Near-duplicate pages (simhash distance 3 or less)",
+    recommendation: "Differentiate the pages, or consolidate them with a canonical. Pairwise check; O(n²) on large sites.",
+    check: (ctx) => {
+      const pool = [...ctx.pages.values()].filter((p) => indexableHtml(p) && p.signals.simhash && p.signals.wordCount >= 50);
+      const hits: RuleHit[] = [];
+      for (let i = 0; i < pool.length; i++) for (let j = i + 1; j < pool.length; j++) {
+        const a = pool[i]!, b = pool[j]!;
+        let x = BigInt("0x" + a.signals.simhash!) ^ BigInt("0x" + b.signals.simhash!), d = 0;
+        while (x) { d += Number(x & 1n); x >>= 1n; }
+        if (d <= 3) {
+          hits.push({ url: a.url, detail: { near: b.url, distance: d } }, { url: b.url, detail: { near: a.url, distance: d } });
+        }
+      }
+      return hits;
+    },
+  },
+  {
+    id: "hreflang-x-default-missing", version: 1, severity: "low", confidence: 0.9, title: "Hreflang sets without an x-default",
+    recommendation: "Add hreflang=\"x-default\" pointing at the language-neutral or default-language page.",
+    check: (ctx) => [...ctx.pages.values()].filter((p) => htmlOk(p) && p.hreflang.length > 0 && !p.hreflang.some((h) => h.lang === "x-default"))
+      .map((p) => ({ url: p.url })),
+  },
+  {
+    id: "url-host-variant-duplicate", version: 1, severity: "medium", confidence: 0.9, title: "URLs that differ only by www, scheme or trailing slash",
+    recommendation: "Choose one host and scheme (https, with or without www) and 301 the others to it.",
+    check: (ctx) => groupDistinct([...ctx.pages.values()].filter(htmlOk), (p) => {
+      const u = new URL(p.url);
+      return u.host.replace(/^www\./, "") + u.pathname.replace(/(.)\/+$/, "$1") + u.search;
+    }),
+  },
+  {
     id: "rss-feed-missing", version: 1, severity: "low", confidence: 0.8, title: "No RSS or Atom feed linked from the start page",
     recommendation: "Publish and link an RSS or Atom feed for content sites (presence only).",
     check: (ctx) => {

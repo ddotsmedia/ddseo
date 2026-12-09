@@ -133,6 +133,10 @@ export async function crawl(o: CrawlOptions): Promise<CrawlSummary> {
       url, depth, statusCode: r.status, fetchStatus: r.ok ? "ok" : r.blocked ? "refused" : "failed", error: r.error,
       redirectChain: r.redirectChain, finalUrl: r.finalUrl, contentType: r.headers["content-type"] ?? null,
       xRobotsTag: r.headers["x-robots-tag"] ?? null, title: null, metaDescription: null, metaRobots: null, botMetaRobots: {}, signals: emptySignals(), canonical: null,
+      securityHeaders: {
+        hsts: !!r.headers["strict-transport-security"], csp: !!r.headers["content-security-policy"],
+        xContentTypeOptions: !!r.headers["x-content-type-options"], xFrameOptions: !!r.headers["x-frame-options"],
+      },
       h1: [], hreflang: [], schemaBlocks: [], outlinks: [], bytes: r.bytes, sha256: r.sha256, fetchedAt: new Date().toISOString(),
     };
     if (r.ok && r.body && (base.contentType ?? "").includes("html")) Object.assign(base, parseHtml(r.body, r.finalUrl));

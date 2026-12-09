@@ -7,13 +7,13 @@ import { classifyParam } from "./rules.js";
 const signals = (): PageRecord["signals"] => ({
   images: 0, imagesMissingAlt: 0, insecureResources: [], domNodes: 0, rssFeed: false, amphtml: null,
   authorSignal: false, policyLinks: { about: false, contact: false, privacy: false }, questionHeadings: 0, tables: 0, timeDatetime: null,
-  canonicalCount: 0,
+  canonicalCount: 0, wordCount: 500, simhash: null,
 });
 const article = [{ valid: true, types: ["BlogPosting"] }];
 
 const page = (url: string, o: Partial<PageRecord> = {}): PageRecord => ({
   url, depth: 1, statusCode: 200, fetchStatus: "ok", redirectChain: [], finalUrl: url, contentType: "text/html",
-  xRobotsTag: null, title: "T", metaDescription: "A description", metaRobots: null, botMetaRobots: {}, signals: signals(), canonical: url, h1: ["H"],
+  xRobotsTag: null, title: "T", metaDescription: "A description", metaRobots: null, botMetaRobots: {}, signals: signals(), securityHeaders: { hsts: true, csp: true, xContentTypeOptions: true, xFrameOptions: true }, canonical: url, h1: ["H"],
   hreflang: [], schemaBlocks: [], outlinks: [], bytes: 10, sha256: null, fetchedAt: "2026-12-09T00:00:00Z", ...o,
 });
 
@@ -182,6 +182,31 @@ describe("S2 rule pack (synthetic pages)", () => {
     const ext = new Map<string, number | null>([["https://gone.org/x", 404], ["https://down.org/y", null], ["https://ok.org/z", 200]]);
     const out = runAudit([p], [], undefined, null, [], ext).filter((f) => f.ruleId === "broken-external-link").flatMap((f) => f.urls.map((u) => u.detail));
     expect(out).toEqual([{ link: "https://gone.org/x", status: 404 }]);
+  });
+
+  it("security-headers-missing lists absent headers on the start page", () => {
+    const start = page("https://x.com/", { depth: 0, securityHeaders: { hsts: true, csp: false, xContentTypeOptions: true, xFrameOptions: false } });
+    const out = runAudit([start], []).find((f) => f.ruleId === "security-headers-missing");
+    expect(out?.urls[0]?.detail).toEqual({ missing: ["csp", "xFrameOptions"] });
+  });
+
+  it("main-text-missing uses the raw-HTML word count", () => {
+    const thin = page("https://x.com/t", { signals: { ...signals(), wordCount: 40 } });
+    expect(hits([thin, page("https://x.com/ok")], [], "main-text-missing")).toEqual(["https://x.com/t"]);
+  });
+
+  it("near-duplicate-content pairs simhash distance <= 3 only", () => {
+    const a = page("https://x.com/a", { signals: { ...signals(), simhash: "0000000000000000" } });
+    const b = page("https://x.com/b", { signals: { ...signals(), simhash: "0000000000000007" } });
+    const c = page("https://x.com/c", { signals: { ...signals(), simhash: "ffffffffffffffff" } });
+    expect(hits([a, b, c], [], "near-duplicate-content")).toEqual(["https://x.com/a", "https://x.com/b"]);
+  });
+
+  it("hreflang-x-default-missing and url-host-variant-duplicate", () => {
+    const h = page("https://x.com/en", { hreflang: [{ lang: "en", href: "https://x.com/en" }] });
+    expect(hits([h], [], "hreflang-x-default-missing")).toEqual(["https://x.com/en"]);
+    const pages = [page("https://www.x.com/a"), page("https://x.com/a"), page("https://x.com/b")];
+    expect(hits(pages, [], "url-host-variant-duplicate")).toEqual(["https://www.x.com/a", "https://x.com/a"]);
   });
 
   it("holdAiActions holds only on pages named by a high/critical indexability blocker", () => {

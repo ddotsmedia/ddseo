@@ -5,10 +5,28 @@ export function emptySignals(): PageSignals {
   return {
     images: 0, imagesMissingAlt: 0, insecureResources: [], domNodes: 0, rssFeed: false, amphtml: null,
     authorSignal: false, policyLinks: { about: false, contact: false, privacy: false }, questionHeadings: 0, tables: 0, timeDatetime: null,
-    canonicalCount: 0,
+    canonicalCount: 0, wordCount: 0, simhash: null,
   };
 }
+
+/** 64-bit simhash over 3-word shingles. Deterministic; near-identical texts differ in few bits. */
+export function simhash(words: string[]): string | null {
+  if (words.length < 3) return null;
+  const v = new Array<number>(64).fill(0);
+  for (let i = 0; i + 3 <= words.length; i++) {
+    const h = createHash("sha256").update(words.slice(i, i + 3).join(" ")).digest();
+    for (let b = 0; b < 64; b++) v[b]! += (h[Math.floor(b / 8)]! >> (b % 8)) & 1 ? 1 : -1;
+  }
+  let hex = "";
+  for (let nib = 15; nib >= 0; nib--) {
+    let n = 0;
+    for (let k = 0; k < 4; k++) if (v[nib * 4 + k]! > 0) n |= 1 << k;
+    hex += n.toString(16);
+  }
+  return hex;
+}
 import { AI_BOTS } from "./ai-bots.js";
+import { createHash } from "node:crypto";
 
 export function normaliseUrl(href: string, base: string): string | null {
   try {
@@ -67,6 +85,9 @@ export function parseHtml(html: string, baseUrl: string) {
     if (aiNames.has(n)) botMetaRobots[n] = ($(el).attr("content") ?? "").toLowerCase().trim();
   });
   const httpsBase = baseUrl.startsWith("https://");
+  const textDoc = cheerio.load(html);
+  textDoc("script, style, noscript").remove();
+  const textWords = textDoc("body").text().toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean);
   const insecureResources = $("img[src], script[src], link[rel=stylesheet][href], iframe[src], video[src], audio[src]")
     .map((_, el) => normaliseUrl($(el).attr("src") ?? $(el).attr("href") ?? "", baseUrl)).get()
     .filter((u): u is string => !!u && httpsBase && u.startsWith("http://"));
@@ -88,6 +109,8 @@ export function parseHtml(html: string, baseUrl: string) {
     tables: $("table").length,
     timeDatetime: $("time[datetime]").first().attr("datetime") ?? null,
     canonicalCount: $('link[rel="canonical"]').length,
+    wordCount: textWords.length,
+    simhash: simhash(textWords),
   };
   return {
     signals,

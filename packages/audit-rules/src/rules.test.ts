@@ -38,7 +38,8 @@ describe("audit rules on the fixture site (each known issue fires once, clean pa
     "eeat-author-missing", "eeat-policy-pages-missing", "visible-date-missing", "amp-canonical-mismatch",
     "sitemap-url-blocked-by-robots", "canonical-multiple", "html-size-high", "product-schema-incomplete", "rss-feed-missing",
     "soft-404-suspect", "faq-howto-rich-result-outdated", "breadcrumb-missing", "extract-question-headings-missing",
-    "broken-external-link"];
+    "broken-external-link", "security-headers-missing",
+    "main-text-missing", "near-duplicate-content", "hreflang-x-default-missing", "url-host-variant-duplicate"];
   it("covers every rule", () => expect([...Object.keys(expected), ...UNIT_ONLY].sort()).toEqual(RULES.map((r) => r.id).sort()));
   it.each(Object.entries(expected))("%s fires exactly on its fixture", (id, urls) => expect(urlsFor(id)).toEqual(urls));
   it("groups by template", () => {

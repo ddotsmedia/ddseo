@@ -6,3 +6,4 @@
 - 2026-12-09 apps/web: standalone output needs Linux (Windows symlink EPERM); re-enable in Dockerfile task.
 - 2026-12-09 S0 git init/push not run: repo not initialised in this workspace (no .git). Owner must allow git init + push (permission-gated). Blocks S1 CI check.
 - 2026-12-09 S0 secrets VPS_HOST/VPS_USER/VPS_SSH_KEY: no values supplied; not set. Needs owner-provided values (or gh secret set by owner).
+- 2026-12-09 git push: plain 'git push' hangs in this environment (Windows credential-manager prompt). Workaround used for the push: git -c credential.helper= -c 'credential.helper=!gh auth git-credential' push origin main (per command, no config change).

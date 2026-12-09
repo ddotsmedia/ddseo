@@ -19,6 +19,8 @@ export interface PageSignals {
   tables: number;
   timeDatetime: string | null;      // first <time datetime>
   canonicalCount: number;           // number of rel=canonical links (0 = none, >1 = conflict)
+  wordCount: number;                // visible words in raw HTML body (scripts/styles removed)
+  simhash: string | null;           // 64-bit simhash of 3-word shingles, hex; null when no text
 }
 
 export interface PageRecord {
@@ -37,6 +39,8 @@ export interface PageRecord {
   /** Per-AI-bot meta robots, e.g. <meta name="GPTBot" content="noindex">; keys lowercased. */
   botMetaRobots: Record<string, string>;
   signals: PageSignals;
+  /** Presence of response security headers (info only). */
+  securityHeaders: { hsts: boolean; csp: boolean; xContentTypeOptions: boolean; xFrameOptions: boolean };
   canonical: string | null;
   h1: string[];
   hreflang: HreflangLink[];
