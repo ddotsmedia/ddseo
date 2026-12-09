@@ -9,3 +9,10 @@ describe("SXO conversion signals", () => {
     expect(s.formCount).toBe(1);
   });
 });
+
+describe("generator meta", () => {
+  it("records the generator meta content, null when absent", () => {
+    expect(parseHtml(`<html><head><meta name="generator" content="WordPress 6.5; Yoast SEO 22"></head></html>`, "https://e.ae/").signals.generator).toBe("WordPress 6.5; Yoast SEO 22");
+    expect(parseHtml(`<html><head></head></html>`, "https://e.ae/").signals.generator).toBeNull();
+  });
+});

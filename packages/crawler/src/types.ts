@@ -25,6 +25,7 @@ export interface PageSignals {
   tableImages: number;              // images whose alt says table/comparison (tables should be HTML)
   summaryBlock: boolean;
   ctaCount: number;                 // visible calls to action: buttons or links with conversion wording
+  generator: string | null;         // <meta name="generator"> content (CMS / SEO plugin hint, informational)
   formCount: number;               // <form> elements (lead capture presence)            // element with class/id summary, takeaway, tldr or key-points
 }
 

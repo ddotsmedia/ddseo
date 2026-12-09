@@ -93,7 +93,8 @@
     "settings": "Settings",
     "reports": "Reports",
     "projects": "Projects",
-    "user": "Account"
+    "user": "Account",
+    "setup": "Setup checklist"
   },
   "modules": {
     "seo": "SEO Intelligence",
@@ -226,5 +227,62 @@
     "botsNote": "Unknown means robots.txt could not be read; it is never shown as allowed.",
     "pages": "{n, plural, one {# page} other {# pages}}",
     "sampleProject": "Sample project — create your own project to crawl a real site"
+  },
+  "setupUi": {
+    "title": "Setup checklist",
+    "intro": "What is connected, what we observed on the site, and what only you can confirm.",
+    "confirm": "Confirm",
+    "confirmedOn": "confirmed {date}",
+    "drop": "Clicks fell from {previous} to {recent} over the last 7 days. Check Manual actions and Security issues in Search Console.",
+    "source": {
+      "connected": "Connected data",
+      "observed": "Observed on the site",
+      "owner": "Owner-confirmed (not available via the Google API)"
+    },
+    "state": {
+      "done": "Done",
+      "partial": "Partly done",
+      "todo": "To do",
+      "unknown": "Not checked",
+      "confirmed": "Confirmed"
+    },
+    "items": {
+      "gsc": {
+        "label": "Search Console connected",
+        "help": "Connect Google and pick a site property."
+      },
+      "ga4": {
+        "label": "Google Analytics 4 connected",
+        "help": "Connect Google and pick a GA4 property."
+      },
+      "bing": {
+        "label": "Bing Webmaster connected",
+        "help": "Arrives later in sprint S3."
+      },
+      "sitemap_found": {
+        "label": "Sitemap found",
+        "help": "The crawl found URLs in the sitemap."
+      },
+      "sitemap_submitted": {
+        "label": "Sitemap submitted",
+        "help": "Submit it in Search Console, then confirm here."
+      },
+      "robots": {
+        "label": "robots.txt readable",
+        "help": "robots.txt answers without an error."
+      },
+      "seo_plugin": {
+        "label": "SEO plugin detected",
+        "help": "Read from the generator meta tag; informational only."
+      },
+      "manual_actions": {
+        "label": "No manual actions",
+        "help": "Check Search Console and confirm with the date."
+      },
+      "security_issues": {
+        "label": "No security issues",
+        "help": "Check Search Console and confirm with the date."
+      }
+    }
   }
 }

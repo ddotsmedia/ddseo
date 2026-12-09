@@ -93,7 +93,8 @@
     "settings": "الإعدادات",
     "reports": "التقارير",
     "projects": "المشاريع",
-    "user": "الحساب"
+    "user": "الحساب",
+    "setup": "قائمة الإعداد"
   },
   "modules": {
     "seo": "ذكاء تحسين محركات البحث",
@@ -226,5 +227,62 @@
     "botsNote": "غير معروف يعني تعذّر قراءة robots.txt؛ ولا يُعرض أبدًا على أنه مسموح.",
     "pages": "{n} صفحة",
     "sampleProject": "مشروع تجريبي — أنشئ مشروعك لزحف موقع حقيقي"
+  },
+  "setupUi": {
+    "title": "قائمة الإعداد",
+    "intro": "ما تم ربطه، وما رصدناه في الموقع، وما لا يؤكده سواك.",
+    "confirm": "تأكيد",
+    "confirmedOn": "أُكّد في {date}",
+    "drop": "انخفضت النقرات من {previous} إلى {recent} خلال آخر 7 أيام. افحص الإجراءات اليدوية ومشكلات الأمان في Search Console.",
+    "source": {
+      "connected": "بيانات متصلة",
+      "observed": "مرصود في الموقع",
+      "owner": "يؤكده المالك (غير متاح عبر واجهة جوجل)"
+    },
+    "state": {
+      "done": "تم",
+      "partial": "تم جزئيًا",
+      "todo": "للتنفيذ",
+      "unknown": "لم يُفحص",
+      "confirmed": "مؤكد"
+    },
+    "items": {
+      "gsc": {
+        "label": "ربط Search Console",
+        "help": "اربط جوجل واختر خاصية الموقع."
+      },
+      "ga4": {
+        "label": "ربط Google Analytics 4",
+        "help": "اربط جوجل واختر خاصية GA4."
+      },
+      "bing": {
+        "label": "ربط أدوات مشرفي بينج",
+        "help": "يصل لاحقًا في المرحلة S3."
+      },
+      "sitemap_found": {
+        "label": "العثور على خريطة الموقع",
+        "help": "وجد الزحف روابط في خريطة الموقع."
+      },
+      "sitemap_submitted": {
+        "label": "إرسال خريطة الموقع",
+        "help": "أرسلها في Search Console ثم أكّد هنا."
+      },
+      "robots": {
+        "label": "robots.txt مقروء",
+        "help": "يستجيب robots.txt دون خطأ."
+      },
+      "seo_plugin": {
+        "label": "اكتشاف إضافة السيو",
+        "help": "تُقرأ من وسم generator؛ للعلم فقط."
+      },
+      "manual_actions": {
+        "label": "لا إجراءات يدوية",
+        "help": "افحص Search Console وأكّد مع التاريخ."
+      },
+      "security_issues": {
+        "label": "لا مشكلات أمان",
+        "help": "افحص Search Console وأكّد مع التاريخ."
+      }
+    }
   }
 }

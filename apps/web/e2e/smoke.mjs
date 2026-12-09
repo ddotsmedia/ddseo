@@ -42,7 +42,7 @@ await page.screenshot({ path: OUT + "4-finding.png", fullPage: true });
 await page.goto(`${BASE}/en/actions`);
 ok((await page.locator("tbody tr").count()) > 0, "Actions list has rows");
 await page.screenshot({ path: OUT + "5-actions.png", fullPage: true });
-for (const p of ["projects", "settings", "reports", "modules/geo"]) {
+for (const p of ["setup", "projects", "settings", "reports", "modules/geo"]) {
   const r = await page.goto(`${BASE}/en/${p}`);
   ok(r.status() === 200 && (await page.innerText("main")).length > 20, `/en/${p} is not blank`);
 }

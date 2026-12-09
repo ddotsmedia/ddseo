@@ -17,7 +17,7 @@ export function emptySignals(): PageSignals {
   return {
     images: 0, imagesMissingAlt: 0, insecureResources: [], domNodes: 0, rssFeed: false, amphtml: null,
     authorSignal: false, policyLinks: { about: false, contact: false, privacy: false }, questionHeadings: 0, tables: 0, timeDatetime: null,
-    canonicalCount: 0, wordCount: 0, simhash: null, questionAnswerWords: [], tableImages: 0, summaryBlock: false, ctaCount: 0, formCount: 0,
+    canonicalCount: 0, wordCount: 0, simhash: null, questionAnswerWords: [], tableImages: 0, summaryBlock: false, ctaCount: 0, formCount: 0, generator: null,
   };
 }
 
@@ -133,6 +133,7 @@ export function parseHtml(html: string, baseUrl: string) {
     tableImages: $("img[alt]").filter((_, el) => /table|comparison/i.test($(el).attr("alt") ?? "")).length,
     ctaCount: countCtas($),
     formCount: $("form").length,
+    generator: $('meta[name="generator" i]').first().attr("content")?.trim() || null,
     summaryBlock: $('[class*="summary" i], [id*="summary" i], [class*="takeaway" i], [id*="tldr" i], [class*="key-points" i]').length > 0,
   };
   return {
