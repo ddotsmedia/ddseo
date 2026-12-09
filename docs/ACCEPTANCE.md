@@ -1,0 +1,19 @@
+# Acceptance gates (Blueprint §12) — what is automated and what is not
+
+Run: `pnpm --filter @ddseo/acceptance test` (needs the dev Postgres/Redis from `pnpm local`; `DATABASE_URL` etc. exported). Without `DATABASE_URL` the DB gates are *skipped*, not green.
+
+| # | Gate | Automated in `tests/acceptance` | Still needs a person / not done |
+|---|------|------|------|
+| 1 | Customer workflow | Sign-up → org → project → crawl → finding → assigned action → verification request → frozen report, via the real API and worker code; time to first finding on a small fixture. | "At least five partner agencies independently onboard multiple sites…" is human evidence. Not claimed. |
+| 2 | Data correctness | Planted defects found on exactly their URLs, clean page not flagged; overview severity counts, page counts and `affected_count` reconcile with stored rows; unconnected data is `null`, non-ok observations cannot carry a value. | — |
+| 3 | Access isolation | 15 read endpoints (incl. report HTML/PDF) × (own org, other's org, unauthenticated); 12 write/job endpoints, no job queued for another tenant; DB-level RLS and composite-FK writes rejected; revocation (membership removed, sign-out). | Export endpoints other than reports do not exist yet. |
+| 4 | Bounded crawling | 16 private/metadata/odd-IP/scheme targets refused; redirects into the private network stopped; endless redirects, 200 MB response, gzip bomb, slow-drip cut off; max pages/depth hold; synthetic 10,000-URL run resumes from its checkpoint with nothing lost and ≤ in-flight re-fetch. | The 10,000 URLs are a generated tree on loopback, not a real site. |
+| 5 | Recovery and freshness | Provider outage keeps the last valid rank (append-only) and the API exposes it (`last_ok_rank`); thrown errors release the budget reservation; retries bounded with exponential backoff (source check); restore drill dump → scratch DB → identical per-table counts, under the 15-minute target. | Restore drill covers the dev container only; run `infra/scripts/restore-drill.sh` on the VPS backup after first deploy. |
+| 6 | AI integrity | Method/surface/cohort version retained; interface vs model_api never merged; denominators and failures visible; failed answers cannot hold text; cohort versions do not restate history; analyst corrections override without deleting; 20-case EN/AR extraction regression benchmark (precision/recall 1.0). | The release threshold must be set on a **200-answer human-adjudicated set**. The 20-case set is developer-written and proves regressions, not accuracy. |
+| 7 | Spend correctness | 60 parallel reservations vs cap let exactly the cap through; usage ledger reconciles with budget; duplicate settle, same provider charge under a new reservation and 25 racing duplicates never double-charge; settle capped at reserved. | No billing webhooks exist yet (Stripe deferred), so "duplicate webhooks" is covered only by provider-charge idempotency. |
+| 8 | Controlled changes | Proves change delivery is **disabled**: no deploy/publish/apply/rollback routes, no write verbs to customer URLs in source, publish = copyable drafts. | Five `it.todo` tests (diff preview, stale-version rejection, approval record, result check, rollback) must be written and pass **before** any change-delivery code is added. |
+
+## Findings fixed while writing the gates
+- `settleBudget` charged the budget again when the same provider charge reference arrived under a *new* reservation (a retry), while the ledger recorded it once, so budget and ledger diverged. Fixed: ledger insert first; a duplicate reference settles at zero.
+- Extraction `rules-v1` missed Arabic brand names with an attached conjunction ("وأكمي"). Fixed in `rules-v2` (4+ letter aliases only).
+- Keywords API hid the last valid rank when the latest check failed; it now returns `last_ok_rank` / `last_ok_at`.

@@ -1,5 +1,5 @@
 /** Rule-based extraction of brand mentions and cited domains from an AI answer. Output is class `generated`; analysts can correct it. */
-export const EXTRACTOR_VERSION = "rules-v1";
+export const EXTRACTOR_VERSION = "rules-v2";
 
 export interface Extraction { mentions: string[]; mentionsBrand: boolean; citedDomains: string[]; extractor: string }
 
@@ -12,11 +12,16 @@ export function normalizeText(s: string): string {
 
 const isWordChar = (c: string | undefined) => !!c && /[\p{L}\p{N}]/u.test(c);
 
-/** Whole-word occurrence (so "ace" does not match "place"). */
+/** Arabic one-letter proclitics (and, so, with, for, like) that attach to the next word without a space. */
+const AR_CLITICS = "وفبلك";
+const isArabic = (c: string | undefined) => !!c && /[؀-ۿ]/.test(c);
+
+/** Whole-word occurrence (so "ace" does not match "place"). rules-v2: an Arabic alias of 4+ letters may carry one attached proclitic ("وأكمي"); shorter aliases stay strict to avoid false positives. */
 function containsAlias(hay: string, alias: string): boolean {
   let i = hay.indexOf(alias);
   while (i !== -1) {
-    if (!isWordChar(hay[i - 1]) && !isWordChar(hay[i + alias.length])) return true;
+    const before = hay[i - 1], clitic = alias.length >= 4 && isArabic(alias[0]) && before !== undefined && AR_CLITICS.includes(before) && !isWordChar(hay[i - 2]);
+    if ((!isWordChar(before) || clitic) && !isWordChar(hay[i + alias.length])) return true;
     i = hay.indexOf(alias, i + 1);
   }
   return false;

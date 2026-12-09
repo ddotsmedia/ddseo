@@ -22,3 +22,12 @@ describe("answer extraction", () => {
     expect(extractAnswer(null, [], aliases)).toBeNull();
   });
 });
+
+describe("rules-v2: Arabic proclitics", () => {
+  it("matches an Arabic alias with an attached conjunction, but not inside a longer word or for short aliases", () => {
+    expect(extractAnswer("ننصح بزوهو وأكمي للمحاسبة معًا", [], ["أكمي للمحاسبة"])!.mentionsBrand).toBe(true);
+    expect(extractAnswer("ننصح بـ أكمي للمحاسبة", [], ["أكمي للمحاسبة"])!.mentionsBrand).toBe(true);
+    expect(extractAnswer("مكمي للمحاسبة شركة أخرى", [], ["أكمي للمحاسبة"])!.mentionsBrand).toBe(false);
+    expect(extractAnswer("كمي كبير", [], ["مي"])!.mentionsBrand).toBe(false);          // 2-letter alias: strict
+  });
+});

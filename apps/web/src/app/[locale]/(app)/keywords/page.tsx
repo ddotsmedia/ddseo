@@ -2,7 +2,7 @@ import { getTranslations, setRequestLocale } from "next-intl/server";
 import { apiGet, resolveCtx } from "@/lib/api";
 import { AddKeywords, CheckRanks } from "./keyword-forms";
 
-type Row = { set_name: string; text: string; lang: string; status: string | null; rank: number | null; url: string | null; observed_at: string | null };
+type Row = { set_name: string; text: string; lang: string; status: string | null; rank: number | null; url: string | null; observed_at: string | null; last_ok_at?: string | null; last_ok_rank?: number | null };
 type Frac = { numerator: number; denominator: number };
 type Insights = {
   keywordsTracked: number;
@@ -29,7 +29,7 @@ export default async function Keywords({ params }: { params: Promise<{ locale: s
   const [kw, ins] = await Promise.all([apiGet<Row[]>(`/api/projects/${project}/keyword-sets`, org), apiGet<Insights>(`/api/projects/${project}/search-insights`, org)]);
   if (!kw.ok) return <p role="alert" className="text-red-600">{ct("apiUnavailable")}</p>;
   const i = ins.ok ? ins.data : null;
-  const rankCell = (r: Row) => r.status === null ? t("notChecked") : r.status !== "ok" ? t("unavailable") : r.rank === null ? t("outsideTop") : `#${r.rank}`;
+  const rankCell = (r: Row) => r.status === null ? t("notChecked") : r.status !== "ok" ? `${t("unavailable")}${r.last_ok_at ? ` · ${r.last_ok_rank === null || r.last_ok_rank === undefined ? "—" : `#${r.last_ok_rank}`} (${r.last_ok_at.slice(0, 10)})` : ""}` : r.rank === null ? t("outsideTop") : `#${r.rank}`;
   const empty = <p className="text-sm text-[var(--muted)]">{t("needsData")}</p>;
 
   return (

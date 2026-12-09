@@ -35,7 +35,7 @@ d("collectAiAnswers (stub provider)", () => {
     const rows = await withTenant(org, async (db) => (await db.query("SELECT surface, method, status, answer_text, extraction FROM ai_answers ORDER BY surface, status")).rows, pool);
     const ok = rows.find((x) => x.status === "ok")!;
     expect(ok.method).toBe("ai_interface");
-    expect(ok.extraction).toMatchObject({ mentionsBrand: true, citedDomains: ["ddots.ae"], extractor: "rules-v1" });
+    expect(ok.extraction).toMatchObject({ mentionsBrand: true, citedDomains: ["ddots.ae"], extractor: "rules-v2" });
     expect(rows.filter((x) => x.status !== "ok").every((x) => x.answer_text === null && x.extraction === null)).toBe(true);
   });
 });

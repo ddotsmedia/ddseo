@@ -26,11 +26,12 @@ export async function settleBudget(orgId: string, reservationId: string, a: { pr
     const r = (await db.query("SELECT units::float AS units, status FROM usage_reservations WHERE id = $1 FOR UPDATE", [reservationId])).rows[0];
     if (!r) throw new Error("reservation not found");
     if (r.status !== "reserved") return;
-    const used = Math.min(a.costUsd, r.units);
+    // Ledger first: a repeated provider charge ref (retry or duplicate webhook, even under a new reservation) is already paid, so it must not be charged to the budget again.
+    const ins = await db.query("INSERT INTO usage_ledger (org_id, reservation_id, provider, unit, quantity, cost_usd, provider_charge_ref) VALUES ($1,$2,$3,$4,$5,$6,$7) ON CONFLICT (provider, provider_charge_ref) DO NOTHING RETURNING id",
+      [orgId, reservationId, a.provider, a.unit, a.quantity, a.costUsd, a.chargeRef ?? null]);
+    const used = ins.rowCount ? Math.min(a.costUsd, r.units) : 0;
     await db.query("UPDATE budgets SET reserved_units = reserved_units - $3, used_units = used_units + $4 WHERE org_id = $1 AND month = $2", [orgId, monthStart(a.now), r.units, used]);
     await db.query("UPDATE usage_reservations SET status = 'settled' WHERE id = $1", [reservationId]);
-    await db.query("INSERT INTO usage_ledger (org_id, reservation_id, provider, unit, quantity, cost_usd, provider_charge_ref) VALUES ($1,$2,$3,$4,$5,$6,$7) ON CONFLICT (provider, provider_charge_ref) DO NOTHING",
-      [orgId, reservationId, a.provider, a.unit, a.quantity, a.costUsd, a.chargeRef ?? null]);
   }, a.pool ?? getPool());
 }
 

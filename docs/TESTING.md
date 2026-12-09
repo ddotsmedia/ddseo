@@ -29,3 +29,7 @@ Start everything with `pnpm local`, then open http://localhost:3010. Demo user: 
 17. **GEO insights** — `/en/geo`, open a cohort's "Insights" (needs collected answers; stub data until `DFS_LOGIN`/`DFS_PASSWORD`): who AI answers cite (yours / competitors / other), citation gaps, buyer-journey coverage per stage (`—` = no answers, not 0%), and fact checks. Fact checks are candidates for review, not verdicts.
 18. **Brand facts** — `/en/brand` (link on the GEO page): enter your confirmed facts and Save. sameAs problems show in amber. "Generate draft" shows JSON-LD and llms.txt built only from what you entered; nothing is published. Works without keys.
 19. **Prompt ideas** — same page: category + audience (+ city, language) → "best X for Y" prompts you can paste into a cohort. Works without keys.
+
+## Acceptance gates
+20. `pnpm --filter @ddseo/acceptance test` — the 8 Blueprint §12 gates (see docs/ACCEPTANCE.md for what each proves and what still needs people). Needs the local database running and the env from `pnpm local`. Works without provider keys.
+21. **Keywords after an outage** — if a rank check fails, the rank cell shows "Unavailable" plus the last valid rank and date (not a zero).

@@ -33,9 +33,10 @@ export class KeywordsController {
   @Get("projects/:projectId/keyword-sets")
   async list(@Tenant() t: TenantCtx, @Param("projectId", ParseUUIDPipe) projectId: string) {
     return withTenant(t.orgId, async (db) => (await db.query(
-      `SELECT s.id AS set_id, s.name AS set_name, k.text, k.lang, o.status, o.observed_at, o.value->'rank' AS rank, o.value->>'url' AS url, o.value->'depth' AS depth
+      `SELECT s.id AS set_id, s.name AS set_name, k.text, k.lang, o.status, o.observed_at, o.value->'rank' AS rank, o.value->>'url' AS url, o.value->'depth' AS depth, v.observed_at AS last_ok_at, v.value->'rank' AS last_ok_rank
          FROM keyword_sets s JOIN keywords k ON k.keyword_set_id = s.id
          LEFT JOIN LATERAL (SELECT status, observed_at, value FROM observations WHERE project_id = s.project_id AND subject_type = 'keyword_rank' AND subject_id = k.text ORDER BY observed_at DESC LIMIT 1) o ON true
+         LEFT JOIN LATERAL (SELECT observed_at, value FROM observations WHERE project_id = s.project_id AND subject_type = 'keyword_rank' AND subject_id = k.text AND status = 'ok' ORDER BY observed_at DESC LIMIT 1) v ON true
         WHERE s.project_id = $1 ORDER BY s.name, k.text`, [projectId])).rows, this.pool);
   }
 

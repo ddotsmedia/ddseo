@@ -1,0 +1,17 @@
+{
+  "name": "@ddseo/acceptance",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": { "test": "vitest run --passWithNoTests", "typecheck": "echo skip" },
+  "devDependencies": {
+    "@ddseo/audit-rules": "workspace:*",
+    "@ddseo/crawler": "workspace:*",
+    "@ddseo/db": "workspace:*",
+    "@ddseo/shared": "workspace:*",
+    "@types/supertest": "^7.2.1",
+    "pg": "^8.23.1",
+    "supertest": "^7.3.2",
+    "vitest": "^3.2.7"
+  }
+}
