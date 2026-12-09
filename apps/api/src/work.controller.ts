@@ -10,7 +10,7 @@ import { assertWithinLimit } from "./usage.js";
 import { AuthGuard, PG_POOL, Roles, Tenant, TenantGuard, type TenantCtx } from "./tenant.js";
 
 /** Same selection rule as the worker: R2 when configured, else the local evidence dir. */
-function storageFromEnv(env = process.env): StorageProvider {
+export function storageFromEnv(env = process.env): StorageProvider {
   const { R2_ACCOUNT_ID: a, R2_ACCESS_KEY_ID: k, R2_SECRET_ACCESS_KEY: s, R2_BUCKET: b } = env;
   return a && k && s && b ? new R2Storage({ endpoint: `https://${a}.r2.cloudflarestorage.com`, accessKeyId: k, secretAccessKey: s, bucket: b }) : new FilesystemStorage(env.EVIDENCE_DIR ?? "./data/evidence");
 }

@@ -1,9 +1,16 @@
+import pg from "pg";
 import { getPool } from "@ddseo/db";
 import { createApp } from "./app.js";
+import { storageFromEnv } from "./work.controller.js";
 import { sendDueReminders } from "./reminders.js";
+import { sweepExpiredWorkspaces } from "./retention.js";
 
 const pool = getPool();
+// Deleting expired workspaces needs the owner role (observations are append-only for the runtime role). Without DB_OWNER_URL notices still go out but nothing is deleted.
+const ownerPool = process.env.DB_OWNER_URL ? new pg.Pool({ connectionString: process.env.DB_OWNER_URL, max: 2 }) : null;
 const app = await createApp(pool);
 await app.listen(Number(process.env.API_PORT ?? 3001), process.env.API_HOST ?? "127.0.0.1");
 // Licence reminders (day 75, day 88, expiry): idempotent via the outbox, so an hourly sweep is safe.
 setInterval(() => { sendDueReminders(pool).catch((e) => console.error(JSON.stringify({ level: "warn", msg: "reminders.failed", err: (e as Error).message }))); }, 3_600_000).unref();
+// Expired workspaces: notice 5 days before, deletion 30 days after expiry (see Data retention page). Idempotent.
+setInterval(() => { sweepExpiredWorkspaces(pool, { ownerPool, store: storageFromEnv() }).catch((e) => console.error(JSON.stringify({ level: "warn", msg: "retention.failed", err: (e as Error).message }))); }, 3_600_000).unref();
