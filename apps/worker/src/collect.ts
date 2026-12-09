@@ -3,7 +3,7 @@ import {
   GoogleApiError, GoogleAuthError, ga4RunReport, gscSearchAnalytics, openTokens, refreshTokens, sealTokens,
   type FetchFn, type GoogleConfig,
 } from "@ddseo/providers";
-import { ObservationInput, type ObservationStatus } from "@ddseo/shared";
+import { ObservationInput, AI_REFERRAL_RULE, classifyAiReferral, type ObservationStatus } from "@ddseo/shared";
 import type pg from "pg";
 
 export interface CollectDeps { cfg: GoogleConfig; key: Buffer; fetchFn?: FetchFn; pool?: pg.Pool; now?: () => Date }
@@ -71,6 +71,19 @@ function gscObservations(projectId: string, site: string, start: string, end: st
   return out;
 }
 
+/** GA4 sessionSource rows: AI referral is classified by the versioned rule; key events = leads, purchaseRevenue = revenue. Empty report = no_data. */
+function ga4SourceObservations(projectId: string, property: string, end: string, report: Awaited<ReturnType<typeof ga4RunReport>>): NewObs[] {
+  const base = { projectId, infoClass: "connected" as const, source: "ga4", method: "connector_api" as const, sourceVersion: "ga4-data-v1beta", subjectType: "ga4_source_window", subjectId: property, observedAt: new Date(`${end}T00:00:00Z`) };
+  const rows = report.rows ?? [];
+  if (rows.length === 0) return [{ ...base, status: "no_data", value: null }];
+  const names = report.metricHeaders.map((m) => m.name);
+  return rows.map((r) => {
+    const src = r.dimensionValues[0]!.value;
+    const m = Object.fromEntries(names.map((n, i) => [n, Number(r.metricValues[i]!.value)]));
+    return { ...base, subjectId: `${property}:${src}`, status: "ok" as const, value: { source: src, channel: classifyAiReferral(src), ...m, rule: { name: "ai_referral", version: AI_REFERRAL_RULE.version, text: AI_REFERRAL_RULE.text } } };
+  });
+}
+
 function ga4Observations(projectId: string, property: string, end: string, report: Awaited<ReturnType<typeof ga4RunReport>>): NewObs[] {
   const base = { projectId, infoClass: "connected" as const, source: "ga4", method: "connector_api" as const, sourceVersion: "ga4-data-v1beta", subjectType: "ga4_site_day", subjectId: property };
   const rows = report.rows ?? [];
@@ -123,8 +136,10 @@ export async function collectGoogle(orgId: string, connectorId: string, deps: Co
         const byPage = await gscSearchAnalytics(token, p.external_id, { startDate: gscStart, endDate: gscEnd, dimensions: ["page"], rowLimit: 1000 }, fetchFn);
         await record(gscObservations(conn.project_id, p.external_id, gscStart, gscEnd, byDate, byPage));
       } else {
-        const report = await ga4RunReport(token, p.external_id, { startDate: ga4Start, endDate: ga4End, dimensions: ["date"], metrics: ["sessions", "totalUsers", "engagedSessions"] }, fetchFn);
+        const report = await ga4RunReport(token, p.external_id, { startDate: ga4Start, endDate: ga4End, dimensions: ["date"], metrics: ["sessions", "totalUsers", "engagedSessions", "keyEvents", "purchaseRevenue"] }, fetchFn);
         await record(ga4Observations(conn.project_id, p.external_id, ga4End, report));
+        const bySource = await ga4RunReport(token, p.external_id, { startDate: ga4Start, endDate: ga4End, dimensions: ["sessionSource"], metrics: ["sessions", "keyEvents", "purchaseRevenue"], limit: 500 }, fetchFn);
+        await record(ga4SourceObservations(conn.project_id, p.external_id, ga4End, bySource));
       }
     } catch (e) {
       failed++;

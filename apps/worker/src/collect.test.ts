@@ -21,6 +21,11 @@ d("Google collectors: GSC + GA4 as connected observations", () => {
   let gscRows: unknown = { rows: [{ keys: ["2026-12-05"], clicks: 10, impressions: 200, ctr: 0.05, position: 8.5 }, { keys: ["2026-12-06"], clicks: 12, impressions: 210, ctr: 0.057, position: 8.1 }] };
   let pageRows: unknown = { rows: [{ keys: ["https://site.test/a"], clicks: 7, impressions: 90, ctr: 0.078, position: 4.2 }] };
   let ga4Status = 200;
+  let ga4Empty = false;
+  let sourceRows: unknown[] | null = [
+    { dimensionValues: [{ value: "chatgpt.com" }], metricValues: [{ value: "7" }, { value: "1" }, { value: "0" }] },
+    { dimensionValues: [{ value: "google" }], metricValues: [{ value: "90" }, { value: "12" }, { value: "800" }] },
+  ];
   let tokenResp: () => Response = () => new Response(JSON.stringify({ access_token: "ya29.NEW", expires_in: 3600 }), { status: 200 });
   const calls: string[] = [];
   const fetchFn = (async (u: string, init?: RequestInit) => {
@@ -32,7 +37,13 @@ d("Google collectors: GSC + GA4 as connected observations", () => {
     }
     if (u.includes(":runReport")) {
       if (ga4Status !== 200) return new Response("{}", { status: ga4Status });
-      return new Response(JSON.stringify({ dimensionHeaders: [{ name: "date" }], metricHeaders: [{ name: "sessions" }, { name: "totalUsers" }, { name: "engagedSessions" }], rows: [{ dimensionValues: [{ value: "20261205" }], metricValues: [{ value: "40" }, { value: "31" }, { value: "22" }] }] }), { status: 200 });
+      if (ga4Empty) return new Response(JSON.stringify({ metricHeaders: [{ name: "sessions" }] }), { status: 200 });
+      const dim = JSON.parse(String(init?.body)).dimensions[0].name as string;
+      if (dim === "sessionSource") {
+        if (sourceRows === null) return new Response(JSON.stringify({ metricHeaders: [{ name: "sessions" }, { name: "keyEvents" }, { name: "purchaseRevenue" }] }), { status: 200 });
+        return new Response(JSON.stringify({ metricHeaders: [{ name: "sessions" }, { name: "keyEvents" }, { name: "purchaseRevenue" }], rows: sourceRows }), { status: 200 });
+      }
+      return new Response(JSON.stringify({ dimensionHeaders: [{ name: "date" }], metricHeaders: [{ name: "sessions" }, { name: "totalUsers" }, { name: "engagedSessions" }, { name: "keyEvents" }, { name: "purchaseRevenue" }], rows: [{ dimensionValues: [{ value: "20261205" }], metricValues: [{ value: "40" }, { value: "31" }, { value: "22" }, { value: "3" }, { value: "150.5" }] }] }), { status: 200 });
     }
     return new Response("{}", { status: 404 });
   }) as unknown as typeof fetch;
@@ -60,7 +71,7 @@ d("Google collectors: GSC + GA4 as connected observations", () => {
   it("stores GSC day and page rows and GA4 day rows as connected observations with real values", async () => {
     const id = await mkConnector(orgId, projectId);
     const r = await collectGoogle(orgId, id, deps());
-    expect(r).toMatchObject({ status: "ok", observations: 4 });
+    expect(r).toMatchObject({ status: "ok", observations: 6 });   // 2 GSC days + 1 GSC page + 1 GA4 day + 2 GA4 sources
 
     const gsc = (await obs(orgId, projectId, "gsc")).filter((o) => o.subject_id.startsWith("sc-domain:") || o.subject_type === "url");
     expect(gsc.every((o) => o.info_class === "connected" && o.method === "connector_api" && o.status === "ok")).toBe(true);
@@ -71,9 +82,13 @@ d("Google collectors: GSC + GA4 as connected observations", () => {
     expect(page.value).toMatchObject({ clicks: 7, impressions: 90, window: { end: "2026-12-07" } });   // now - 3 days (GSC lag)
 
     const ga4 = await obs(orgId, projectId, "ga4");
-    expect(ga4).toHaveLength(1);
-    expect(ga4[0]!.value).toEqual({ sessions: 40, totalUsers: 31, engagedSessions: 22 });
-    expect(ga4[0]!.info_class).toBe("connected");
+    const day = ga4.find((o) => o.subject_type === "ga4_site_day")!;
+    expect(day.value).toEqual({ sessions: 40, totalUsers: 31, engagedSessions: 22, keyEvents: 3, purchaseRevenue: 150.5 });
+    expect(day.info_class).toBe("connected");
+    const sources = ga4.filter((o) => o.subject_type === "ga4_source_window");
+    const ai = sources.find((o) => o.value.source === "chatgpt.com")!;
+    expect(ai.value).toMatchObject({ channel: "ai_referral", sessions: 7, keyEvents: 1, purchaseRevenue: 0, rule: { name: "ai_referral", version: 1 } });
+    expect(sources.find((o) => o.value.source === "google")!.value.channel).toBe("other");
   });
 
   it("is idempotent: a re-run adds nothing", async () => {
@@ -88,14 +103,21 @@ d("Google collectors: GSC + GA4 as connected observations", () => {
   it("an empty report is no_data with no value, never zeros", async () => {
     const proj2 = await withTenant(orgId, (db) => createProject(db, orgId, "empty", "https://empty.test/"), pool);
     const id = await mkConnector(orgId, proj2);
-    gscRows = {}; pageRows = {};
+    gscRows = {}; pageRows = {}; sourceRows = null; ga4Empty = true;
     const r = await collectGoogle(orgId, id, deps());
+    ga4Empty = false;
     gscRows = { rows: [{ keys: ["2026-12-05"], clicks: 10, impressions: 200, ctr: 0.05, position: 8.5 }] };
     pageRows = { rows: [{ keys: ["https://site.test/a"], clicks: 7, impressions: 90, ctr: 0.078, position: 4.2 }] };
+    sourceRows = [
+      { dimensionValues: [{ value: "chatgpt.com" }], metricValues: [{ value: "7" }, { value: "1" }, { value: "0" }] },
+      { dimensionValues: [{ value: "google" }], metricValues: [{ value: "90" }, { value: "12" }, { value: "800" }] },
+    ];
     expect(r.status).toBe("ok");
     const gsc = await obs(orgId, proj2, "gsc");
-    expect(gsc).toHaveLength(1);
-    expect(gsc[0]).toMatchObject({ status: "no_data", value: null });
+    expect(gsc.find((o) => o.subject_type === "gsc_site_day")).toMatchObject({ status: "no_data", value: null });
+    const ga4 = await obs(orgId, proj2, "ga4");
+    expect(ga4.filter((o) => o.subject_type === "ga4_site_day")[0]).toMatchObject({ status: "no_data", value: null });
+    expect(ga4.filter((o) => o.subject_type === "ga4_source_window")[0]).toMatchObject({ status: "no_data", value: null });
   });
 
   it("refreshes an expiring token and stores the new one sealed", async () => {
