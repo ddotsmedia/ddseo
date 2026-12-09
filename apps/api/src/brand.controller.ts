@@ -1,7 +1,11 @@
-import { BadRequestException, Body, Controller, Get, Inject, NotFoundException, Param, ParseUUIDPipe, Put, Query, UseGuards } from "@nestjs/common";
+import { BadRequestException, Body, Controller, Get, HttpException, Inject, Optional, NotFoundException, Param, ParseUUIDPipe, Put, Query, UseGuards } from "@nestjs/common";
 import { withTenant } from "@ddseo/db";
 import { bestForPrompts, buildLlmsTxt, buildOrganizationJsonLd, checkAnswerAgainstFacts, citationGaps, citationSourceMap, journeyMatrix, sameAsIssues, type BrandFacts } from "@ddseo/shared";
+import { kgSearch, wikidataSearch } from "@ddseo/providers";
+import { normalizeText } from "@ddseo/shared";
 import type pg from "pg";
+import { PUBLIC_DEPS, type PublicDeps } from "./public.controller.js";
+import { RateLimiter } from "./ratelimit.js";
 import { AuthGuard, PG_POOL, Roles, Tenant, TenantGuard, UserId, type TenantCtx } from "./tenant.js";
 
 const str = (v: unknown, max = 200) => (typeof v === "string" ? v.trim().slice(0, max) : "");
@@ -18,7 +22,8 @@ function parseFacts(b: any): BrandFacts {
 @Controller("api")
 @UseGuards(AuthGuard, TenantGuard)
 export class BrandController {
-  constructor(@Inject(PG_POOL) private readonly pool: pg.Pool) {}
+  private readonly limiter = new RateLimiter();
+  constructor(@Inject(PG_POOL) private readonly pool: pg.Pool, @Optional() @Inject(PUBLIC_DEPS) private readonly deps?: PublicDeps) {}
 
   @Get("projects/:projectId/brand-facts")
   async get(@Tenant() t: TenantCtx, @Param("projectId", ParseUUIDPipe) projectId: string) {
@@ -47,6 +52,26 @@ export class BrandController {
     if (!row) throw new NotFoundException("no brand facts yet");
     const facts = row.facts as BrandFacts;
     return { jsonLd: buildOrganizationJsonLd(facts), llmsTxt: buildLlmsTxt(facts), issues: sameAsIssues(facts), note: "llms.txt is informational; there is no evidence it changes ranking or citation." };
+  }
+
+  /** Is the brand a known entity? Wikidata (no key) and Google Knowledge Graph (KG_API_KEY). Read-only; DDSEO never edits Wikidata. Sends only the brand name, on request, once a minute per organisation. */
+  @Get("projects/:projectId/entity-check")
+  async entityCheck(@Tenant() t: TenantCtx, @Param("projectId", ParseUUIDPipe) projectId: string, @Query("lang") lang?: string) {
+    const row = await withTenant(t.orgId, async (db) => (await db.query("SELECT facts FROM brand_facts WHERE project_id = $1", [projectId])).rows[0], this.pool);
+    if (!row) throw new NotFoundException("Save your brand facts first.");
+    if (!this.limiter.take("entity:" + t.orgId, 1, 60_000).ok) throw new HttpException({ statusCode: 429, code: "rate_limited", message: "Entity checks are limited to one per minute. Please try again shortly." }, 429);
+    const facts = row.facts as BrandFacts, l = lang === "ar" ? "ar" : "en", f = this.deps?.entityFetch ?? fetch;
+    const [wd, kg] = await Promise.all([wikidataSearch(f, facts.name, l), kgSearch(f, process.env.KG_API_KEY ?? "", facts.name, l)]);
+    const same = (a: string) => normalizeText(a) === normalizeText(facts.name);
+    const host = new URL(facts.url).hostname.replace(/^www./, "");
+    return {
+      brand: facts.name, info_class: "observed",
+      wikidata: wd.status === "ok" ? { status: "ok", matches: wd.data.map((e) => ({ ...e, exactName: same(e.label) })), exact: wd.data.some((e) => same(e.label)) } : { status: wd.status, matches: [], exact: false },
+      knowledgeGraph: !process.env.KG_API_KEY ? { status: "not_configured", matches: [], exact: false }
+        : kg.status === "ok" ? { status: "ok", matches: kg.data.map((e) => ({ ...e, exactName: same(e.name), sameSite: !!e.url && e.url.includes(host) })), exact: kg.data.some((e) => same(e.name) && !!e.url && e.url.includes(host)) } : { status: kg.status, matches: [], exact: false },
+      sameAsIssues: sameAsIssues(facts),
+      checklist: ["Wikidata and Reddit are edited by people, never by DDSEO.", "Add a Wikidata item only if the brand meets Wikidata's notability rules, with independent references.", "Keep name, website, address and profiles identical everywhere (see sameAs).", "Link official profiles from your site with sameAs in Organization JSON-LD."],
+    };
   }
 
   @Get("cohorts/:id/insights")

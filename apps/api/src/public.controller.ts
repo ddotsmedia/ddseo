@@ -13,6 +13,8 @@ export interface AnswerSample { prompt: string; mentioned: boolean; cited: boole
 export interface PublicDeps {
   guard?: GuardOptions; perHostIntervalMs?: number; limiter?: RateLimiter;
   send?: SendFn; turnstile?: TurnstileFn;
+  /** fetch used for entity checks (Wikidata / Knowledge Graph). Tests inject recorded fixtures. */
+  entityFetch?: typeof fetch;
   /** Live AI answer sampling (needs a provider key). Absent or null = "not run". */
   sampleAnswers?: (brand: string, domain: string) => Promise<AnswerSample[] | null>;
 }

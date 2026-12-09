@@ -1,7 +1,7 @@
 import { setRequestLocale } from "next-intl/server";
 import { apiGet, resolveCtx } from "@/lib/api";
 import { t2 } from "@/lib/public-content";
-import { FactsForm, Publisher, Templates } from "./brand-forms";
+import { EntityCheck, FactsForm, Publisher, Templates } from "./brand-forms";
 
 export default async function Brand({ params }: { params: Promise<{ locale: string }> }) {
   const { locale } = await params;
@@ -15,6 +15,7 @@ export default async function Brand({ params }: { params: Promise<{ locale: stri
       <p className="text-sm text-[var(--muted)]">{t2({ en: "Facts you confirm here are used to check what AI answers say about you, and to draft JSON-LD and llms.txt. Nothing is published automatically.", ar: "الحقائق التي تؤكدها هنا تُستخدم لفحص ما تقوله إجابات الذكاء عنك ولصياغة JSON-LD وllms.txt. لا يُنشر شيء تلقائيًا." }, locale)}</p>
       {!f.ok ? <p role="alert" className="text-red-600">{t2({ en: "Could not load brand facts. Try again shortly.", ar: "تعذّر تحميل الحقائق. حاول لاحقًا." }, locale)}</p> : <FactsForm org={org} project={project} facts={f.data.facts} locale={locale} />}
       <Publisher org={org} project={project} locale={locale} />
+      <EntityCheck org={org} project={project} locale={locale} />
       <Templates org={org} locale={locale} />
     </section>
   );

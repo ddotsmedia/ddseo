@@ -95,3 +95,34 @@ export function Templates({ org, locale }: { org: string; locale: string }) {
     </form>
   );
 }
+
+type Match = { id: string; name?: string; label?: string; description?: string | null; url?: string | null; exactName: boolean; sameSite?: boolean };
+type Part = { status: string; matches: Match[]; exact: boolean };
+export function EntityCheck({ org, project, locale }: { org: string; project: string; locale: string }) {
+  const [r, setR] = useState<{ wikidata: Part; knowledgeGraph: Part; checklist: string[] } | null>(null); const [err, setErr] = useState<string | null>(null); const [busy, setBusy] = useState(false);
+  const L = (en: string, ar: string) => t2({ en, ar }, locale);
+  async function run() {
+    if (busy) return;
+    setBusy(true); setErr(null);
+    try {
+      const res = await fetch(`/api/projects/${project}/entity-check?lang=${locale}`, { credentials: "include", headers: { "x-org-id": org }, cache: "no-store" });
+      const data = await res.json().catch(() => null);
+      if (res.ok) setR(data); else { setR(null); setErr(data?.message ?? L("Could not run the check. Try again shortly.", "تعذّر تنفيذ الفحص. حاول لاحقًا.")); }
+    } catch { setErr(L("Could not reach the server. Try again shortly.", "تعذّر الوصول إلى الخادم. حاول لاحقًا.")); }
+    setBusy(false);
+  }
+  const status = (p: Part) => p.status === "ok" ? (p.exact ? L("Found — name matches", "موجود — الاسم مطابق") : L("Found — no exact match", "موجود — دون تطابق تام")) : p.status === "no_data" ? L("Not found", "غير موجود") : p.status === "not_configured" ? L("Not set up (needs a Google API key)", "غير مُفعّل (يتطلب مفتاح Google API)") : L("Could not check", "تعذّر الفحص");
+  return (
+    <div className="card grid gap-3">
+      <h2 className="font-medium">{L("Entity check (Wikidata and Google Knowledge Graph)", "فحص الكيان (Wikidata وGoogle Knowledge Graph)")}</h2>
+      <p className="text-xs text-[var(--muted)]">{L("Sends only your brand name to Wikidata and Google, when you press the button.", "يرسل اسم علامتك فقط إلى Wikidata وGoogle عند الضغط على الزر.")}</p>
+      <button type="button" onClick={run} disabled={busy} className="btn w-fit">{L("Check entities", "افحص الكيانات")}</button>
+      {err && <p role="alert" className="text-sm text-red-600">{err}</p>}
+      {r && <>
+        <ul className="grid gap-1 text-sm"><li>Wikidata: {status(r.wikidata)}</li><li>Google Knowledge Graph: {status(r.knowledgeGraph)}</li></ul>
+        {[...r.wikidata.matches, ...r.knowledgeGraph.matches].length > 0 && <ul className="grid gap-1 text-xs text-[var(--muted)]">{[...r.wikidata.matches, ...r.knowledgeGraph.matches].map((m) => <li key={m.id}>{m.label ?? m.name} ({m.id}){m.description ? ` — ${m.description}` : ""}</li>)}</ul>}
+        <ul className="grid gap-1 text-sm">{r.checklist.map((c) => <li key={c}>• {c}</li>)}</ul>
+      </>}
+    </div>
+  );
+}
