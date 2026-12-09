@@ -18,6 +18,7 @@ import { InsightsController } from "./insights.controller.js";
 import { GeoController } from "./geo.controller.js";
 import { BrandController } from "./brand.controller.js";
 import { KpiController } from "./kpi.controller.js";
+import { RefreshController } from "./refresh.controller.js";
 import { AdminGuard, LicenceController } from "./licence.controller.js";
 import { PUBLIC_DEPS, PublicController, type PublicDeps } from "./public.controller.js";
 import { AI_QUEUE, BullAiQueue, type AiQueue } from "./queue.js";
@@ -28,7 +29,7 @@ class AppModule {
   static forPool(pool: pg.Pool, auth: Auth, queue: CrawlQueue, google: GoogleDeps, collectQueue: CollectQueue, rankQueue: RankQueue, aiQueue: AiQueue, publicDeps: PublicDeps): DynamicModule {
     return {
       module: AppModule,
-      controllers: [HealthController, OrgsController, ProjectsController, WorkController, ConnectorsController, OverviewController, SetupController, KeywordsController, InsightsController, GeoController, BrandController, LicenceController, PublicController, KpiController],
+      controllers: [HealthController, OrgsController, ProjectsController, WorkController, ConnectorsController, OverviewController, SetupController, KeywordsController, InsightsController, GeoController, BrandController, LicenceController, PublicController, KpiController, RefreshController],
       providers: [{ provide: PG_POOL, useValue: pool }, { provide: AUTH, useValue: auth }, { provide: CRAWL_QUEUE, useValue: queue }, { provide: GOOGLE, useValue: google }, { provide: COLLECT_QUEUE, useValue: collectQueue }, { provide: RANK_QUEUE, useValue: rankQueue }, { provide: AI_QUEUE, useValue: aiQueue }, { provide: PUBLIC_DEPS, useValue: publicDeps }, AuthGuard, TenantGuard, AdminGuard],
     };
   }

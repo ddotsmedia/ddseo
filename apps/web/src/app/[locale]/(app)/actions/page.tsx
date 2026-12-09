@@ -1,5 +1,6 @@
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import { apiGet, resolveCtx } from "@/lib/api";
+import { RefreshQueue } from "./refresh-queue";
 import { ActionRow, type ActionItem } from "./action-row";
 
 export default async function Actions({ params }: { params: Promise<{ locale: string }> }) {
@@ -25,6 +26,7 @@ export default async function Actions({ params }: { params: Promise<{ locale: st
           </table>
         </div>
       )}
+      <RefreshQueue org={org} project={project} locale={locale} />
     </section>
   );
 }
