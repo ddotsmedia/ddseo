@@ -2,7 +2,7 @@ import { getTranslations, setRequestLocale } from "next-intl/server";
 import { apiGet, resolveCtx } from "@/lib/api";
 import { RedeemForm, RenewalButton } from "./licence-client";
 
-type Lic = { state: string; daysLeft: number | null; expiresAt: string | null; deleteAfter: string | null; limits: Record<string, number> };
+type Lic = { state: string; daysLeft: number | null; expiresAt: string | null; deleteAfter: string | null; limits: Record<string, number>; usage?: Record<string, number>; enforced?: boolean };
 
 export default async function LicencePage({ params }: { params: Promise<{ locale: string }> }) {
   const { locale } = await params;
@@ -23,7 +23,7 @@ export default async function LicencePage({ params }: { params: Promise<{ locale
         {l.state === "expired" && <p className="text-sm text-[var(--muted)]">{t("readOnly", { date: l.deleteAfter ? new Date(l.deleteAfter).toLocaleDateString(locale) : "" })}</p>}
         {(l.state === "expired" || (l.state === "active" && (l.daysLeft ?? 99) <= 15)) && <div className="mt-3"><RenewalButton org={org} /></div>}
         <h3 className="mt-4 text-sm font-medium">{t("limits")}</h3>
-        <ul className="mt-1 grid gap-1 text-sm text-[var(--muted)]">{Object.entries(l.limits).map(([k, v]) => <li key={k}>{t(`limit.${k}`)}: {v.toLocaleString(locale)}</li>)}</ul>
+        <ul className="mt-1 grid gap-1 text-sm text-[var(--muted)]">{Object.entries(l.limits).map(([k, v]) => <li key={k}>{t(`limit.${k}`)}: {l.usage?.[k] !== undefined ? `${l.usage[k]!.toLocaleString(locale)} / ` : ""}{v.toLocaleString(locale)}</li>)}</ul>
       </div>
       {(l.state === "none" || l.state === "revoked") && <RedeemForm org={org} />}
     </section>

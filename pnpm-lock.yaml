@@ -32,6 +32,9 @@ importers:
       '@ddseo/audit-rules':
         specifier: workspace:*
         version: link:../../packages/audit-rules
+      '@ddseo/crawler':
+        specifier: workspace:*
+        version: link:../../packages/crawler
       '@ddseo/db':
         specifier: workspace:*
         version: link:../../packages/db

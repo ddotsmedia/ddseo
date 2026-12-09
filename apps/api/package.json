@@ -13,6 +13,7 @@
   },
   "dependencies": {
     "@ddseo/audit-rules": "workspace:*",
+    "@ddseo/crawler": "workspace:*",
     "@ddseo/db": "workspace:*",
     "@ddseo/providers": "workspace:*",
     "@ddseo/shared": "workspace:*",
