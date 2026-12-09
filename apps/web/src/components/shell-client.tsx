@@ -1,0 +1,36 @@
+"use client";
+import { useRouter, usePathname } from "next/navigation";
+import { useEffect } from "react";
+import { setCtx } from "@/lib/client";
+
+export function ProjectSwitcher({ org, current, projects, label }: { org: string; current?: string; projects: { id: string; name: string }[]; label: string }) {
+  const router = useRouter();
+  useEffect(() => { if (current) setCtx(org, current); }, [org, current]);
+  return (
+    <select aria-label={label} className="input max-w-[16rem]" value={current ?? ""} onChange={(e) => { setCtx(org, e.target.value); router.refresh(); }}>
+      {projects.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+    </select>
+  );
+}
+
+export function LocaleToggle({ locale, label }: { locale: string; label: string }) {
+  const path = usePathname();
+  const other = locale === "ar" ? "en" : "ar";
+  return <a className="btn btn-ghost" href={path.replace(/^\/(en|ar)/, `/${other}`)}>{label}</a>;
+}
+
+export function UserMenu({ locale, label, signOut }: { locale: string; label: string; signOut: string }) {
+  async function out() {
+    await fetch("/api/auth/sign-out", { method: "POST", credentials: "include", headers: { "content-type": "application/json" }, body: "{}" });
+    document.cookie = "ddseo_ctx=; path=/; max-age=0";
+    window.location.href = `/${locale}/sign-in`;
+  }
+  return (
+    <details className="relative">
+      <summary className="btn btn-ghost cursor-pointer list-none">{label}</summary>
+      <div className="absolute end-0 z-10 mt-1 w-40 rounded-lg border border-[var(--border)] bg-[var(--surface)] p-1 shadow">
+        <button onClick={out} className="w-full rounded px-3 py-2 text-start text-sm hover:bg-slate-100">{signOut}</button>
+      </div>
+    </details>
+  );
+}

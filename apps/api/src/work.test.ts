@@ -119,6 +119,14 @@ d("api: crawl runs, findings, actions, validations (tenant isolation)", () => {
     expect(res.body).toEqual([]);
   });
 
+  it("status: only todo/in_progress; viewer 403; other org 409", async () => {
+    const id = (await http.post(`/api/projects/${projA}/actions`).set(as(A, orgA)).send({ title: "Status task" })).body.id;
+    expect((await http.post(`/api/actions/${id}/status`).set(as(A, orgA)).send({ status: "in_progress" })).body.technical_status).toBe("in_progress");
+    expect((await http.post(`/api/actions/${id}/status`).set(as(A, orgA)).send({ status: "verified" })).status).toBe(400);
+    expect((await http.post(`/api/actions/${id}/status`).set(as(V, orgA)).send({ status: "todo" })).status).toBe(403);
+    expect((await http.post(`/api/actions/${id}/status`).set(as(B, orgB)).send({ status: "todo" })).status).toBe(409);
+  });
+
   it("client_viewer can read but not mutate", async () => {
     expect((await http.get(`/api/projects/${projA}/actions`).set(as(V, orgA))).status).toBe(200);
     expect((await http.post(`/api/projects/${projA}/crawl-runs`).set(as(V, orgA)).send({})).status).toBe(403);

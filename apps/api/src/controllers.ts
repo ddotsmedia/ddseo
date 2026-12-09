@@ -58,11 +58,17 @@ export class ProjectsController {
 
   @Post()
   @Roles("owner", "admin", "analyst")
-  async create(@Tenant() t: TenantCtx, @Body() body: { name?: string; rootUrl?: string }) {
+  async create(@Tenant() t: TenantCtx, @Body() body: { name?: string; rootUrl?: string; country?: string; lang?: string }) {
     const name = body?.name?.trim();
     let url: URL;
     try { url = new URL(body?.rootUrl ?? ""); } catch { throw new BadRequestException("rootUrl must be a valid http(s) URL"); }
     if (!name || !/^https?:$/.test(url.protocol)) throw new BadRequestException("name and http(s) rootUrl required");
-    return withTenant(t.orgId, async (db) => (await db.query("INSERT INTO projects (org_id, name, root_url) VALUES ($1,$2,$3) RETURNING id, name, root_url", [t.orgId, name, url.href])).rows[0], this.pool);
+    const country = body?.country?.toUpperCase(); const lang = body?.lang?.toLowerCase();
+    if ((country !== undefined && !/^[A-Z]{2}$/.test(country)) || (lang !== undefined && !/^[a-z]{2,3}$/.test(lang))) throw new BadRequestException("country must be 2 letters, lang 2-3 letters");
+    return withTenant(t.orgId, async (db) => {
+      const p = (await db.query("INSERT INTO projects (org_id, name, root_url) VALUES ($1,$2,$3) RETURNING id, name, root_url", [t.orgId, name, url.href])).rows[0];
+      if (country && lang) await db.query("INSERT INTO markets (org_id, project_id, country, lang, device) VALUES ($1,$2,$3,$4,'desktop')", [t.orgId, p.id, country, lang]);
+      return p;
+    }, this.pool);
   }
 }

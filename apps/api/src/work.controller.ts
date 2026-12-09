@@ -143,6 +143,19 @@ export class WorkController {
     });
   }
 
+  /** Humans may only move work between todo and in_progress; verified/failed are decided by the worker from re-crawl evidence. */
+  @Post("actions/:id/status")
+  @Roles(...WRITE)
+  async setStatus(@Tenant() t: TenantCtx, @Param("id", ParseUUIDPipe) id: string, @Body() body: { status?: string }) {
+    const status = body?.status;
+    if (status !== "todo" && status !== "in_progress") throw new BadRequestException("status must be todo or in_progress");
+    return this.tx(t, async (db) => {
+      const r = await db.query("UPDATE actions SET technical_status = $2 WHERE id = $1 AND technical_status IN ('todo','in_progress','failed_verification') RETURNING id, technical_status", [id, status]);
+      if (!r.rows[0]) throw new ConflictException("action not found or not editable");
+      return r.rows[0];
+    });
+  }
+
   @Post("actions/:id/assign")
   @Roles(...WRITE)
   async assign(@Tenant() t: TenantCtx, @Param("id", ParseUUIDPipe) id: string, @Body() body: { userId?: string }) {

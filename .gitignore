@@ -12,3 +12,4 @@ next-env.d.ts
 out
 docs/autorun.log
 docs/private/
+*.tsbuildinfo

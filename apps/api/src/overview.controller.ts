@@ -1,9 +1,12 @@
 import { Controller, Get, Inject, NotFoundException, Param, ParseUUIDPipe, UseGuards } from "@nestjs/common";
 import { withTenant, type Db } from "@ddseo/db";
+import { INDEXABILITY_BLOCKER_IDS } from "@ddseo/audit-rules";
 import type pg from "pg";
 import { AuthGuard, PG_POOL, Tenant, TenantGuard, type TenantCtx } from "./tenant.js";
 
 const WINDOW_DAYS = 28;
+/** AI-readiness checks shown as pass/fail (no composite score). Pass is only reported once a crawl has completed. */
+const AI_READINESS = ["ai-bot-meta-noindex", "robots-txt-error", "schema-json-invalid", "schema-organization-missing", "main-text-missing", "extract-question-headings-missing", "summary-block-missing", "product-schema-incomplete"];
 
 /** Overview numbers. Every block carries its info class; a block with no data is null, never zero. */
 @Controller("api")
@@ -61,6 +64,14 @@ export class OverviewController {
        GROUP BY 1`, [projectId])).rows;
     const inspections = verdicts.length ? { info_class: "connected", verdicts: Object.fromEntries(verdicts.map((r) => [r.verdict ?? "UNKNOWN", r.n])) } : null;
 
+    const latestRun = (await db.query("SELECT id, status, pages_crawled, max_pages, started_at, finished_at, created_at FROM crawl_runs WHERE project_id = $1 ORDER BY created_at DESC LIMIT 1", [projectId])).rows[0] ?? null;
+    const openRules = new Map((await db.query<{ rule_id: string; n: number }>(
+      "SELECT rule_id, count(*)::int AS n FROM findings WHERE project_id = $1 AND state IN ('open','in_action') GROUP BY rule_id", [projectId])).rows.map((r) => [r.rule_id, r.n]));
+    const aiReadiness = AI_READINESS.map((ruleId) => ({ ruleId, status: !lastCrawl ? "unknown" : openRules.has(ruleId) ? "fail" : "pass", affected: openRules.get(ruleId) ?? 0 }));
+    const blockers = (await db.query(
+      "SELECT id, rule_id, severity, template_key, affected_count, evidence->>'title' AS title FROM findings WHERE project_id = $1 AND state IN ('open','in_action') AND rule_id = ANY($2) AND severity IN ('critical','high') ORDER BY affected_count DESC LIMIT 10",
+      [projectId, [...INDEXABILITY_BLOCKER_IDS]])).rows;
+
     const connectors = (await db.query<{ status: string; n: number }>(
       "SELECT status, count(*)::int AS n FROM connectors WHERE project_id = $1 GROUP BY status", [projectId])).rows;
 
@@ -70,6 +81,9 @@ export class OverviewController {
       generatedAt: new Date().toISOString(),
       lastCrawl: lastCrawl ? { info_class: "observed", run_id: lastCrawl.id, pages_crawled: lastCrawl.pages_crawled, finished_at: lastCrawl.finished_at } : null,
       findings,
+      latestRun,
+      aiReadiness,
+      blockers,
       search,
       analytics,
       inspections,

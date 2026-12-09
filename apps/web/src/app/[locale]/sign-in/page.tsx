@@ -1,13 +1,14 @@
 "use client";
 
 import { useState } from "react";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 
 // Better Auth lives on the API (/api/auth/*). The base URL is public because the browser posts to it.
 const AUTH_URL = ""; // same-origin: next.config rewrites /api/* to the API
 
 export default function SignIn() {
   const t = useTranslations("signIn");
+  const locale = useLocale();
   const [error, setError] = useState(false);
   const [pending, setPending] = useState(false);
 
@@ -23,7 +24,7 @@ export default function SignIn() {
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ email: form.get("email"), password: form.get("password") }),
       });
-      if (!res.ok) setError(true); else window.location.href = "/";
+      if (!res.ok) setError(true); else window.location.href = `/${locale}`;
     } catch {
       setError(true);
     } finally {
@@ -43,7 +44,7 @@ export default function SignIn() {
           {t("password")}
           <input name="password" type="password" required autoComplete="current-password" className="rounded border border-[var(--border)] bg-transparent px-2 py-1" />
         </label>
-        <button type="submit" disabled={pending} className="rounded bg-[var(--accent)] px-3 py-2 text-white disabled:opacity-50">
+        <button type="submit" disabled={pending} className="btn justify-center">
           {t("submit")}
         </button>
         {error && <p role="alert" className="text-sm text-red-600">{t("failed")}</p>}

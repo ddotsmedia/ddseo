@@ -19,6 +19,17 @@ Permission denial: never retry or route around it. Log it in BLOCKERS.md, print 
 - Add `dev` scripts to apps/api and apps/worker (tsx watch). Sample-data badge must show on demo rows. Missing provider keys must never crash startup.
 - Verify yourself: /api/health 200; sign-in with demo user returns session cookie; GET projects/findings returns seeded data; web pages /en and /ar return 200 (curl). Then print exactly: "LOCAL READY: http://localhost:3000 — demo@ddseo.local / Demo12345!". README: 5-line "Run locally" section. Commit + push.
 
+## NOW-2 — usable local app (owner request 2026-12-09; do next, before S3 checklist)
+Owner saw only "Choose a project to see its overview." Make the local app a usable product with the seeded demo data:
+- Auth gate: signed-out → /[locale]/sign-in; after sign-in → Overview of the first project; selected project kept in a cookie.
+- App shell: left sidebar (Overview; the 10 modules from plan §2A; Actions; Reports; Settings), top bar with project switcher, EN/AR toggle (RTL mirrors), user menu with sign-out. Modules not built yet show a short description + "Arrives in sprint Sx" — never a blank page.
+- Overview: project header (domain, last crawl time, status), findings by severity (critical/high/medium counts), top 10 actions by priority, AI-readiness checks pass/fail list, foundations-first blockers, "Run crawl" button (enqueues; status updates via polling). No composite score.
+- Site Health (Technical Audit): findings table with severity/rule/template filters, search, pagination; row → finding detail with evidence.
+- Actions: list with status change, assign to me, request verification. Projects: list + create form (domain, market, language).
+- Settings → Connections: Google, Bing, GA4, PageSpeed, Resend, R2 each "Not connected" + what is needed.
+- Design: clean SaaS look, Tailwind, Inter + IBM Plex Sans Arabic, light theme, severity chips, empty states that say the next step.
+- Verify: Playwright headless smoke test — sign in → Overview shows seeded counts → Site Health shows rows → finding detail → /ar is RTL; save screenshots to docs/private/screens/. Then print "LOCAL READY v2: http://localhost:3000 — demo@ddseo.local / Demo12345!". Commit + push.
+
 ## S0 Readiness
 - Repo exists (owner created https://github.com/ddotsmedia/ddseo, 2026-12-09). If no .git: `git init -b main`, `git remote add origin https://github.com/ddotsmedia/ddseo.git`, commit all, `git push -u origin main`. If push is denied, log BLOCKED once and continue building. Secrets VPS_HOST/VPS_USER/VPS_SSH_KEY via `gh secret set` if available (else BLOCKERS.md).
 - Fill docs/benchmarks/*.csv: 300 keywords (150 AR/150 EN, UAE), 60 prompts, 30 UAE/GCC domains. Mark status "draft — owner review".
