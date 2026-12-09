@@ -161,6 +161,22 @@ describe("S2 rule pack (synthetic pages)", () => {
     expect(hits([start], [], "rss-feed-missing")).toEqual(["https://x.com/"]);
   });
 
+  it("soft-404-suspect flags 200 pages titled like errors", () => {
+    expect(hits([page("https://x.com/gone", { title: "Page not found" }), page("https://x.com/ok")], [], "soft-404-suspect")).toEqual(["https://x.com/gone"]);
+  });
+
+  it("faq-howto-rich-result-outdated flags FAQPage and HowTo markup", () => {
+    const pages = [page("https://x.com/f", { schemaBlocks: [{ valid: true, types: ["FAQPage"] }] }), page("https://x.com/a", { schemaBlocks: [{ valid: true, types: ["Article"] }] })];
+    expect(hits(pages, [], "faq-howto-rich-result-outdated")).toEqual(["https://x.com/f"]);
+  });
+
+  it("breadcrumb-missing and extract-question-headings-missing", () => {
+    const deep = page("https://x.com/a/b/c", { depth: 3 });
+    expect(hits([deep], [], "breadcrumb-missing")).toEqual(["https://x.com/a/b/c"]);
+    const art = page("https://x.com/blog/p", { schemaBlocks: article });
+    expect(hits([art], [], "extract-question-headings-missing")).toEqual(["https://x.com/blog/p"]);
+  });
+
   it("holdAiActions holds only on pages named by a high/critical indexability blocker", () => {
     const pages = [page("https://x.com/broken", { statusCode: 500 }), page("https://x.com/fine")];
     const findings = runAudit(pages, []);

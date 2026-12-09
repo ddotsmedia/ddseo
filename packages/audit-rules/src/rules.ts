@@ -325,6 +325,30 @@ export const EXTRA_RULES: Rule[] = [
     }),
   },
   {
+    id: "soft-404-suspect", version: 1, severity: "medium", confidence: 0.7, title: "200 pages that look like error pages (soft 404)",
+    recommendation: "Return HTTP 404 or 410 for missing content instead of a 200 'not found' page.",
+    check: (ctx) => [...ctx.pages.values()].filter((p) => htmlOk(p) && /not found|page (does not|doesn't) exist|404/i.test(`${p.title ?? ""} ${p.h1.join(" ")}`))
+      .map((p) => ({ url: p.url, detail: { title: p.title } })),
+  },
+  {
+    id: "faq-howto-rich-result-outdated", version: 1, severity: "low", confidence: 1, title: "FAQ or HowTo markup: rich-result advice is outdated",
+    recommendation: "Keep the markup only for machine readability. Do not expect FAQ or HowTo rich results; they are not promised.",
+    check: (ctx) => [...ctx.pages.values()].filter((p) => p.schemaBlocks.some((b) => b.types.some((t) => t === "FAQPage" || t === "HowTo")))
+      .map((p) => ({ url: p.url })),
+  },
+  {
+    id: "breadcrumb-missing", version: 1, severity: "low", confidence: 0.85, title: "Deep indexable pages without BreadcrumbList markup",
+    recommendation: "Add visible breadcrumbs and BreadcrumbList JSON-LD on pages 2+ clicks deep.",
+    check: (ctx) => [...ctx.pages.values()].filter((p) => indexableHtml(p) && p.depth >= 2 && !p.schemaBlocks.some((b) => b.types.includes("BreadcrumbList")))
+      .map((p) => ({ url: p.url, detail: { depth: p.depth } })),
+  },
+  {
+    id: "extract-question-headings-missing", version: 1, severity: "low", confidence: 0.7, title: "Article pages without question-style headings",
+    recommendation: "Use question headings (H2/H3 ending in ?) with a direct answer in the first ~60 words under each.",
+    check: (ctx) => [...ctx.pages.values()].filter((p) => indexableHtml(p) && isArticle(p) && p.signals.questionHeadings === 0)
+      .map((p) => ({ url: p.url })),
+  },
+  {
     id: "rss-feed-missing", version: 1, severity: "low", confidence: 0.8, title: "No RSS or Atom feed linked from the start page",
     recommendation: "Publish and link an RSS or Atom feed for content sites (presence only).",
     check: (ctx) => {
