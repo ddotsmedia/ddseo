@@ -19,7 +19,7 @@ export function runOptionsFromEnv(env: NodeJS.ProcessEnv = process.env): RunOpti
     storage: storageFromEnv(env),
     evidenceRetainDays: Number(env.EVIDENCE_RETAIN_DAYS ?? 30),
     // IndexNow: needs INDEXNOW_KEY and the key file hosted at https://<host>/<key>.txt by the site owner.
-    renderPdf: env.REPORT_PDF === "0" ? undefined : renderHtmlToPdf,
+    renderPdf: env.REPORT_PDF === "1" ? renderHtmlToPdf : undefined,   // needs Chromium (pnpm exec playwright install chromium)
     onVerifiedUrls: env.INDEXNOW_KEY ? async (host, urls) => { await pingIndexNow(fetch, { host, key: env.INDEXNOW_KEY!, urls }); } : undefined,
     probes: env.SITE_PROBES === "1" ? guardedProbes({}, env.CRAWL_USER_AGENT) : undefined,
   };

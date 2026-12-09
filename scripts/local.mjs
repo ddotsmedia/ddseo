@@ -23,7 +23,7 @@ if (!existsSync(".env")) {
   set("BETTER_AUTH_SECRET", randomBytes(32).toString("hex"));
   set("API_PORT", "3001"); set("WEB_URL", "http://localhost:3010"); set("API_URL", "http://localhost:3001");
   set("BETTER_AUTH_URL", "http://localhost:3010"); set("WEB_ORIGINS", "http://localhost:3010");
-  set("API_INTERNAL_URL", "http://127.0.0.1:3001");
+  set("API_INTERNAL_URL", "http://127.0.0.1:3001"); set("REPORT_PDF", "1");
   set("EVIDENCE_DIR", process.cwd().split("\\").join("/") + "/data/evidence");
   writeFileSync(".env", t);
   console.log("local: created .env");
