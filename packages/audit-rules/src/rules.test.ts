@@ -40,7 +40,7 @@ describe("audit rules on the fixture site (each known issue fires once, clean pa
     "soft-404-suspect", "faq-howto-rich-result-outdated", "breadcrumb-missing", "extract-question-headings-missing",
     "broken-external-link", "security-headers-missing",
     "main-text-missing", "near-duplicate-content", "hreflang-x-default-missing", "url-host-variant-duplicate",
-    "answer-too-long", "visible-date-mismatch", "comparison-table-as-image",
+    "answer-too-long", "visible-date-mismatch", "comparison-table-as-image", "sxo-cta-missing", "sxo-contact-route-missing",
     "http-not-redirected-to-https", "ssl-expiry-soon", "summary-block-missing",
     "image-sitemap-missing", "temporary-redirect-persistent"];
   it("covers every rule", () => expect([...Object.keys(expected), ...UNIT_ONLY].sort()).toEqual(RULES.map((r) => r.id).sort()));

@@ -23,7 +23,9 @@ export interface PageSignals {
   simhash: string | null;           // 64-bit simhash of 3-word shingles, hex; null when no text
   questionAnswerWords: number[];    // words in the first paragraph under each question heading (h2/h3 ending ?)
   tableImages: number;              // images whose alt says table/comparison (tables should be HTML)
-  summaryBlock: boolean;            // element with class/id summary, takeaway, tldr or key-points
+  summaryBlock: boolean;
+  ctaCount: number;                 // visible calls to action: buttons or links with conversion wording
+  formCount: number;               // <form> elements (lead capture presence)            // element with class/id summary, takeaway, tldr or key-points
 }
 
 export interface PageRecord {

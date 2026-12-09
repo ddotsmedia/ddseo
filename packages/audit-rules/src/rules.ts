@@ -471,6 +471,17 @@ export const EXTRA_RULES: Rule[] = [
     check: (ctx) => [...ctx.pages.values()].filter((p) => indexableHtml(p) && isArticle(p) && !p.signals.summaryBlock).map((p) => ({ url: p.url })),
   },
   {
+    id: "sxo-cta-missing", version: 1, severity: "medium", confidence: 0.7, title: "Commercial pages without a visible conversion call to action",
+    recommendation: "Show one clear conversion action (book, buy, quote, contact) above the fold. Presence check only; wording is a heuristic.",
+    check: (ctx) => [...ctx.pages.values()].filter((p) => indexableHtml(p) && isCommercial(p) && p.signals.ctaCount === 0).map((p) => ({ url: p.url })),
+  },
+  {
+    id: "sxo-contact-route-missing", version: 1, severity: "low", confidence: 0.7, title: "Commercial pages with no form and no contact route",
+    recommendation: "Give commercial pages a contact route: a form, or a link to a contact or pricing page.",
+    check: (ctx) => [...ctx.pages.values()].filter((p) => indexableHtml(p) && isCommercial(p) && p.signals.formCount === 0 && !p.signals.policyLinks.contact)
+      .map((p) => ({ url: p.url })),
+  },
+  {
     id: "rss-feed-missing", version: 1, severity: "low", confidence: 0.8, title: "No RSS or Atom feed linked from the start page",
     recommendation: "Publish and link an RSS or Atom feed for content sites (presence only).",
     check: (ctx) => {
@@ -483,6 +494,9 @@ export const EXTRA_RULES: Rule[] = [
 function startPage(ctx: AuditContext): PageRecord | undefined {
   return [...ctx.pages.values()].find((p) => p.depth === 0);
 }
+/** Commercial intent by path or schema (SXO checks run only here). */
+const isCommercial = (p: PageRecord) => /^\/(services?|products?|pricing|shop|buy|book|plans?)(\/|$)/.test(new URL(p.url).pathname)
+  || p.schemaBlocks.some((b) => b.types.some((t) => t === "Product" || t === "Offer"));
 const isArticle = (p: PageRecord) => p.schemaBlocks.some((b) => b.types.some((t) => /^(Article|BlogPosting|NewsArticle)$/.test(t)));
 
 export type ParamClass = "session" | "sort" | "filter" | "print" | "search" | "tag";

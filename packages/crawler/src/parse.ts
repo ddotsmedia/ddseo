@@ -1,11 +1,23 @@
 import * as cheerio from "cheerio";
 import type { HreflangLink, PageSignals, SchemaBlock } from "./types.js";
 
+/** Conversion wording for SXO checks (presence only; not a quality score). */
+const CTA_WORDS = /\b(buy|book|order|contact|get (a )?quote|request|call|whatsapp|sign ?up|get started|subscribe|start (your )?(free )?trial|add to cart|enquire|inquire)\b/i;
+
+function countCtas($: cheerio.CheerioAPI): number {
+  let n = 0;
+  $("a, button, input[type=submit]").each((_, el) => {
+    const label = `${$(el).text()} ${$(el).attr("value") ?? ""}`;
+    if (CTA_WORDS.test(label)) n++;
+  });
+  return n;
+}
+
 export function emptySignals(): PageSignals {
   return {
     images: 0, imagesMissingAlt: 0, insecureResources: [], domNodes: 0, rssFeed: false, amphtml: null,
     authorSignal: false, policyLinks: { about: false, contact: false, privacy: false }, questionHeadings: 0, tables: 0, timeDatetime: null,
-    canonicalCount: 0, wordCount: 0, simhash: null, questionAnswerWords: [], tableImages: 0, summaryBlock: false,
+    canonicalCount: 0, wordCount: 0, simhash: null, questionAnswerWords: [], tableImages: 0, summaryBlock: false, ctaCount: 0, formCount: 0,
   };
 }
 
@@ -119,6 +131,8 @@ export function parseHtml(html: string, baseUrl: string) {
       return p.length ? [text(p.text()).split(" ").filter(Boolean).length] : [];
     }),
     tableImages: $("img[alt]").filter((_, el) => /table|comparison/i.test($(el).attr("alt") ?? "")).length,
+    ctaCount: countCtas($),
+    formCount: $("form").length,
     summaryBlock: $('[class*="summary" i], [id*="summary" i], [class*="takeaway" i], [id*="tldr" i], [class*="key-points" i]').length > 0,
   };
   return {

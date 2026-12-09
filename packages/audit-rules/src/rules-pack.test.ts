@@ -8,7 +8,7 @@ import type { AuditContext } from "./types.js";
 const signals = (): PageRecord["signals"] => ({
   images: 0, imagesMissingAlt: 0, insecureResources: [], domNodes: 0, rssFeed: false, amphtml: null,
   authorSignal: false, policyLinks: { about: false, contact: false, privacy: false }, questionHeadings: 0, tables: 0, timeDatetime: null,
-  canonicalCount: 0, wordCount: 500, simhash: null, questionAnswerWords: [], tableImages: 0, summaryBlock: false,
+  canonicalCount: 0, wordCount: 500, simhash: null, questionAnswerWords: [], tableImages: 0, summaryBlock: false, ctaCount: 1, formCount: 1,
 });
 const article = [{ valid: true, types: ["BlogPosting"] }];
 
@@ -262,5 +262,18 @@ describe("S2 rule pack (synthetic pages)", () => {
     const a = page("https://x.com/a", { hreflang: [{ lang: "ar", href: "https://x.com/b" }] });
     const b = page("https://x.com/b", { statusCode: 404, metaRobots: null });
     expect(hits([a, b], [], "hreflang-target-not-ok")).toEqual(["https://x.com/a"]);
+  });
+});
+
+describe("SXO conversion checks (commercial pages only)", () => {
+  it("sxo-cta-missing and sxo-contact-route-missing fire on commercial pages without a CTA or contact route", () => {
+    const sig = { ...signals(), ctaCount: 0, formCount: 0 };
+    const pages = [
+      page("https://x.com/services/seo", { signals: sig }),
+      page("https://x.com/blog/post", { signals: sig }),
+      page("https://x.com/pricing", { signals: { ...sig, ctaCount: 2, formCount: 1 } }),
+    ];
+    expect(hits(pages, [], "sxo-cta-missing")).toEqual(["https://x.com/services/seo"]);
+    expect(hits(pages, [], "sxo-contact-route-missing")).toEqual(["https://x.com/services/seo"]);
   });
 });

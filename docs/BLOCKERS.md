@@ -16,3 +16,4 @@
 - 2026-12-09 RESOLVED: Docker running; e2e and 0007 round-trip tested green (see PROGRESS). Still open from S2: probe wiring via guarded fetch, image sitemap, 302/307 history, evidence wiring into pipeline, prod ports (S3 audit).
 - 2026-12-09 RESOLVED: probe wiring, image sitemap, 302/307 history, evidence storage (see PROGRESS). Only prod ports (S3 audit) remain from S2.
 - 2026-12-09 Google OAuth live check: GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET / GOOGLE_REDIRECT_URI and TOKEN_ENC_KEY not provided. Code is tested against a fake Google (token, revoke, GSC, GA4). Owner: create an OAuth client (Web), add redirect URI, set the env vars, add webmasters.readonly + analytics.readonly to the consent screen (sensitive scopes need Google verification before non-test users).
+- 2026-12-09 SXO PSI + CrUX Core Web Vitals: needs Google PageSpeed API key (not provided). Owner: set PSI_API_KEY. Mobile tap-target check also needs rendering (not built).
