@@ -14,6 +14,11 @@ Permission denial: never retry or route around it. Log it in BLOCKERS.md, print 
 ## Owner one-time steps (outside automation)
 - Git + GitHub repo: auto mode refuses creating a repo and the first push. Owner switches to normal permission mode once (Shift+Tab) and approves Claude Code's prompt; afterwards back to auto mode.
 
+## NOW — local live (owner request 2026-12-09, do before anything else)
+- One command `pnpm local` (root script → scripts/local.mjs, Windows-safe, no bash): (1) if no `.env`, copy `.env.example` and fill local values (random BETTER_AUTH_SECRET, TOKEN_ENC_KEY 32-byte hex, API port 3001, WEB_URL http://localhost:3000, API_URL http://localhost:3001; Google/Resend/R2/PSI left empty = features show "not connected"); (2) `docker compose -p ddseo-dev -f infra/compose/<dev file> up -d` for Postgres 5440 + Redis 6390, wait until healthy; (3) run roles SQL + `pnpm db:migrate`; (4) seed script (idempotent): demo org "DDSEO Demo", owner user demo@ddseo.local / Demo12345!, one project on the local fixture site, one completed crawl with findings, actions and AI-readiness evidence, all rows is_demo=true; (5) start api (watch), worker, web (`next dev -p 3000`) together via turbo `dev` tasks with prefixed logs.
+- Add `dev` scripts to apps/api and apps/worker (tsx watch). Sample-data badge must show on demo rows. Missing provider keys must never crash startup.
+- Verify yourself: /api/health 200; sign-in with demo user returns session cookie; GET projects/findings returns seeded data; web pages /en and /ar return 200 (curl). Then print exactly: "LOCAL READY: http://localhost:3000 — demo@ddseo.local / Demo12345!". README: 5-line "Run locally" section. Commit + push.
+
 ## S0 Readiness
 - Repo exists (owner created https://github.com/ddotsmedia/ddseo, 2026-12-09). If no .git: `git init -b main`, `git remote add origin https://github.com/ddotsmedia/ddseo.git`, commit all, `git push -u origin main`. If push is denied, log BLOCKED once and continue building. Secrets VPS_HOST/VPS_USER/VPS_SSH_KEY via `gh secret set` if available (else BLOCKERS.md).
 - Fill docs/benchmarks/*.csv: 300 keywords (150 AR/150 EN, UAE), 60 prompts, 30 UAE/GCC domains. Mark status "draft — owner review".
