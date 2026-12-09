@@ -160,7 +160,22 @@
     "failed": "Could not create the project.",
     "empty": "No projects yet. Add your first site below.",
     "select": "Open",
-    "badUrl": "Enter a valid domain or URL."
+    "badUrl": "Enter a valid domain or URL.",
+    "settings": "Settings",
+    "rename": "Rename project",
+    "save": "Save",
+    "saved": "Saved.",
+    "saveFailed": "Could not save.",
+    "archiveTitle": "Archive project",
+    "archiveBody": "Hides the project and frees its domain. Crawls, findings and reports are kept.",
+    "archive": "Archive project",
+    "confirmTitle": "Archive {name}?",
+    "confirmBody": "The project disappears from your lists. You can add the same domain again afterwards.",
+    "cancel": "Cancel",
+    "confirmArchive": "Archive",
+    "archiveFailed": "Could not archive.",
+    "notFound": "Project not found.",
+    "alreadyArchived": "This project is archived."
   },
   "reportsUi": {
     "title": "Reports",

@@ -46,23 +46,71 @@ for (const p of ["keywords", "setup", "projects", "settings", "reports", "geo", 
   const r = await page.goto(`${BASE}/en/${p}`);
   ok(r.status() === 200 && (await page.innerText("main")).length > 20, `/en/${p} is not blank`);
 }
-// Projects -> Add project: success path (suqly) and a real API error shown in the form.
-await page.goto(`${BASE}/en/projects`);
-const pname = `suqly-${Date.now().toString(36)}`;
-await page.fill('input[name="name"]', pname);
-await page.fill('input[name="domain"]', "https://suqly.com/");
-await page.fill('input[name="country"]', "AE");
-await page.selectOption('select[name="lang"]', "en");
-const created = page.waitForResponse((r) => r.url().includes("/api/projects") && r.request().method() === "POST");
-await page.click('button:has-text("Create project")');
-ok((await created).status() === 201, "POST /api/projects returns 201 for suqly");
-await page.waitForSelector("text=Project created");
-await page.reload();
-ok((await page.innerText("main")).includes(pname), "new project is listed");
-await page.fill('input[name="domain"]', "ftp://suqly.test/");
-await page.click('button:has-text("Create project")');
-await page.waitForSelector('form [role="alert"]');
-ok(/400: .*rootUrl required/.test(await page.innerText('form [role="alert"]')), "a failing create shows the real API error message");
+// Projects: create -> Overview of the new project, duplicate blocked, rename, archive (confirm dialog). Always cleans up.
+const pname = `suqly-smoke-${Date.now().toString(36)}`;
+let createdId = null;
+try {
+  await page.goto(`${BASE}/en/projects`);
+  await page.fill('input[name="name"]', pname);
+  await page.fill('input[name="domain"]', `https://${pname}.test/`);
+  await page.fill('input[name="country"]', "AE");
+  await page.selectOption('select[name="lang"]', "en");
+  const created = page.waitForResponse((r) => r.url().includes("/api/projects") && r.request().method() === "POST");
+  await page.click('button:has-text("Create project")');
+  const cr = await created;
+  ok(cr.status() === 201, "POST /api/projects returns 201");
+  createdId = (await cr.json()).id;
+  await page.waitForURL((u) => u.pathname === "/en");
+  await page.waitForSelector(`h1:has-text("${pname}")`);
+  ok(true, "after create the new project's Overview opens");
+
+  await page.goto(`${BASE}/en/projects`);
+  ok((await page.inputValue('input[name="domain"]')) === "", "create form is cleared");
+  await page.fill('input[name="domain"]', `https://www.${pname.toUpperCase()}.test/x`);
+  await page.click('button:has-text("Create project")');
+  await page.waitForSelector('form [role="alert"]');
+  ok(/409: A project for .* already exists in this organisation./.test(await page.innerText('form [role="alert"]')), "duplicate domain shows the clear message");
+  await page.fill('input[name="domain"]', "ftp://x.test/");
+  await page.click('button:has-text("Create project")');
+  await page.waitForFunction(() => /400/.test(document.querySelector('form [role="alert"]')?.textContent ?? ""));
+  ok(/400: .*rootUrl required/.test(await page.innerText('form [role="alert"]')), "a failing create shows the real API error");
+
+  await page.goto(`${BASE}/en/projects/${createdId}`);
+  await page.fill('input[name="name"]', pname + "-renamed");
+  await page.click('button:has-text("Save")');
+  await page.waitForSelector("text=Saved.");
+  await page.reload();
+  ok((await page.innerText("h1")).includes("-renamed"), "rename persists");
+
+  await page.click('button:has-text("Archive project")');
+  ok(await page.locator("dialog[open]").count() === 1, "archive asks for confirmation");
+  await page.click('dialog button:has-text("Cancel")');
+  ok((await page.request.get(`${BASE}/api/projects`, { headers: { "x-org-id": (await page.evaluate(() => document.cookie.match(/ddseo_ctx=([^:;]+)/)?.[1] ?? "")) } })).ok(), "cancel keeps the project");
+  await page.click('button:has-text("Archive project")');
+  await page.click('dialog button:has-text("Archive")');
+  await page.waitForURL((u) => u.pathname === "/en/projects");
+  await page.waitForTimeout(500);
+  ok(!(await page.innerText("main")).includes(pname), "archived project disappears from the list");
+  createdId = null;
+} finally {
+  if (createdId) {   // a failed run must not leave projects behind
+    const org = await page.evaluate(() => document.cookie.match(/ddseo_ctx=([^:;]+)/)?.[1] ?? "");
+    await page.request.post(`${BASE}/api/projects/${createdId}/archive`, { headers: { "x-org-id": org, "content-type": "application/json" }, data: {} });
+  }
+}
+
+// Layout: no horizontal overflow and the sidebar stays in view.
+for (const w of [1280, 1024, 768, 390]) {
+  await page.setViewportSize({ width: w, height: 800 });
+  for (const p of ["", "/projects", "/site-health", "/keywords", "/geo", "/actions"]) {
+    await page.goto(`${BASE}/en${p}`);
+    const over = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    ok(over <= 0, `no horizontal overflow at ${w}px on /en${p || ""}`);
+  }
+}
+await page.setViewportSize({ width: 1280, height: 900 });
+await page.goto(`${BASE}/en/site-health`);
+ok(await page.locator("aside").first().isVisible(), "sidebar visible");
 await page.goto(`${BASE}/ar`);
 await page.waitForSelector("text=النقرات, text=الملاحظات المفتوحة", { timeout: 15000 }).catch(() => {});
 ok((await page.getAttribute("html", "dir")) === "rtl", "/ar is RTL");

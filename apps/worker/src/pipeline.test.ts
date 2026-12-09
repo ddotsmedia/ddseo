@@ -19,6 +19,12 @@ d("thin slice: crawl → finding → action → verified fix (blueprint §13)", 
   const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL });
   let site: Awaited<ReturnType<typeof startFixtureSite>>;
   let orgId: string, projectId: string;
+  /** One active project per org+domain: the fixture host is shared, so tests archive the previous one first. */
+  const freshProject = (name: string, url: string) => withTenant(orgId, async (db) => {
+    await db.query("UPDATE projects SET archived_at = now() WHERE domain = $1 AND archived_at IS NULL", [new URL(url).hostname]);
+    return createProject(db, orgId, name, url);
+  }, pool);
+
   const q = <T = any>(sql: string, p: unknown[] = []) => withTenant(orgId, async (db) => (await db.query(sql, p)).rows as T[], pool);
   const newRun = () => withTenant(orgId, (db) => createCrawlRun(db, orgId, projectId, { ruleVersion: RULESET_VERSION, maxPages: 200, maxDepth: 5 }), pool);
 
@@ -123,7 +129,7 @@ d("thin slice: crawl → finding → action → verified fix (blueprint §13)", 
   });
 
   it("a 302 that stays in place for 3 completed crawls becomes a persistent-temporary-redirect finding", async () => {
-    const pid = await withTenant(orgId, (db) => createProject(db, orgId, "hop", `${site.origin}/hop-start`), pool);
+    const pid = await freshProject("hop", `${site.origin}/hop-start`);
     const crawlOnce = async () => runCrawlJob(orgId, await withTenant(orgId, (db) => createCrawlRun(db, orgId, pid, { ruleVersion: RULESET_VERSION, maxPages: 20, maxDepth: 2 }), pool), { guard, perHostIntervalMs: 0, pool });
     const found = async () => (await q("SELECT 1 FROM findings WHERE project_id = $1 AND rule_id = 'temporary-redirect-persistent'", [pid])).length;
     await crawlOnce(); await crawlOnce();
@@ -133,7 +139,7 @@ d("thin slice: crawl → finding → action → verified fix (blueprint §13)", 
   });
 
   it("probes and evidence: external 404 becomes a finding; page HTML is stored with sha256 and purged after expiry", async () => {
-    const pid = await withTenant(orgId, (db) => createProject(db, orgId, "probed", `${site.origin}/`), pool);
+    const pid = await freshProject("probed", `${site.origin}/`);
     const store = new FilesystemStorage(await mkdtemp(join(tmpdir(), "ddseo-evidence-")));
     const probes = { headStatus: async (u: string) => (u.includes("example.com") ? 404 : 200), httpProbe: async () => ({ status: null }), tlsValidTo: async () => null };
     const run = await withTenant(orgId, (db) => createCrawlRun(db, orgId, pid, { ruleVersion: RULESET_VERSION, maxPages: 50, maxDepth: 3 }), pool);
@@ -157,7 +163,7 @@ d("thin slice: crawl → finding → action → verified fix (blueprint §13)", 
   });
 
   it("report snapshot HTML is stored per run and points at the run", async () => {
-    const pid = await withTenant(orgId, (db) => createProject(db, orgId, "report", `${site.origin}/`), pool);
+    const pid = await freshProject("report", `${site.origin}/`);
     const store = new FilesystemStorage(await mkdtemp(join(tmpdir(), "ddseo-report-")));
     const run = await withTenant(orgId, (db) => createCrawlRun(db, orgId, pid, { ruleVersion: RULESET_VERSION, maxPages: 50, maxDepth: 3 }), pool);
     const r = await runCrawlJob(orgId, run, { guard, perHostIntervalMs: 0, pool, storage: store });
@@ -170,7 +176,7 @@ d("thin slice: crawl → finding → action → verified fix (blueprint §13)", 
   });
 
   it("renders the report to PDF with Chromium and stores it; a renderer failure does not fail the crawl", async () => {
-    const pid = await withTenant(orgId, (db) => createProject(db, orgId, "pdf", `${site.origin}/`), pool);
+    const pid = await freshProject("pdf", `${site.origin}/`);
     const store = new FilesystemStorage(await mkdtemp(join(tmpdir(), "ddseo-pdf-")));
     const mk = () => withTenant(orgId, (db) => createCrawlRun(db, orgId, pid, { ruleVersion: RULESET_VERSION, maxPages: 20, maxDepth: 2 }), pool);
     const run = await mk();

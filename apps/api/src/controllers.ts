@@ -1,4 +1,4 @@
-import { BadRequestException, Body, Controller, Get, Inject, Post, UseGuards } from "@nestjs/common";
+import { BadRequestException, Body, ConflictException, Controller, Get, HttpCode, Inject, NotFoundException, Param, ParseUUIDPipe, Patch, Post, UseGuards } from "@nestjs/common";
 import { createOrganisation, withTenant } from "@ddseo/db";
 import type pg from "pg";
 import { AuthGuard, PG_POOL, Roles, Tenant, TenantGuard, UserId, type TenantCtx } from "./tenant.js";
@@ -53,7 +53,7 @@ export class ProjectsController {
 
   @Get()
   list(@Tenant() t: TenantCtx) {
-    return withTenant(t.orgId, async (db) => (await db.query("SELECT id, name, root_url, is_demo, created_at FROM projects ORDER BY created_at")).rows, this.pool);
+    return withTenant(t.orgId, async (db) => (await db.query("SELECT id, name, root_url, domain, is_demo, created_at FROM projects WHERE archived_at IS NULL ORDER BY created_at")).rows, this.pool);
   }
 
   @Post()
@@ -65,10 +65,42 @@ export class ProjectsController {
     if (!name || !/^https?:$/.test(url.protocol)) throw new BadRequestException("name and http(s) rootUrl required");
     const country = body?.country?.toUpperCase(); const lang = body?.lang?.toLowerCase();
     if ((country !== undefined && !/^[A-Z]{2}$/.test(country)) || (lang !== undefined && !/^[a-z]{2,3}$/.test(lang))) throw new BadRequestException("country must be 2 letters, lang 2-3 letters");
+    const domain = url.hostname.toLowerCase().replace(/^www./, "");
     return withTenant(t.orgId, async (db) => {
-      const p = (await db.query("INSERT INTO projects (org_id, name, root_url) VALUES ($1,$2,$3) RETURNING id, name, root_url", [t.orgId, name, url.href])).rows[0];
+      if ((await db.query("SELECT 1 FROM projects WHERE domain = $1 AND archived_at IS NULL", [domain])).rows[0]) throw new ConflictException(`A project for ${domain} already exists in this organisation.`);
+      let p;
+      try { p = (await db.query("INSERT INTO projects (org_id, name, root_url) VALUES ($1,$2,$3) RETURNING id, name, root_url, domain", [t.orgId, name, url.href])).rows[0]; }
+      catch (e) { if ((e as { code?: string }).code === "23505") throw new ConflictException(`A project for ${domain} already exists in this organisation.`); throw e; }
       if (country && lang) await db.query("INSERT INTO markets (org_id, project_id, country, lang, device) VALUES ($1,$2,$3,$4,'desktop')", [t.orgId, p.id, country, lang]);
       return p;
     }, this.pool);
+  }
+
+  @Get(":projectId")
+  async get(@Tenant() t: TenantCtx, @Param("projectId", ParseUUIDPipe) projectId: string) {
+    const row = await withTenant(t.orgId, async (db) => (await db.query("SELECT id, name, root_url, domain, is_demo, archived_at, created_at FROM projects WHERE id = $1", [projectId])).rows[0], this.pool);
+    if (!row) throw new NotFoundException("project not found");
+    return row;
+  }
+
+  /** Rename only: the domain is fixed at creation (it keys crawl history and duplicate detection). */
+  @Patch(":projectId")
+  @Roles("owner", "admin", "analyst")
+  async rename(@Tenant() t: TenantCtx, @Param("projectId", ParseUUIDPipe) projectId: string, @Body() body: { name?: string }) {
+    const name = body?.name?.trim();
+    if (!name || name.length > 120) throw new BadRequestException("name required (max 120 chars)");
+    const row = await withTenant(t.orgId, async (db) => (await db.query("UPDATE projects SET name = $2 WHERE id = $1 AND archived_at IS NULL RETURNING id, name, root_url, domain", [projectId, name])).rows[0], this.pool);
+    if (!row) throw new NotFoundException("project not found or archived");
+    return row;
+  }
+
+  /** Archive hides the project and frees its domain; data is kept. Owners and admins only. */
+  @Post(":projectId/archive")
+  @Roles("owner", "admin")
+  @HttpCode(200)
+  async archive(@Tenant() t: TenantCtx, @Param("projectId", ParseUUIDPipe) projectId: string) {
+    const row = await withTenant(t.orgId, async (db) => (await db.query("UPDATE projects SET archived_at = now() WHERE id = $1 AND archived_at IS NULL RETURNING id", [projectId])).rows[0], this.pool);
+    if (!row) throw new NotFoundException("project not found or already archived");
+    return { id: row.id, archived: true };
   }
 }

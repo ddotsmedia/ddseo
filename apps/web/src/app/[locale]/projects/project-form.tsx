@@ -1,22 +1,24 @@
 "use client";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { post, setCtx } from "@/lib/client";
 
 export function ProjectForm({ org }: { org: string }) {
   const t = useTranslations("projectsUi");
   const router = useRouter();
+  const locale = useLocale();
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   async function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    const form = e.currentTarget;
     const f = new FormData(e.currentTarget);
     const raw = String(f.get("domain")).trim();
     const rootUrl = raw.includes("://") ? raw : `https://${raw}`;
     let name = String(f.get("name") ?? "").trim();
     if (!name) { try { name = new URL(rootUrl).host; } catch { setMsg({ ok: false, text: `${t("failed")} ${t("badUrl")}` }); return; } }
     const r = await post("/api/projects", org, { name, rootUrl, country: f.get("country") || undefined, lang: f.get("lang") || undefined });
-    if (r.ok) { setCtx(org, r.data.id); setMsg({ ok: true, text: t("created") }); router.refresh(); } else setMsg({ ok: false, text: `${t("failed")} ${r.error}` });
+    if (r.ok) { form.reset(); setMsg(null); setCtx(org, r.data.id); router.push(`/${locale}`); router.refresh(); } else setMsg({ ok: false, text: `${t("failed")} ${r.error}` });
   }
   return (
     <form onSubmit={submit} className="card mt-4 grid max-w-xl gap-3">

@@ -1,4 +1,5 @@
 import { cookies } from "next/headers";
+import { cache } from "react";
 // Server-side client for @ddseo/api. Forwards the browser's session cookie; tenant scope is sent as x-org-id and checked by the API.
 const API_URL = process.env.API_INTERNAL_URL ?? "http://127.0.0.1:3001";
 export const CTX_COOKIE = "ddseo_ctx"; // "<orgId>:<projectId>"
@@ -19,16 +20,24 @@ export async function apiGet<T>(path: string, orgId?: string): Promise<ApiResult
   }
 }
 
-export type Project = { id: string; name: string; root_url: string; is_demo: boolean };
+export type Project = { id: string; name: string; root_url: string; domain: string; is_demo: boolean };
+
+/** Active projects of an org, memoised per request (Shell and pages both need them). */
+export const getProjects = cache((org: string) => apiGet<Project[]>("/api/projects", org));
 
 /** Selected org/project: URL params, else the cookie, else the first org/project of the signed-in user. */
 export async function resolveCtx(sp: { org?: string; project?: string } = {}): Promise<{ org?: string; project?: string }> {
   if (sp.org && sp.project) return sp;
   const [co, cp] = ((await cookies()).get(CTX_COOKIE)?.value ?? "").split(":");
-  if (co && cp) return { org: co, project: cp };
-  const orgs = await apiGet<{ id: string }[]>("/api/orgs");
-  const org = sp.org ?? (orgs.ok ? orgs.data[0]?.id : undefined);
+  let org = sp.org ?? co;
+  if (!org) {
+    const orgs = await apiGet<{ id: string }[]>("/api/orgs");
+    org = orgs.ok ? orgs.data[0]?.id : undefined;
+  }
   if (!org) return {};
-  const projects = await apiGet<Project[]>("/api/projects", org);
-  return { org, project: sp.project ?? (projects.ok ? projects.data[0]?.id : undefined) };
+  // The remembered project may have been archived: fall back to the first active one.
+  const projects = await getProjects(org);
+  const wanted = sp.project ?? cp;
+  const valid = projects.ok && projects.data.some((p) => p.id === wanted);
+  return { org, project: valid ? wanted : projects.ok ? projects.data[0]?.id : wanted };
 }

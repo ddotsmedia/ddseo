@@ -1,7 +1,9 @@
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import { apiGet, resolveCtx, type Project } from "@/lib/api";
 import { SampleBadge } from "@/components/sample-badge";
+import Link from "next/link";
 import { ProjectForm } from "./project-form";
+import { OpenProject } from "./open-button";
 
 export default async function Projects({ params }: { params: Promise<{ locale: string }> }) {
   const { locale } = await params;
@@ -19,7 +21,11 @@ export default async function Projects({ params }: { params: Promise<{ locale: s
           {list.map((p) => (
             <li key={p.id} className="card flex flex-wrap items-center justify-between gap-2">
               <div><div className="font-medium">{p.name}</div><div className="break-all text-sm text-[var(--muted)]">{p.root_url}</div></div>
-              {p.is_demo && <SampleBadge />}
+              <div className="flex items-center gap-2">
+                {p.is_demo && <SampleBadge />}
+                <OpenProject org={org} project={p.id} label={t("select")} />
+                <Link className="btn btn-ghost" href={`/${locale}/projects/${p.id}`}>{t("settings")}</Link>
+              </div>
             </li>
           ))}
         </ul>
