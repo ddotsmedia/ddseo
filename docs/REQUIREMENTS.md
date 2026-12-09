@@ -36,3 +36,4 @@ Updated at every sprint gate. Owner-confirmed requirements override the blueprin
 | 2026-11-27 | API enqueues to BullMQ queue ddseo-crawl directly (duplicate of worker contract, jobId crawl-<runId>) | apps/worker is not importable as a library |
 | 2026-12-09 | apps/web: no standalone output for now | Windows build hits EPERM on standalone symlinks; re-add in Dockerfile task (Linux) | Haiku S2 scaffold
 | 2026-12-09 | apps/web uses hand-styled components, not shadcn CLI | CLI is interactive; components added as needed | Haiku S2 scaffold
+| 2026-12-09 | Pure rules without fixture coverage are listed as UNIT_ONLY in rules.test.ts and tested with synthetic pages | Fixture-wide firing would be noisy | Haiku S2 rule pack

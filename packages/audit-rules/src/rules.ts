@@ -113,4 +113,36 @@ export const RULES: Rule[] = [
     check: (ctx) => [...ctx.pages.values()].filter((p) => p.schemaBlocks.some((b) => !b.valid))
       .map((p) => ({ url: p.url, detail: { errors: p.schemaBlocks.filter((b) => !b.valid).map((b) => b.error) } })),
   },
+  {
+    id: "meta-description-missing", version: 1, severity: "medium", confidence: 1, title: "Indexable pages without a meta description",
+    recommendation: "Write a unique meta description that summarises the page.",
+    check: (ctx) => [...ctx.pages.values()].filter((p) => indexableHtml(p) && !p.metaDescription).map((p) => ({ url: p.url })),
+  },
+  {
+    id: "meta-description-duplicate", version: 1, severity: "low", confidence: 0.9, title: "Duplicate meta descriptions across pages",
+    recommendation: "Make each meta description describe its own page.",
+    check: (ctx) => {
+      const groups = new Map<string, string[]>();
+      for (const p of ctx.pages.values()) if (indexableHtml(p) && p.metaDescription) {
+        const k = p.metaDescription.trim().toLowerCase();
+        groups.set(k, [...(groups.get(k) ?? []), p.url]);
+      }
+      return [...groups.values()].filter((u) => u.length > 1).flatMap((urls) => urls.map((url) => ({ url, detail: { sharedWith: urls.filter((x) => x !== url) } })));
+    },
+  },
+  {
+    id: "click-depth-gt-3", version: 1, severity: "low", confidence: 0.9, title: "Indexable pages more than 3 clicks from the start page",
+    recommendation: "Link the page from a shallower hub page so it is reachable within 3 clicks.",
+    check: (ctx) => [...ctx.pages.values()].filter((p) => indexableHtml(p) && p.depth > 3).map((p) => ({ url: p.url, detail: { depth: p.depth } })),
+  },
+  {
+    id: "orphan-in-sitemap", version: 1, severity: "medium", confidence: 0.9, title: "Indexable sitemap URLs with no internal links from crawled pages",
+    recommendation: "Link the page from at least one crawlable page, or remove it from the sitemap.",
+    check: (ctx) => {
+      const inlinked = new Set<string>();
+      for (const p of ctx.pages.values()) for (const l of p.outlinks) if (l !== p.url) inlinked.add(l);
+      return [...ctx.sitemapUrls].map((u) => ctx.pages.get(u)).filter((p): p is PageRecord => !!p && indexableHtml(p) && !inlinked.has(p.url) && p.depth > 0)
+        .map((p) => ({ url: p.url }));
+    },
+  },
 ];

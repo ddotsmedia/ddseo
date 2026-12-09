@@ -5,3 +5,5 @@
 - 2026-11-27 (Sonnet) S2 API bullet 2 done: crawl-runs (enqueue), findings (read), actions (create/assign/request-verification), validations; 21 API tests incl. cross-tenant negatives per route. Next: apps/web (Next.js, next-intl en/ar, shadcn).
 - 2026-12-09 (chat) RUN.md synced with plan §2F–§2N; VPS audit moved to S3 before first deploy. Next: S2 apps/web (Haiku).
 - 2026-12-09 (Haiku) S2 apps/web scaffold: Next 15.3.4 App Router, next-intl en/ar (RTL on ar), Tailwind 4, screens sign-in/Overview/Site Health/Finding detail/Actions, Sample badge; tsc + i18n parity test + next build green. Shared shadcn CLI not used (hand-styled). Remaining S2: Report snapshot v0, AI Readiness checks, rule packs, Dockerfiles, e2e.
+- 2026-12-09 (Haiku) S0 git: init, remote origin, pushed main (62afeb3). S1 CI green on GitHub (run 48215422840).
+- 2026-12-09 (Haiku) S2 rules: meta-description-missing/duplicate, click-depth-gt-3, orphan-in-sitemap added (pure rules, 5 tests; fixture test lists them as unit-only). audit-rules 19 tests green.
