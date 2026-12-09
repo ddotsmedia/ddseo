@@ -11,9 +11,12 @@ export function ProjectForm({ org }: { org: string }) {
   async function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const f = new FormData(e.currentTarget);
-    const rootUrl = String(f.get("domain"));
-    const r = await post("/api/projects", org, { name: f.get("name") || new URL(rootUrl.includes("://") ? rootUrl : `https://${rootUrl}`).host, rootUrl: rootUrl.includes("://") ? rootUrl : `https://${rootUrl}`, country: f.get("country") || undefined, lang: f.get("lang") || undefined });
-    if (r.ok) { setCtx(org, r.data.id); setMsg({ ok: true, text: t("created") }); router.refresh(); } else setMsg({ ok: false, text: t("failed") });
+    const raw = String(f.get("domain")).trim();
+    const rootUrl = raw.includes("://") ? raw : `https://${raw}`;
+    let name = String(f.get("name") ?? "").trim();
+    if (!name) { try { name = new URL(rootUrl).host; } catch { setMsg({ ok: false, text: `${t("failed")} ${t("badUrl")}` }); return; } }
+    const r = await post("/api/projects", org, { name, rootUrl, country: f.get("country") || undefined, lang: f.get("lang") || undefined });
+    if (r.ok) { setCtx(org, r.data.id); setMsg({ ok: true, text: t("created") }); router.refresh(); } else setMsg({ ok: false, text: `${t("failed")} ${r.error}` });
   }
   return (
     <form onSubmit={submit} className="card mt-4 grid max-w-xl gap-3">

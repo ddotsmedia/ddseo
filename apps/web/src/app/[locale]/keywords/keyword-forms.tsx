@@ -14,7 +14,7 @@ export function AddKeywords({ org, project }: { org: string; project: string }) 
     const lang = String(f.get("lang"));
     const keywords = String(f.get("keywords")).split(/\r?\n/).map((s) => s.trim()).filter(Boolean).map((text) => ({ text, lang }));
     const r = await post(`/api/projects/${project}/keyword-sets`, org, { name: f.get("name"), keywords });
-    if (r.ok) { setMsg({ ok: true, text: t("added") }); (e.target as HTMLFormElement).reset(); router.refresh(); } else setMsg({ ok: false, text: t("addFailed") });
+    if (r.ok) { setMsg({ ok: true, text: t("added") }); (e.target as HTMLFormElement).reset(); router.refresh(); } else setMsg({ ok: false, text: `${t("addFailed")} ${r.error}` });
   }
   return (
     <form onSubmit={submit} className="card grid max-w-xl gap-3">
@@ -37,7 +37,7 @@ export function CheckRanks({ org, project }: { org: string; project: string }) {
     setBusy(true);
     const r = await post(`/api/projects/${project}/rank-check`, org);
     setBusy(false);
-    setMsg(r.ok ? t("queued") : r.data?.message === "dataforseo_not_configured" ? t("notConfigured") : t("checkFailed"));
+    setMsg(r.ok ? t("queued") : r.data?.message === "dataforseo_not_configured" ? t("notConfigured") : `${t("checkFailed")} ${r.error}`);
     if (r.ok) router.refresh();
   }
   return (

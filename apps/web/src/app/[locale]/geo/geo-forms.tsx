@@ -14,7 +14,7 @@ export function AddCohort({ org, project }: { org: string; project: string }) {
     const lines = (k: string) => String(f.get(k)).split(/\r?\n/).map((s) => s.trim()).filter(Boolean);
     const aliases = lines("aliases").map((alias) => ({ alias, script: /[؀-ۿ]/.test(alias) ? "arabic" : "latin" }));
     const r = await post(`/api/projects/${project}/cohorts`, org, { name: f.get("name"), lang: f.get("lang"), region: f.get("region"), prompts: lines("prompts"), aliases });
-    if (r.ok) { setMsg({ ok: true, text: t("created") }); router.refresh(); } else setMsg({ ok: false, text: t("createFailed") });
+    if (r.ok) { setMsg({ ok: true, text: t("created") }); router.refresh(); } else setMsg({ ok: false, text: `${t("createFailed")} ${r.error}` });
   }
   return (
     <form onSubmit={submit} className="card grid max-w-xl gap-3">
@@ -37,7 +37,7 @@ export function CollectButton({ org, cohort }: { org: string; cohort: string }) 
   const [msg, setMsg] = useState<string | null>(null);
   return (
     <span className="flex items-center gap-2">
-      <button className="btn btn-ghost" onClick={async () => { const r = await post(`/api/cohorts/${cohort}/collect`, org); setMsg(r.ok ? t("queued") : r.data?.message === "dataforseo_not_configured" ? t("notConfigured") : t("collectFailed")); }}>{t("collect")}</button>
+      <button className="btn btn-ghost" onClick={async () => { const r = await post(`/api/cohorts/${cohort}/collect`, org); setMsg(r.ok ? t("queued") : r.data?.message === "dataforseo_not_configured" ? t("notConfigured") : `${t("collectFailed")} ${r.error}`); }}>{t("collect")}</button>
       {msg && <span role="status" className="text-xs text-[var(--muted)]">{msg}</span>}
     </span>
   );

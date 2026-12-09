@@ -46,6 +46,23 @@ for (const p of ["keywords", "setup", "projects", "settings", "reports", "geo", 
   const r = await page.goto(`${BASE}/en/${p}`);
   ok(r.status() === 200 && (await page.innerText("main")).length > 20, `/en/${p} is not blank`);
 }
+// Projects -> Add project: success path (suqly) and a real API error shown in the form.
+await page.goto(`${BASE}/en/projects`);
+const pname = `suqly-${Date.now().toString(36)}`;
+await page.fill('input[name="name"]', pname);
+await page.fill('input[name="domain"]', "https://suqly.com/");
+await page.fill('input[name="country"]', "AE");
+await page.selectOption('select[name="lang"]', "en");
+const created = page.waitForResponse((r) => r.url().includes("/api/projects") && r.request().method() === "POST");
+await page.click('button:has-text("Create project")');
+ok((await created).status() === 201, "POST /api/projects returns 201 for suqly");
+await page.waitForSelector("text=Project created");
+await page.reload();
+ok((await page.innerText("main")).includes(pname), "new project is listed");
+await page.fill('input[name="domain"]', "ftp://suqly.test/");
+await page.click('button:has-text("Create project")');
+await page.waitForSelector('form [role="alert"]');
+ok(/400: .*rootUrl required/.test(await page.innerText('form [role="alert"]')), "a failing create shows the real API error message");
 await page.goto(`${BASE}/ar`);
 await page.waitForSelector("text=النقرات, text=الملاحظات المفتوحة", { timeout: 15000 }).catch(() => {});
 ok((await page.getAttribute("html", "dir")) === "rtl", "/ar is RTL");

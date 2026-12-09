@@ -1,8 +1,21 @@
 "use client";
 /** Browser-side calls go through the same-origin /api proxy so the session cookie is sent. */
-export async function post(path: string, orgId: string, body?: unknown): Promise<{ ok: boolean; data?: any }> {
-  const res = await fetch(path, { method: "POST", credentials: "include", headers: { "content-type": "application/json", "x-org-id": orgId }, body: JSON.stringify(body ?? {}) });
-  return { ok: res.ok, data: await res.json().catch(() => undefined) };
+export async function post(path: string, orgId: string, body?: unknown): Promise<{ ok: boolean; status: number; data?: any; error?: string }> {
+  try {
+    const res = await fetch(path, { method: "POST", credentials: "include", headers: { "content-type": "application/json", "x-org-id": orgId }, body: JSON.stringify(body ?? {}) });
+    const data = await res.json().catch(() => undefined);
+    return { ok: res.ok, status: res.status, data, error: res.ok ? undefined : describeError(res.status, data) };
+  } catch (e) {
+    return { ok: false, status: 0, error: `Network error: ${(e as Error).message}` };
+  }
+}
+
+/** The API's own message (Nest sends { message: string | string[] }), prefixed with the HTTP status. */
+export function describeError(status: number, data: any): string {
+  const m = data?.message;
+  const text = Array.isArray(m) ? m.join("; ") : typeof m === "string" ? m : data?.error ?? "no details";
+  const hint = status === 401 ? " (signed out? sign in again)" : status === 403 ? " (not a member of this organisation, or your role cannot do this)" : "";
+  return `${status}: ${text}${hint}`;
 }
 export async function get(path: string, orgId?: string): Promise<any> {
   const res = await fetch(path, { credentials: "include", headers: orgId ? { "x-org-id": orgId } : {}, cache: "no-store" });
