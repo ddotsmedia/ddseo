@@ -1,6 +1,7 @@
 import { BadRequestException, Body, ConflictException, Controller, Get, HttpCode, Inject, NotFoundException, Param, ParseUUIDPipe, Patch, Post, UseGuards } from "@nestjs/common";
 import { createOrganisation, withTenant } from "@ddseo/db";
 import type pg from "pg";
+import { assertWithinLimit } from "./usage.js";
 import { AuthGuard, PG_POOL, Roles, Tenant, TenantGuard, UserId, type TenantCtx } from "./tenant.js";
 
 @Controller("api/health")
@@ -66,6 +67,7 @@ export class ProjectsController {
     const country = body?.country?.toUpperCase(); const lang = body?.lang?.toLowerCase();
     if ((country !== undefined && !/^[A-Z]{2}$/.test(country)) || (lang !== undefined && !/^[a-z]{2,3}$/.test(lang))) throw new BadRequestException("country must be 2 letters, lang 2-3 letters");
     const domain = url.hostname.toLowerCase().replace(/^www\./, "");
+    await assertWithinLimit(this.pool, t.orgId, "projects", 1);
     return withTenant(t.orgId, async (db) => {
       const existing = async () => (await db.query("SELECT id, name FROM projects WHERE domain = $1 AND archived_at IS NULL", [domain])).rows[0];
       const dup = (e: { id: string; name: string } | undefined) => new ConflictException({ statusCode: 409, message: "Project for this domain already exists", domain, existingProjectId: e?.id ?? null, existingProjectName: e?.name ?? null });

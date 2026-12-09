@@ -4,6 +4,7 @@ import { withTenant } from "@ddseo/db";
 import { LICENCE_DAYS, LICENCE_LIMITS, generateLicenceKey, hashLicenceKey, licenceState, normalizeLicenceKey } from "@ddseo/shared";
 import type { Response } from "express";
 import type pg from "pg";
+import { activeLimits, orgUsage } from "./usage.js";
 import { AUTH, AuthGuard, PG_POOL, Tenant, TenantGuard, UserId, type TenantCtx } from "./tenant.js";
 import type { Auth } from "./auth.js";
 
@@ -106,7 +107,7 @@ export class LicenceController {
   @UseGuards(AuthGuard, TenantGuard)
   async mine(@Tenant() t: TenantCtx) {
     const row = (await this.pool.query("SELECT status, suspended, redeemed_at, expires_at, renewal_requested_at FROM licences WHERE redeemed_org = $1 AND status = 'redeemed'", [t.orgId])).rows[0];
-    return { ...licenceState(row), expiresAt: row?.expires_at ?? null, renewalRequestedAt: row?.renewal_requested_at ?? null, limits: LICENCE_LIMITS, required: process.env.REQUIRE_LICENCE === "1" };
+    return { ...licenceState(row), expiresAt: row?.expires_at ?? null, renewalRequestedAt: row?.renewal_requested_at ?? null, limits: LICENCE_LIMITS, usage: await orgUsage(this.pool, t.orgId), enforced: (await activeLimits(this.pool, t.orgId)) !== null, required: process.env.REQUIRE_LICENCE === "1" };
   }
 
   /** Notifies the platform owner (visible in admin as renewal_requested_at). Allowed while read-only. */

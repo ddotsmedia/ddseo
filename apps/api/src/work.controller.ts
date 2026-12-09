@@ -6,6 +6,7 @@ import type pg from "pg";
 import type { Response } from "express";
 import { FilesystemStorage, R2Storage, type StorageProvider } from "@ddseo/shared";
 import { CRAWL_QUEUE, type CrawlQueue } from "./queue.js";
+import { assertWithinLimit } from "./usage.js";
 import { AuthGuard, PG_POOL, Roles, Tenant, TenantGuard, type TenantCtx } from "./tenant.js";
 
 /** Same selection rule as the worker: R2 when configured, else the local evidence dir. */
@@ -40,6 +41,7 @@ export class WorkController {
   }
 
   private async createRun(t: TenantCtx, projectId: string, maxPages: number, maxDepth: number): Promise<string> {
+    maxPages = Math.min(maxPages, (await assertWithinLimit(this.pool, t.orgId, "crawledPagesPerMonth", 1)) + 1);   // remaining monthly pages
     const runId = await this.tx(t, async (db) => {
       await this.requireProject(db, projectId);
       return (await db.query<{ id: string }>("INSERT INTO crawl_runs (org_id, project_id, rule_version, max_pages, max_depth) VALUES ($1,$2,$3,$4,$5) RETURNING id", [t.orgId, projectId, RULESET_VERSION, maxPages, maxDepth])).rows[0]!.id;

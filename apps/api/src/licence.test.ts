@@ -91,6 +91,33 @@ d("api: licence keys (admin, redeem, expiry = read-only)", () => {
     expect((await http.get("/api/licence").set(as(U, org))).body.state).toBe("none");
   });
 
+  it("usage limits: projects, keywords and prompts are capped while the licence is active; archiving frees a slot", async () => {
+    const key = (await http.post("/api/admin/licences").set(as(admin)).send({ count: 1 })).body.keys[0];
+    const o = (await http.post("/api/orgs").set(as(U)).send({ name: "Limits Org" })).body.id;
+    expect((await http.post("/api/projects").set(as(U, o)).send({ name: "free1", rootUrl: "https://lim-free1.test/" })).status).toBe(201);   // no licence yet: unlimited
+    expect((await http.post("/api/licences/redeem").set(as(U)).send({ key, orgId: o })).status).toBe(201);
+    const ids: string[] = [];
+    for (const n of ["b", "c"]) { const r = await http.post("/api/projects").set(as(U, o)).send({ name: n, rootUrl: `https://lim-${n}.test/` }); expect(r.status).toBe(201); ids.push(r.body.id); }
+    const over = await http.post("/api/projects").set(as(U, o)).send({ name: "d", rootUrl: "https://lim-d.test/" });
+    expect(over.status).toBe(403); expect(over.body).toMatchObject({ code: "limit_reached", kind: "projects", limit: 3, used: 3 });
+    expect(over.body.message).not.toMatch(/403/);
+    expect((await http.get("/api/licence").set(as(U, o))).body).toMatchObject({ enforced: true, usage: { projects: 3 } });
+    await http.post(`/api/projects/${ids[0]}/archive`).set(as(U, o));
+    expect((await http.post("/api/projects").set(as(U, o)).send({ name: "d", rootUrl: "https://lim-d.test/" })).status).toBe(201);
+    const pid = ids[1]!;
+    const many = Array.from({ length: 301 }, (_, i) => ({ text: `kw ${i}`, lang: "en" }));
+    const kw = await http.post(`/api/projects/${pid}/keyword-sets`).set(as(U, o)).send({ name: "big", keywords: many });
+    expect(kw.status).toBe(403); expect(kw.body).toMatchObject({ code: "limit_reached", kind: "trackedKeywords" });
+    expect((await http.post(`/api/projects/${pid}/keyword-sets`).set(as(U, o)).send({ name: "ok", keywords: many.slice(0, 300) })).status).toBe(201);
+    expect((await http.post(`/api/projects/${pid}/keyword-sets`).set(as(U, o)).send({ name: "one-more", keywords: [{ text: "x", lang: "en" }] })).status).toBe(403);
+    const prompts = Array.from({ length: 51 }, (_, i) => `best thing ${i}`);
+    const c = await http.post(`/api/projects/${pid}/cohorts`).set(as(U, o)).send({ name: "c", lang: "en", region: "AE", prompts, aliases: [{ alias: "Acme" }] });
+    expect(c.status).toBe(403); expect(c.body).toMatchObject({ kind: "aiPrompts" });
+    expect((await http.post(`/api/projects/${pid}/cohorts`).set(as(U, o)).send({ name: "c", lang: "en", region: "AE", prompts: prompts.slice(0, 50), aliases: [{ alias: "Acme" }] })).status).toBe(201);
+    // another org's usage is not affected
+    expect((await http.get("/api/licence").set(as(U, org))).body.usage.projects).not.toBe(3);
+  });
+
   it("REQUIRE_LICENCE=1: a workspace without a licence is read-only", async () => {
     const org2 = (await http.post("/api/orgs").set(as(U)).send({ name: "No Lic" })).body.id;
     process.env.REQUIRE_LICENCE = "1";

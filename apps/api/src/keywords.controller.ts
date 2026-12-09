@@ -2,6 +2,7 @@ import { BadRequestException, Body, Controller, Get, HttpCode, Inject, NotFoundE
 import { withTenant } from "@ddseo/db";
 import type pg from "pg";
 import { RANK_QUEUE, type RankQueue } from "./queue.js";
+import { assertWithinLimit } from "./usage.js";
 import { AuthGuard, PG_POOL, Roles, Tenant, TenantGuard, type TenantCtx } from "./tenant.js";
 
 const WRITE = ["owner", "admin", "analyst"] as const;
@@ -19,6 +20,7 @@ export class KeywordsController {
     if (!name || name.length > 120) throw new BadRequestException("name required (max 120 chars)");
     const kws = (body?.keywords ?? []).map((k) => ({ text: k.text?.trim() ?? "", lang: (k.lang ?? "en").toLowerCase() }));
     if (kws.length === 0 || kws.length > MAX_KEYWORDS || kws.some((k) => !k.text || k.text.length > 200 || !/^[a-z]{2,3}$/.test(k.lang))) throw new BadRequestException(`1-${MAX_KEYWORDS} keywords with text (max 200 chars) and a 2-3 letter lang`);
+    await assertWithinLimit(this.pool, t.orgId, "trackedKeywords", kws.length);
     return withTenant(t.orgId, async (db) => {
       if (!(await db.query("SELECT 1 FROM projects WHERE id = $1", [projectId])).rows[0]) throw new NotFoundException("project not found");
       const set = (await db.query("INSERT INTO keyword_sets (org_id, project_id, name) VALUES ($1,$2,$3) RETURNING id, name", [t.orgId, projectId, name])).rows[0];

@@ -3,6 +3,7 @@ import { withTenant } from "@ddseo/db";
 import { citationRate, citationSourceShare, collectionCoverage, mentionRate, normalizeText, type AiAnswerSample } from "@ddseo/shared";
 import type pg from "pg";
 import { AI_QUEUE, type AiQueue } from "./queue.js";
+import { assertWithinLimit } from "./usage.js";
 import { AuthGuard, PG_POOL, Roles, Tenant, TenantGuard, UserId, type TenantCtx } from "./tenant.js";
 
 const WRITE = ["owner", "admin", "analyst"] as const;
@@ -27,6 +28,7 @@ export class GeoController {
     if (!name || name.length > 120 || !lang || !/^[a-z]{2,3}$/.test(lang) || !region || !/^[A-Z]{2}$/.test(region)) throw new BadRequestException("name, lang (2-3 letters) and region (2 letters) required");
     if (prompts.length === 0 || prompts.length > 200 || prompts.some((p) => p.length > 300)) throw new BadRequestException("1-200 prompts, max 300 chars each");
     if (aliases.length === 0 || aliases.some((a) => a.alias.length < 2 || a.alias.length > 120 || !SCRIPTS.includes(a.script))) throw new BadRequestException("at least one brand alias (2-120 chars; script latin|arabic|transliterated)");
+    await assertWithinLimit(this.pool, t.orgId, "aiPrompts", prompts.length);
     return withTenant(t.orgId, async (db) => {
       if (!(await db.query("SELECT 1 FROM projects WHERE id = $1", [projectId])).rows[0]) throw new NotFoundException("project not found");
       const version = ((await db.query("SELECT coalesce(max(version), 0)::int AS v FROM prompt_cohorts WHERE project_id = $1 AND name = $2", [projectId, name])).rows[0].v as number) + 1;   // a changed cohort is a new version; history is never restated
