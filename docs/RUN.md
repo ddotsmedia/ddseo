@@ -1,8 +1,7 @@
 # DDSEO autonomous runbook (Claude Code follows this; owner only types "continue")
 Each session: read CLAUDE.md, docs/PROGRESS.md, then this file. Take the first unchecked task, build, test, commit, tick it in PROGRESS.md, repeat.
 [S] = Sonnet task; everything else Haiku. Full spec per sprint: Build Plan v2 (https://claude.ai/artifact/KPtiNHcnfKzFLxR1vhaYpJ).
-Model rule: never skip a task because of the model. If the next task is [S] and you are not Sonnet, stop and print exactly one line:
-"NEXT: [S] <task> — run /model sonnet, then continue". If you are Sonnet and the next task is not [S], print "NEXT: Haiku task — run /model haiku, then continue".
+Model rule: never stop to switch models. For an [S] task, delegate it to the `ddseo-sonnet` subagent (.claude/agents/ddseo-sonnet.md, model: sonnet) and continue with the next task when it returns.
 Permission denial: never retry or route around it. Log it in BLOCKERS.md, print one line "BLOCKED: <command> — owner approval needed", then continue with the next task that does not depend on it.
 
 ## Fine-tune rules (plan §2F–§2N, 2026-12-09)

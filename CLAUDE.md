@@ -6,8 +6,9 @@ Product: SEO + AI-search intelligence platform (ddseoddseo.com). Plan: "DDSEO â€
 - Never ask the owner anything. Decide using the plan, docs/RUN.md and this file; record each decision in docs/REQUIREMENTS.md (Decisions).
 - Missing credential or external dependency: skip only that item, log it in docs/BLOCKERS.md, continue with the next task.
 - Work task after task from docs/RUN.md, across sprint boundaries, until every task through S9 is done. Never pause to ask "continue?", never offer options, never wait for review between tasks or sprints.
-- Stop only for: (a) model switch line `NEXT: ...`, (b) `BLOCKED: ...` that blocks every remaining task, (c) context/session limit, (d) project complete (`DONE: all RUN.md tasks complete`). Update docs/PROGRESS.md before any stop.
-- After a stop, the owner types only `continue` (or the printed /model command, then `continue`).
+- Never stop for a model switch: run [S] tasks by delegating to the `ddseo-sonnet` subagent (Task tool), then continue in the main session.
+- Stop only for: (a) `BLOCKED: ...` that blocks every remaining task, (b) context/session limit, (c) project complete (`DONE: all RUN.md tasks complete`). Update docs/PROGRESS.md before any stop.
+- After a stop, the owner types only `continue`.
 - The hard rules below still apply.
 
 ## PROJECT RULE 2 â€” minimal Claude tokens across the whole project
@@ -16,7 +17,7 @@ Product: SEO + AI-search intelligence platform (ddseoddseo.com). Plan: "DDSEO â€
 - Terse output: no summaries of code, no restating tasks, no long explanations. Commit messages one line.
 - Run only the tests for packages you changed; the full suite runs once at sprint end.
 - Reuse existing patterns (repo.ts, pipeline.ts, rules.ts, migrations) instead of inventing new ones.
-- Haiku by default; Sonnet only for tasks marked [S] in docs/RUN.md.
+- Main session runs on Haiku; [S] tasks go to the ddseo-sonnet subagent automatically.
 - No plans or summaries printed before/after tasks; one progress line per task in PROGRESS.md is the only report.
 - Use /compact when context grows; never re-explore the repo after compaction, read PROGRESS.md and the current task only.
 
