@@ -7,6 +7,11 @@ on:
     types: [completed]
     branches: [main]
   workflow_dispatch:
+    inputs:
+      drill_fail_postcheck:
+        description: 'DRILL: deploy normally, then force postcheck to fail to exercise the automatic rollback (needs a live tag different from this SHA)'
+        type: boolean
+        default: false
 permissions: { contents: read, packages: write }
 concurrency: { group: ddseo-deploy, cancel-in-progress: false }
 jobs:
@@ -62,8 +67,8 @@ jobs:
           set -euo pipefail
           tar czf - infra/compose/prod.yml infra/scripts infra/nginx packages/db/sql/00_roles.sql | ssh vps put-release
       - name: Deploy (preflight, pull, up, migrate, postcheck, auto-rollback)
-        env: { GH_ACTOR: "${{ github.actor }}", GH_TOKEN: "${{ secrets.GITHUB_TOKEN }}", TAG: "${{ steps.v.outputs.tag }}" }
-        run: printf '%s\n%s\n' "$GH_ACTOR" "$GH_TOKEN" | ssh vps "deploy $TAG"
+        env: { GH_ACTOR: "${{ github.actor }}", GH_TOKEN: "${{ secrets.GITHUB_TOKEN }}", TAG: "${{ steps.v.outputs.tag }}", DRILL: "${{ github.event_name == 'workflow_dispatch' && inputs.drill_fail_postcheck && 'drill' || '' }}" }
+        run: printf '%s\n%s\n%s\n' "$GH_ACTOR" "$GH_TOKEN" "$DRILL" | ssh vps "deploy $TAG"
       - name: Cleanup SSH key
         if: always()
         run: rm -f ~/.ssh/ddseo_deploy

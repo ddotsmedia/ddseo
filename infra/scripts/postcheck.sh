@@ -24,4 +24,5 @@ if [ -n "${PRE_LOAD15:-}" ]; then
   echo "load5=$l5 limit=$lim"
   awk -v l="$l5" -v m="$lim" 'BEGIN{exit !(l<=m)}' || { echo "FAIL: load $l5 above pre-deploy +1 ($lim)"; exit 1; }
 fi
+[ -z "${DRILL_FAIL_POSTCHECK:-}" ] || { echo "DRILL: all checks passed, failing postcheck on purpose"; exit 1; }
 echo "POSTCHECK OK"

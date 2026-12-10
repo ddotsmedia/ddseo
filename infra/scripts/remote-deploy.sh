@@ -7,7 +7,8 @@ SHA=${1:?sha}; TAG=${SHA:0:7}
 D=/opt/ddseo; cd "$D"
 export DOCKER_CONFIG=$D/.docker; mkdir -p "$DOCKER_CONFIG" logs
 TS=$(date -u +%Y%m%dT%H%M%SZ); LOG=$D/logs/deploy-$TS.log
-IFS= read -r GH_USER || true; IFS= read -r GH_TOKEN || true
+IFS= read -r GH_USER || true; IFS= read -r GH_TOKEN || true; IFS= read -r DRILL || true  # line 3 (optional): "drill" forces a postcheck failure
+[ "${DRILL:-}" = drill ] || DRILL=""
 exec </dev/null
 C="docker compose -p ddseo"
 NGX="sudo -n /usr/local/sbin/ddseo-nginx-install"
@@ -39,6 +40,7 @@ public_ok() {
 finish_logout() { docker logout ghcr.io >/dev/null 2>&1 || true; rm -f "$DOCKER_CONFIG/config.json"; }
 
 rollback() {
+  [ -n "$DRILL" ] && say "DRILL: forced postcheck failure; exercising the automatic rollback (not a real failure)"
   say "ROLLBACK: $1 failed; DDSEO only"
   local ok=0
   if [ -n "${PREV:-}" ] && [ "$PREV" != "$TAG" ]; then
@@ -55,7 +57,7 @@ rollback() {
   say "re-verifying other sites"
   compare_sites "$D/logs/pre-sites-$TS.txt" || say "WARNING: other sites differ from the pre-deploy snapshot (see server log)"
   finish_logout
-  say "RESULT: rolled back ($([ $ok -eq 1 ] && echo "to $PREV" || echo "ddseo stopped")); run FAILED"
+  say "RESULT: rolled back ($([ $ok -eq 1 ] && echo "to $PREV" || echo "ddseo stopped")); run FAILED$([ -n "$DRILL" ] && echo " (DRILL: expected failure)")"
   exit 1
 }
 
@@ -67,6 +69,7 @@ bash release/infra/scripts/preflight.sh || { say "ABORT in preflight; nothing wa
 PRE_LOAD15=$(cut -d' ' -f3 /proc/loadavg); export PRE_LOAD15
 PREV=$(grep -E '^DDSEO_TAG=' .env | cut -d= -f2 || true)
 say "previous tag: ${PREV:-none}; new tag: $TAG"
+if [ -n "$DRILL" ] && { [ -z "${PREV:-}" ] || [ "$PREV" = "$TAG" ]; }; then say "DRILL ABORT: needs a live tag different from $TAG; nothing was changed"; finish_logout; exit 1; fi
 
 [ -f docker-compose.yml ] && cp docker-compose.yml docker-compose.yml.prev
 cp release/infra/compose/prod.yml docker-compose.yml
@@ -77,7 +80,7 @@ say "== data stores"; $C up -d postgres redis || rollback "postgres/redis up"
 say "== migrations"; $C run --rm --no-deps api node node_modules/@ddseo/db/dist/migrate.js < /dev/null || rollback "migrations"
 say "== up";         $C up -d api web worker || rollback "up"
 say "== nginx";      $NGX install || rollback "nginx"
-say "== postcheck";  bash release/infra/scripts/postcheck.sh || rollback "postcheck"
+say "== postcheck";  DRILL_FAIL_POSTCHECK=${DRILL:+1} bash release/infra/scripts/postcheck.sh || rollback "postcheck"
 public_ok || rollback "public https check"
 compare_sites "$D/logs/pre-sites-$TS.txt" || rollback "other sites changed"
 echo "$TAG" > RELEASE.new && mv RELEASE.new RELEASE; echo "${PREV:-}" > RELEASE.prev
