@@ -13,8 +13,8 @@ Quiet hour (server-local 01:00-06:00)? **No.** Sampling ran in the afternoon, a 
 | Available RAM | >= 4 GB | 8,842 MB at start, 8,292 MB at end (swap 6.0 of 8.2 GB used) | pass (swap pressure noted) |
 | 15-min load | < 0.7 x nproc = 2.8 | 3.53 to 5.82 across samples, 3.99 at end (nproc = 4) | **fail** |
 | Ports 3040/3041 free | free everywhere | free in `ss`, no Docker publish, no nginx proxy_pass | pass |
-| ddseoddseo.com in no nginx file | none | none found in /etc/nginx | pass |
-| DNS -> the server IP | A record | `ddseoddseo.com` and `www` return NXDOMAIN (server resolver and 8.8.8.8) | **fail** |
+| ddotsseo.com in no nginx file | none | none found in /etc/nginx | pass |
+| DNS -> the server IP | A record | `ddotsseo.com` and `www` return NXDOMAIN (server resolver and 8.8.8.8) | **fail** |
 
 **Overall: NO-GO.** Failing lines: 15-min load (3.5-5.8 vs 2.8 allowed; sampled outside the quiet window, so re-measure 01:00-06:00 before concluding it is structural) and DNS (no record).
 
@@ -44,11 +44,11 @@ Growth: +24.4 MB over 71 min, extrapolated about 0.5 GB/day (60-minute extrapola
 | 3 Docker | 54 containers (48 running), 65 volumes, 27+ compose-managed sites. No ddseo containers. |
 | 4 PM2 | skipped: CLAUDE.md forbids every `pm2` command. Ports taken from `ss` and Docker. |
 | 5 Ports | about 60 listening ports. 3040-3043 free; 3050 taken. |
-| 6 nginx | `grep -rl ddseoddseo /etc/nginx` returns none; no proxy_pass to 3040-3043. |
-| 7 TLS | 27 certbot certificates, none for ddseoddseo.com. |
+| 6 nginx | `grep -rl ddotsseo /etc/nginx` returns none; no proxy_pass to 3040-3043. |
+| 7 TLS | 27 certbot certificates, none for ddotsseo.com. |
 | 8 DNS | NXDOMAIN for apex and www. |
 | 9 Absent | no ddseo-* containers, no ddseo_net, no ddseo_pg/ddseo_redis volumes, no /opt/ddseo. |
 
 ## To reach GO
-1. Owner: create A records for ddseoddseo.com and www -> the server IP.
+1. Owner: create A records for ddotsseo.com and www -> the server IP.
 2. Re-measure the 15-min load in the quiet window (01:00-06:00 Asia/Dubai). If it is still above 2.8 (4 vCPU), the load is structural (other sites): owner decides whether to free capacity or use another host.

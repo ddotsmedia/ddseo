@@ -8,7 +8,7 @@ export const resendSend: SendFn = async (m) => {
   const key = process.env.RESEND_API_KEY;
   if (!key) return false;
   try {
-    const r = await fetch("https://api.resend.com/emails", { method: "POST", headers: { authorization: `Bearer ${key}`, "content-type": "application/json" }, body: JSON.stringify({ from: process.env.MAIL_FROM ?? "DDSEO <no-reply@ddseoddseo.com>", to: [m.to], subject: m.subject, text: m.body }) });
+    const r = await fetch("https://api.resend.com/emails", { method: "POST", headers: { authorization: `Bearer ${key}`, "content-type": "application/json" }, body: JSON.stringify({ from: process.env.MAIL_FROM ?? "DDSEO <no-reply@ddotsseo.com>", to: [m.to], subject: m.subject, text: m.body }) });
     return r.ok;
   } catch { return false; }
 };

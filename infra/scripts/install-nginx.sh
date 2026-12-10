@@ -3,7 +3,7 @@
 # On test failure removes/restores only the file we just touched and exits non-zero.
 set -euo pipefail
 SRC_DIR=${1:-/opt/ddseo/release/infra/nginx}
-NAME=ddseoddseo.com.conf
+NAME=ddotsseo.com.conf
 SUDO=""; [ "$(id -u)" = "0" ] || SUDO="sudo -n"
 if [ -d /etc/nginx/sites-available ] && [ -d /etc/nginx/sites-enabled ]; then
   DEST=/etc/nginx/sites-available/$NAME; LINK=/etc/nginx/sites-enabled/$NAME
@@ -11,7 +11,7 @@ else
   DEST=/etc/nginx/conf.d/$NAME; LINK=""
 fi
 SRC=$SRC_DIR/$NAME
-[ -f /etc/letsencrypt/live/ddseoddseo.com/fullchain.pem ] || { echo "no certificate yet: installing HTTP-only bootstrap"; SRC=$SRC_DIR/ddseoddseo.com.bootstrap.conf; }
+[ -f /etc/letsencrypt/live/ddotsseo.com/fullchain.pem ] || { echo "no certificate yet: installing HTTP-only bootstrap"; SRC=$SRC_DIR/ddotsseo.com.bootstrap.conf; }
 $SUDO mkdir -p /var/www/ddseo-acme
 BAK=""; [ -f "$DEST" ] && { BAK=$(mktemp); $SUDO cp "$DEST" "$BAK"; }
 $SUDO cp "$SRC" "$DEST"

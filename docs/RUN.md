@@ -113,7 +113,7 @@ Owner saw only "Choose a project to see its overview." Make the local app a usab
 - Unified Analytics journey view: found (AEO) → cited (GEO) → visited → chosen; per-stage metric + source, no combined score.
 - Microsoft Clarity connector (customer token): daily snapshot job (limit 10 req/project/day, last 1-3 days) → SXO behaviour metrics.
 - KPI targets per goal with progress; action outcome view (connected leads/revenue in observation window vs baseline, labelled 'association, not proven cause').
-- Own launch assets (genuine only): Product Hunt, G2/Capterra/Trustpilot profiles, GitHub org docs, Show HN/Indie Hackers posts, Dev.to/Hashnode cross-posts with canonical to ddseoddseo.com — log as owner tasks in BLOCKERS.md (needs owner accounts).
+- Own launch assets (genuine only): Product Hunt, G2/Capterra/Trustpilot profiles, GitHub org docs, Show HN/Indie Hackers posts, Dev.to/Hashnode cross-posts with canonical to ddotsseo.com — log as owner tasks in BLOCKERS.md (needs owner accounts).
 - Public site (13 pages + one page per module, en/ar), free 50-page audit, methodology page.
 - All 8 acceptance suites in tests/acceptance green.
 - Dashboard adds: AI conversions, rolling 28-day mention/citation view, foundations-first roadmap, technical checklist (critical/high/medium, exportable), five-pillar client report, monthly summary (Haiku; every claim links to its metric).
@@ -159,3 +159,6 @@ Owner saw only "Choose a project to see its overview." Make the local app a usab
 - [S] Google Business Profile API (customer OAuth; needs Google access approval — log in BLOCKERS if pending).
 - Reviews & ratings: DataForSEO Reviews APIs (Google, Trustpilot) + GBP — count, rating, trend.
 - Local ranking grids via DataForSEO Maps (grid points with coordinates, reproducible); reviews, categories, listing consistency monitoring.
+
+## Backlog after first deploy (owner ideas, plan §2R)
+- Observed time-to-impact per action type: days from "fix verified" to first observed change in the linked metric (rank, AI citation, snippet, clicks), shown per project and as a median across projects of the same market. Labelled observed, never a promise; no fixed "1–3 months" claims anywhere in UI or marketing.

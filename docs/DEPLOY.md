@@ -26,16 +26,16 @@ Application keys (Resend, Google, DataForSEO, Anthropic, R2, Turnstile secret) l
 
 ## (b) Owner checklist
 
-1. DNS: A records `ddseoddseo.com` and `www.ddseoddseo.com` to the server IP. Wait for propagation.
+1. DNS: A records `ddotsseo.com` and `www.ddotsseo.com` to the server IP. Wait for propagation.
 2. On the server: `sudo mkdir -p /opt/ddseo/release && sudo chown -R <deploy user> /opt/ddseo`.
 3. Create `/opt/ddseo/.env` from `.env.production.example` (fill REQUIRED values; generate secrets with `openssl rand -hex 24` for passwords and `openssl rand -hex 32` for `TOKEN_ENC_KEY` and `BETTER_AUTH_SECRET`), then `chmod 600 /opt/ddseo/.env`. Leave `DDSEO_TAG` empty; the workflow sets it.
 4. Add the GitHub Secrets and Variable above.
 5. Open `docs/vps-audit-*.md`. Continue only if it says GO.
 6. Actions > deploy > Run workflow, `confirm_audit_go` = `GO`. The first run installs an HTTP-only nginx file (no certificate yet) and deploys the stack.
 7. Issue the certificate once (webroot is created by the deploy):
-   `sudo certbot certonly --webroot -w /var/www/ddseo-acme -d ddseoddseo.com -d www.ddseoddseo.com`
+   `sudo certbot certonly --webroot -w /var/www/ddseo-acme -d ddotsseo.com -d www.ddotsseo.com`
 8. Run the workflow again (`GO`). With the certificate present it installs the full HTTPS config (apex canonical, www redirects, HSTS), runs `nginx -t` and reloads. certbot renewals reload nginx through its normal hook.
-9. Post-deploy checks: `https://ddseoddseo.com/` loads, `https://ddseoddseo.com/api/health` returns `{"ok":true}`, `http://` and `www` redirect to the apex, sign up works, and the 5 reference sites still answer 200. Then make the repo private if planned.
+9. Post-deploy checks: `https://ddotsseo.com/` loads, `https://ddotsseo.com/api/health` returns `{"ok":true}`, `http://` and `www` redirect to the apex, sign up works, and the 5 reference sites still answer 200. Then make the repo private if planned.
 
 ## (c) Rollback
 

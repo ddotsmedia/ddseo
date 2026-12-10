@@ -5,12 +5,12 @@ import { ObservationInput, displayValue } from "./observation.js";
 const s = (status: any, mentions: boolean, cited: string[] = [], eligible = true) => ({ status, eligible, mentionsBrand: mentions, citedDomains: cited });
 
 describe("AI metrics (blueprint §4)", () => {
-  const samples = [s("ok", true, ["ddseoddseo.com"]), s("ok", false, ["a.com", "A.com"]), s("refused", false), s("failed", false), s("ok", true, [], false)];
+  const samples = [s("ok", true, ["ddotsseo.com"]), s("ok", false, ["a.com", "A.com"]), s("refused", false), s("failed", false), s("ok", true, [], false)];
   it("mention rate excludes failures and ineligible answers", () => {
     expect(mentionRate(samples)).toMatchObject({ numerator: 1, denominator: 2, rate: 0.5, calcVersion: 1 });
   });
   it("citation rate is case-insensitive", () => {
-    expect(citationRate(samples, "DDSEODDSEO.COM").rate).toBe(0.5);
+    expect(citationRate(samples, "DDOTSSEO.COM").rate).toBe(0.5);
   });
   it("coverage reports failures separately", () => {
     const c = collectionCoverage(samples, 8);

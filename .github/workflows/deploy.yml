@@ -31,7 +31,7 @@ jobs:
           username: ${{ secrets.VPS_USER }}
           port: ${{ secrets.VPS_PORT || 22 }}
           key: ${{ secrets.VPS_SSH_KEY }}
-          source: "infra/compose/prod.yml,infra/scripts/db-init.sh,infra/scripts/preflight.sh,infra/scripts/postcheck.sh,infra/scripts/install-nginx.sh,infra/nginx/ddseoddseo.com.conf,infra/nginx/ddseoddseo.com.bootstrap.conf,packages/db/sql/00_roles.sql"
+          source: "infra/compose/prod.yml,infra/scripts/db-init.sh,infra/scripts/preflight.sh,infra/scripts/postcheck.sh,infra/scripts/install-nginx.sh,infra/nginx/ddotsseo.com.conf,infra/nginx/ddotsseo.com.bootstrap.conf,packages/db/sql/00_roles.sql"
           target: /opt/ddseo/release
           strip_components: 0
       - name: Preflight, nginx, deploy DDSEO only, postcheck, roll back DDSEO on failure

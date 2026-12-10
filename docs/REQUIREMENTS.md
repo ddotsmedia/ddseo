@@ -3,7 +3,7 @@ Updated at every sprint gate. Owner-confirmed requirements override the blueprin
 
 | Date | Requirement | Source | Status |
 | --- | --- | --- | --- |
-| 2026-11-27 | Brand DDSEO; domain ddseoddseo.com | Owner | Confirmed; DNS checked in Phase 0 |
+| 2026-11-27 | Brand DDSEO; domain ddotsseo.com | Owner | Confirmed; DNS checked in Phase 0 |
 | 2026-11-27 | Development by Claude Code only | Owner | Confirmed |
 | 2026-11-27 | Docker on existing shared VPS; isolated config, containers, networks, storage | Owner | Compose project `ddseo`; go/no-go audit first |
 | 2026-11-27 | Review VPS services, routing, ports and resources before deployment | Owner | docs/vps-audit-spec.md |
@@ -48,3 +48,6 @@ Updated at every sprint gate. Owner-confirmed requirements override the blueprin
 | 2026-12-10 | Keyword-stuffing rule compares a page's top-word share with its on-site template peers (>=4 pages, share >=6% and >=2.5x median), not with SERP peers | Only SERP titles/URLs are stored, not peer bodies, so SERP-body comparison is impossible; no density target is shown | Haiku |
 | 2026-12-10 | Prod caps (no earlier figure existed): postgres 1 CPU/1 GB, redis 0.25/256 MB, api 0.75/512 MB, web 0.75/512 MB, worker 1.5/1.5 GB (Chromium) + pids 512; web/api only on 127.0.0.1:3040/3041 | Conservative on a shared VPS; total at most 4.25 CPU / 3.8 GB |
 | 2026-12-10 | Worker image on Debian slim (not Alpine); nginx file is installed as HTTP-only bootstrap until the certificate exists, XFF is set to $remote_addr | Chromium needs glibc; certbot needs port 80 first; client XFF must not be trusted |
+| 2026-12-10 | Owner override: deploy to the production VPS now despite the load NO-GO in docs/vps-audit-2026-12-b.md; light mode; deploy over SSH from the owner's PC instead of deploy.yml for this one run; domain is ddotsseo.com (apex canonical + www) | Explicit owner instruction 2026-12-10 | Sonnet |
+| 2026-12-10 | Light-mode caps (supersede the earlier prod caps): api/web/worker 0.5 CPU/512 MB each (worker pids 512), postgres 0.5/768 MB (shared_buffers 128MB, max_connections 40), redis 0.25/128 MB (maxmemory 96mb); worker CRAWL_CONCURRENCY=1, CRAWL_JOBS_CONCURRENCY=1, COLLECT_JOBS_CONCURRENCY=1, CRAWL_MAX_PAGES=200 (also in server .env for the API cap); json-file logs 10m x3; DDSEO_SCHEDULERS=off (implemented in apps/api/src/main.ts, gates reminders, retention sweep and stale-run sweep; default on in code, off in server .env) | Shared VPS load was above its limit; rank/AI jobs are user-triggered, no other schedulers exist | Sonnet |
+| 2026-12-10 | Server ADMIN_EMAILS = the only admin address the repo already uses (local .env demo address); no real owner email is written to any committed file | Owner rule: do not invent an email | Sonnet |

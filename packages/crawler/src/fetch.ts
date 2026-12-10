@@ -57,7 +57,7 @@ export async function guardedFetch(url: string, o: FetchOptions = {}): Promise<F
         method: o.method ?? "GET",
         dispatcher: agentFor(guard),
         signal,
-        headers: { "user-agent": o.userAgent ?? "DDSEOBot/0.1 (+https://ddseoddseo.com/bot)", accept: "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.5" },
+        headers: { "user-agent": o.userAgent ?? "DDSEOBot/0.1 (+https://ddotsseo.com/bot)", accept: "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.5" },
       });
       const headers: Record<string, string> = {};
       for (const [k, v] of Object.entries(res.headers)) if (v !== undefined) headers[k] = Array.isArray(v) ? v.join(", ") : String(v);

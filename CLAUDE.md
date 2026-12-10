@@ -1,6 +1,6 @@
 # DDSEO — rules for every Claude Code session
 
-Product: SEO + AI-search intelligence platform (ddseoddseo.com). Plan: "DDSEO — Build Plan v2" doc. Blueprint: Search Intelligence Platform Blueprint (27 Nov 2026).
+Product: SEO + AI-search intelligence platform (ddotsseo.com). Plan: "DDSEO — Build Plan v2" doc. Blueprint: Search Intelligence Platform Blueprint (27 Nov 2026).
 
 ## PROJECT RULE 1 — 100% automation, zero questions, until the project is finished
 - Never ask the owner anything. Decide using the plan, docs/RUN.md and this file; record each decision in docs/REQUIREMENTS.md (Decisions).
