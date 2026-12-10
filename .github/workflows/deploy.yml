@@ -80,6 +80,7 @@ jobs:
           tar czf - infra/compose/prod.yml infra/scripts infra/nginx packages/db/sql/00_roles.sql | ssh vps put-release
       - name: Deploy (preflight, pull, up, migrate, postcheck, auto-rollback)
         env: { GH_ACTOR: "${{ github.actor }}", GH_TOKEN: "${{ secrets.GITHUB_TOKEN }}", TAG: "${{ steps.v.outputs.tag }}", DRILL: "${{ github.event_name == 'workflow_dispatch' && inputs.drill_fail_postcheck && 'drill' || '' }}" }
+        shell: bash -eo pipefail {0}   # the deploy exit code must survive the tee (a rolled-back deploy must fail the job)
         run: printf '%s\n%s\n%s\n' "$GH_ACTOR" "$GH_TOKEN" "$DRILL" | ssh vps "deploy $TAG" 2>&1 | tee "$RUNNER_TEMP/deploy.log"
       # Post-deploy navigation smoke: signs in as the internal Smoke user on the live site and clicks every sidebar link (en/ar, desktop/mobile).
       # The deploy is only declared successful when this passes; on failure the previous tag is redeployed through the same forced command.
