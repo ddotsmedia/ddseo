@@ -53,3 +53,10 @@ Haiku: features, rules, tests, migrations, UI. Sonnet: architecture, security/au
 ## Build-all mode (owner, 2026-12-10)
 - Build every remaining RUN.md task through S9 (incl. plan §2Q, docs/PILLARS.md) without pausing for owner review; owner tests manually after deploy using docs/TESTING.md.
 - Keep automated tests per package; run the full pnpm test once at the end of each sprint and fix failures before moving on.
+
+## Shared VPS protection (owner, 2026-12-10) — 30+ live sites run in Docker on the same server
+- Before any server change: snapshot `docker ps -a` (names, status, ports), `ss -ltnp`, `ls /etc/nginx/sites-enabled`, and the HTTP status of EVERY enabled nginx site (not only 5) into docs/private/predeploy-<time>.txt.
+- Allowed commands only with `-p ddseo` / names starting `ddseo-`; refuse if a container, network, volume or port name would collide with an existing one.
+- Forbidden on the server: any prune, `docker compose down` without `-p ddseo`, `docker restart` of non-ddseo containers, restarting the Docker daemon or nginx, `pm2` anything, `apt upgrade`, firewall/ufw changes, edits to nginx.conf or other sites' files, `certbot --nginx` (use `certbot certonly --webroot -d ddotsseo.com -d www.ddotsseo.com` only), crontab edits outside a ddseo-named entry.
+- Resource caps on every ddseo container (CPU + memory) and log rotation; never bind 0.0.0.0 except via nginx.
+- After every change: re-check every site from the snapshot; any site whose status changed → immediately roll back DDSEO only, reload nginx, re-check, report. Never "fix" another project.

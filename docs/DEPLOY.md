@@ -70,3 +70,9 @@ Host ports 3040/3041 were free (no other container published them). Stack starte
 | Teardown | `docker compose -p ddseo down` (no `-v`); volumes `ddseo_pg`, `ddseo_redis` left in place |
 
 Notes: the web image bakes `API_INTERNAL_URL=http://api:3001` at build time (Next rewrites are compiled in).
+
+## First production deploy (2026-12-10, owner override)
+
+Done from the owner PC over SSH instead of deploy.yml (owner authorised this once; the Phase 0 load NO-GO was overridden, see REQUIREMENTS.md). Images were built locally and loaded with `docker save | gzip | ssh ... docker load` (tag = short git SHA). Light mode: caps in `infra/compose/prod.yml`, `DDSEO_SCHEDULERS=off` and `CRAWL_MAX_PAGES=200` in the server `.env`. Same-run order: preflight, compose up, migrations, HTTP-only nginx file, certbot webroot for apex + www, full HTTPS file, `nginx -t`, reload, postcheck. Detailed server output is in `docs/private/` (not committed). To turn schedulers on later set `DDSEO_SCHEDULERS=on` in `/opt/ddseo/.env` and `docker compose -p ddseo up -d api`.
+
+Server notes learned in the first deploy: Docker here is the snap build; its daemon cannot bind-mount paths under /opt, so `db-init.sh` and `sql/` live in `/home/ddseo-init` (`DDSEO_DBINIT`, `DDSEO_SQL` in the server `.env`). `no-new-privileges` is not used (snap AppArmor makes every exec fail with it). Update `/home/ddseo-init` whenever `db-init.sh` or `00_roles.sql` changes.

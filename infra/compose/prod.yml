@@ -1,13 +1,12 @@
 # DDSEO production. Isolation contract: project "ddseo", own network/volumes, CPU+RAM caps,
 # capped logs (light mode 2026-12-10: 0.5 CPU/512 MB per app service, DDSEO_SCHEDULERS=off in server .env), only 127.0.0.1:3040 (web) and 127.0.0.1:3041 (api) published; data stores unpublished.
-# On the server this file lives at /opt/ddseo/docker-compose.yml next to .env, db-init.sh and sql/.
+# On the server the compose file and .env live in /opt/ddseo; db-init.sh and sql/ live in /home/ddseo-init (the snap dockerd cannot bind-mount from /opt) via DDSEO_DBINIT/DDSEO_SQL in .env. no-new-privileges is not set: the snap AppArmor profile makes every exec fail with it.
 # DDSEO_ENV_FILE / DDSEO_DBINIT / DDSEO_SQL default to server layout; override only for local dry runs.
 name: ddseo
 x-common: &common
   restart: unless-stopped
   networks: [ddseo_net]
   logging: { driver: json-file, options: { max-size: "10m", max-file: "3" } }
-  security_opt: ["no-new-privileges:true"]
 
 services:
   postgres:
