@@ -61,10 +61,22 @@ rollback() {
   exit 1
 }
 
+# Old DDSEO image tags pile up on the shared disk (each deploy pulls ~3 images). Before the disk guard runs, remove ONLY ghcr.io/ddotsmedia/ddseo-{api,web,worker}:<7-hex> tags
+# that are neither the live tag, the previous tag (rollback target) nor the new tag. No prune, no -f, nothing of other projects; an image in use is refused by docker itself.
+trim_old_images() {
+  local keep_cur keep_prev n=0 img
+  keep_cur=$(cat RELEASE 2>/dev/null | tr -dc '0-9a-f'); keep_prev=$(cat RELEASE.prev 2>/dev/null | tr -dc '0-9a-f')
+  for img in $(docker images --format '{{.Repository}}:{{.Tag}}' | grep -E '^ghcr.io/ddotsmedia/ddseo-(api|web|worker):[0-9a-f]{7}$'); do
+    case "${img##*:}" in "$TAG"|"$keep_cur"|"$keep_prev") continue ;; esac
+    docker image rm "$img" >/dev/null 2>&1 && n=$((n+1))
+  done
+  say "old ddseo image tags removed: $n (kept: new, live, previous)"
+}
 say "== preflight snapshot"
 sites > "$D/logs/pre-sites-$TS.txt"; say "sites: $(wc -l < "$D/logs/pre-sites-$TS.txt") enabled, $(awk '$2!=200' "$D/logs/pre-sites-$TS.txt" | wc -l) not 200 (baseline)"
 { docker ps -a --format '{{.Names}} {{.Status}} {{.Ports}}'; ss -ltn; ls /etc/nginx/sites-enabled; cut -d' ' -f1-3 /proc/loadavg; } > "$D/logs/pre-docker-$TS.txt" 2>&1
 say "containers: $(docker ps -q | wc -l) running; load: $(cut -d' ' -f1-3 /proc/loadavg)"
+trim_old_images
 bash release/infra/scripts/preflight.sh || { say "ABORT in preflight; nothing was changed"; exit 1; }
 PRE_LOAD15=$(cut -d' ' -f3 /proc/loadavg); export PRE_LOAD15
 PREV=$(grep -E '^DDSEO_TAG=' .env | cut -d= -f2 || true)

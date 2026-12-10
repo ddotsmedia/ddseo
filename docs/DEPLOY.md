@@ -92,3 +92,6 @@ After the deploy step the workflow runs `infra/scripts/nav-smoke.mjs` on the Git
 - Drill: Actions > deploy > Run workflow with `drill_fail_smoke` = true makes the smoke fail on purpose (`SMOKE_FORCE_FAIL=1`) after the real checks, to exercise the rollback. Do not run it unless asked.
 - Local run: `BASE=http://localhost:3010 SMOKE_EMAIL=smoke@ddseo.local SMOKE_PASSWORD='Smoke12345!' node infra/scripts/nav-smoke.mjs` (after `pnpm local`, the e2e seed creates that user). `SMOKE_ONLY=ar/mobile` limits the run to one combination.
 - The Smoke credentials exist only in GitHub secrets. If the account is lost, create it again through the normal sign-up, make a Smoke org and project, redeem a key, and update the two secrets.
+
+## (c4) Disk guard and old image tags (2026-12-10)
+Preflight aborts below 20 GB free (MIN_FREE_GB). Old DDSEO image tags accumulate with every deploy, so `remote-deploy.sh` now runs `trim_old_images` before the guard: it removes only `ghcr.io/ddotsmedia/ddseo-{api,web,worker}:<7-hex>` tags other than the new tag, the live tag and the previous tag (rollback target). No prune, no `-f`, nothing of other projects; an image in use is refused by docker. The log prints the count only. If the disk is still below 20 GB after this, free space on the host (owner) or lower MIN_FREE_GB deliberately; the guard is not bypassed automatically.
