@@ -1,5 +1,8 @@
+import { seo } from "@/lib/seo";
 import Link from "next/link";
 import { OLD_NEW, PUBLIC_MODULES, t2 } from "@/lib/public-content";
+
+export const generateMetadata = seo("/old-vs-new-seo", { en: "Old SEO vs new SEO", ar: "السيو القديم والسيو الجديد" }, { en: "From ranking on a results page to being the answer: four steps.", ar: "من الترتيب في صفحة النتائج إلى أن تكون الإجابة: أربع خطوات." });
 
 export default async function OldVsNew({ params }: { params: Promise<{ locale: string }> }) {
   const { locale } = await params;

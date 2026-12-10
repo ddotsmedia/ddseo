@@ -1,5 +1,8 @@
+import { seo } from "@/lib/seo";
 import { TourSteps } from "./tour-steps";
 import { t2 } from "@/lib/public-content";
+
+export const generateMetadata = seo("/tour", { en: "60-second tour", ar: "جولة في 60 ثانية" }, { en: "See what DDSEO does in a minute.", ar: "شاهد ما يفعله DDSEO في دقيقة." });
 
 export default async function Tour({ params }: { params: Promise<{ locale: string }> }) {
   const { locale } = await params;

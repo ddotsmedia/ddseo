@@ -1,5 +1,8 @@
+import { seo } from "@/lib/seo";
 import Link from "next/link";
 import { COMPARE, t2 } from "@/lib/public-content";
+
+export const generateMetadata = seo("/compare", { en: "How to compare SEO and AI-visibility tools", ar: "كيف تقارن أدوات السيو وأدوات الظهور في الذكاء الاصطناعي" }, { en: "Ten questions to ask any SEO or AI-visibility tool.", ar: "عشرة أسئلة تطرحها على أي أداة سيو أو ظهور في الذكاء الاصطناعي." });
 
 export default async function Compare({ params }: { params: Promise<{ locale: string }> }) {
   const { locale } = await params;

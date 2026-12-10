@@ -1,5 +1,12 @@
 import { notFound } from "next/navigation";
+import type { Metadata } from "next";
 import { LEGAL, t2 } from "@/lib/public-content";
+import { pageMeta } from "@/lib/seo";
+
+export async function generateMetadata({ params }: { params: Promise<{ locale: string; doc: string }> }): Promise<Metadata> {
+  const { locale, doc } = await params; const d = LEGAL[doc];
+  return d ? pageMeta(locale, `/legal/${doc}`, d.title, d.draft) : {};
+}
 
 export default async function Legal({ params }: { params: Promise<{ locale: string; doc: string }> }) {
   const { locale, doc } = await params;

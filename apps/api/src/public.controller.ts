@@ -24,6 +24,10 @@ export interface PublicDeps {
   resolveTxt?: (host: string) => Promise<string[][]>;
   /** Competitor suggestions from SERP overlap. Needs a SERP provider key; absent = no suggestions (the user types them). */
   serpCompetitors?: (domain: string, country: string, lang: string) => Promise<string[] | null>;
+  /** Free speed tool: PageSpeed Insights (needs PAGESPEED_API_KEY). Absent = built-in env lookup, null = estimate. */
+  psi?: (url: string) => Promise<import("./public-site.controller.js").PsiResult | null>;
+  /** Status page: check of the public web host. Tests inject it. */
+  webCheck?: () => Promise<boolean>;
 }
 
 const DAY = 86_400_000;
@@ -38,7 +42,7 @@ export function normalizeEmail(raw: string): { email: string; norm: string; doma
   return m ? { email, norm: `${m[1]}@${m[3]}`, domain: m[3]! } : null;
 }
 
-function publicUrl(raw: unknown, guard?: GuardOptions): URL {
+export function publicUrl(raw: unknown, guard?: GuardOptions): URL {
   let u: URL;
   try { u = new URL(/^https?:\/\//i.test(String(raw)) ? String(raw) : `https://${String(raw)}`); } catch { throw new BadRequestException("Enter a website address, for example example.com"); }
   if (!/^https?:$/.test(u.protocol) || !u.hostname.includes(".") && !guard?.allowLoopbackForTesting) throw new BadRequestException("Enter a website address, for example example.com");

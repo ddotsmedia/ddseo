@@ -1,4 +1,7 @@
+import { seo } from "@/lib/seo";
 import { METHODOLOGY, t2 } from "@/lib/public-content";
+
+export const generateMetadata = seo("/methodology", { en: "Methodology", ar: "المنهجية" }, { en: "How DDSEO produces and labels its numbers.", ar: "كيف ينتج DDSEO أرقامه ويصنّفها." });
 
 export default async function Methodology({ params }: { params: Promise<{ locale: string }> }) {
   const { locale } = await params;

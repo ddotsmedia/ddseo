@@ -4,6 +4,8 @@ import { setRequestLocale } from "next-intl/server";
 import { notFound } from "next/navigation";
 import { Inter, IBM_Plex_Sans_Arabic, Plus_Jakarta_Sans } from "next/font/google";
 import { routing, rtlLocales } from "@/i18n/routing";
+import type { Metadata } from "next";
+import { SITE } from "@/lib/seo";
 import { ChunkReload } from "@/components/chunk-reload";
 import "../globals.css";
 
@@ -13,6 +15,15 @@ const jakarta = Plus_Jakarta_Sans({ subsets: ["latin"], weight: ["700", "800"], 
 
 export function generateStaticParams() {
   return routing.locales.map((locale) => ({ locale }));
+}
+
+export async function generateMetadata({ params }: { params: Promise<{ locale: string }> }): Promise<Metadata> {
+  const ar = (await params).locale === "ar";
+  return {
+    metadataBase: new URL(SITE),
+    title: { default: ar ? "DDSEO: اعرف كيف يظهر موقعك في Google وفي إجابات الذكاء الاصطناعي" : "DDSEO: see how your website shows up on Google and in AI answers", template: "%s | DDSEO" },
+    description: ar ? "فحص مجاني لموقعك: السيو ومحركات الإجابة والذكاء الاصطناعي بالعربية والإنجليزية." : "Free check of your site for SEO, answer engines and AI search, in English and Arabic.",
+  };
 }
 
 export default async function LocaleLayout({ children, params }: { children: ReactNode; params: Promise<{ locale: string }> }) {

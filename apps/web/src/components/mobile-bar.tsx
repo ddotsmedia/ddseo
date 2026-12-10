@@ -3,7 +3,7 @@ import { t2 } from "@/lib/public-content";
 
 const API = process.env.API_INTERNAL_URL ?? "http://127.0.0.1:3001";
 /** WhatsApp number from the admin settings (public site-config). Digits only; null when not set. */
-async function whatsappDigits(): Promise<string | null> {
+export async function whatsappDigits(): Promise<string | null> {
   try {
     const r = await Promise.race([fetch(`${API}/api/site-config`, { next: { revalidate: 15 } }), new Promise<never>((_, rej) => setTimeout(() => rej(new Error("timeout")), 3000))]);
     const n = r.ok ? ((await r.json()) as { whatsappNumber?: string | null }).whatsappNumber : null;

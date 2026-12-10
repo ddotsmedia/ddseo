@@ -47,6 +47,7 @@ import { AccountController } from "./account.controller.js";
 import { EasyController, PrefsController, SharedReportController } from "./easy.controller.js";
 import { PlanController } from "./plan.controller.js";
 import { PUBLIC_DEPS, PublicController, type PublicDeps } from "./public.controller.js";
+import { PublicSiteController } from "./public-site.controller.js";
 import { AI_QUEUE, BullAiQueue, type AiQueue } from "./queue.js";
 import { BullRankQueue, RANK_QUEUE, type RankQueue } from "./queue.js";
 
@@ -55,7 +56,7 @@ class AppModule {
   static forPool(pool: pg.Pool, auth: Auth, queue: CrawlQueue, google: GoogleDeps, collectQueue: CollectQueue, rankQueue: RankQueue, aiQueue: AiQueue, publicDeps: PublicDeps, summaryLlm: SummaryLlm, aiVolume: AiVolumeFn, backlinks: BacklinksFn, profile: ProfileDeps, mentions: MentionsFn, resolver: Resolver, tasks: TaskQueue, wp: WpDeps, reviews: ReviewsFn, queueAdmin: QueueAdmin): DynamicModule {
     return {
       module: AppModule,
-      controllers: [HealthController, OrgsController, ProjectsController, WorkController, ConnectorsController, OverviewController, SetupController, KeywordsController, InsightsController, GeoController, BrandController, AdminController, AdminTodayController, LicenceController, ConfigController, AccountController, PublicController, KpiController, RefreshController, ReportController, AiActionsController, ResearchController, BacklinksController, IntelController, MentionsController, LogsController, RenderController, MerchantController, WordPressController, ChangesController, DeliveryController, ExperimentsController, LocalController, DashboardController, EasyController, SharedReportController, PrefsController, PlanController],
+      controllers: [HealthController, OrgsController, ProjectsController, WorkController, ConnectorsController, OverviewController, SetupController, KeywordsController, InsightsController, GeoController, BrandController, AdminController, AdminTodayController, LicenceController, ConfigController, AccountController, PublicController, PublicSiteController, KpiController, RefreshController, ReportController, AiActionsController, ResearchController, BacklinksController, IntelController, MentionsController, LogsController, RenderController, MerchantController, WordPressController, ChangesController, DeliveryController, ExperimentsController, LocalController, DashboardController, EasyController, SharedReportController, PrefsController, PlanController],
       providers: [{ provide: QUEUE_ADMIN, useValue: queueAdmin }, { provide: REVIEWS, useValue: reviews }, { provide: WP_DEPS, useValue: wp }, { provide: TASK_QUEUE, useValue: tasks }, { provide: LOG_RESOLVER, useValue: resolver }, { provide: MENTIONS, useValue: mentions }, { provide: PROFILE_GUARD, useValue: profile }, { provide: BACKLINKS, useValue: backlinks }, { provide: AI_VOLUME, useValue: aiVolume }, { provide: SUMMARY_LLM, useValue: summaryLlm }, { provide: PG_POOL, useValue: pool }, { provide: AUTH, useValue: auth }, { provide: CRAWL_QUEUE, useValue: queue }, { provide: GOOGLE, useValue: google }, { provide: COLLECT_QUEUE, useValue: collectQueue }, { provide: RANK_QUEUE, useValue: rankQueue }, { provide: AI_QUEUE, useValue: aiQueue }, { provide: PUBLIC_DEPS, useValue: publicDeps }, AuthGuard, TenantGuard, AdminGuard],
     };
   }
