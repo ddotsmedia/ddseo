@@ -14,3 +14,4 @@ docs/autorun.log
 docs/private/
 *.tsbuildinfo
 data/
+.env.production.local

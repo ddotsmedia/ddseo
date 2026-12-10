@@ -1,0 +1,72 @@
+# DDSEO production. Isolation contract: project "ddseo", own network/volumes, CPU+RAM caps,
+# capped logs, only 127.0.0.1:3040 (web) and 127.0.0.1:3041 (api) published; data stores unpublished.
+# On the server this file lives at /opt/ddseo/docker-compose.yml next to .env, db-init.sh and sql/.
+# DDSEO_ENV_FILE / DDSEO_DBINIT / DDSEO_SQL default to server layout; override only for local dry runs.
+name: ddseo
+x-common: &common
+  restart: unless-stopped
+  networks: [ddseo_net]
+  logging: { driver: json-file, options: { max-size: "10m", max-file: "3" } }
+  security_opt: ["no-new-privileges:true"]
+
+services:
+  postgres:
+    <<: *common
+    image: postgres:16-alpine
+    container_name: ddseo-postgres
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_SUPER_PASSWORD:?set in .env}
+      DDSEO_OWNER_PASSWORD: ${DDSEO_OWNER_PASSWORD:?set in .env}
+      DDSEO_APP_PASSWORD: ${DDSEO_APP_PASSWORD:?set in .env}
+    command: ["postgres", "-c", "shared_buffers=256MB", "-c", "max_connections=60"]
+    volumes:
+      - ddseo_pg:/var/lib/postgresql/data
+      - ${DDSEO_DBINIT:-./db-init.sh}:/docker-entrypoint-initdb.d/10-ddseo.sh:ro
+      - ${DDSEO_SQL:-./sql}:/ddseo-sql:ro
+    healthcheck: { test: ["CMD-SHELL", "pg_isready -U postgres"], interval: 10s, timeout: 5s, retries: 10, start_period: 20s }
+    deploy: { resources: { limits: { cpus: "1.0", memory: 1g } } }
+
+  redis:
+    <<: *common
+    image: redis:7-alpine
+    container_name: ddseo-redis
+    command: ["redis-server", "--appendonly", "yes", "--maxmemory", "200mb", "--maxmemory-policy", "noeviction"]
+    volumes: [ddseo_redis:/data]
+    healthcheck: { test: ["CMD", "redis-cli", "ping"], interval: 10s, timeout: 5s, retries: 10 }
+    deploy: { resources: { limits: { cpus: "0.25", memory: 256m } } }
+
+  api:
+    <<: *common
+    image: ghcr.io/ddotsmedia/ddseo-api:${DDSEO_TAG:?set in .env}
+    container_name: ddseo-api
+    env_file: ${DDSEO_ENV_FILE:-.env}
+    depends_on: { postgres: { condition: service_healthy }, redis: { condition: service_healthy } }
+    ports: ["127.0.0.1:3041:3001"]
+    healthcheck: { test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:3001/api/health || exit 1"], interval: 15s, timeout: 5s, retries: 5, start_period: 30s }
+    deploy: { resources: { limits: { cpus: "0.75", memory: 512m } } }
+
+  web:
+    <<: *common
+    image: ghcr.io/ddotsmedia/ddseo-web:${DDSEO_TAG:?set in .env}
+    container_name: ddseo-web
+    env_file: ${DDSEO_ENV_FILE:-.env}
+    depends_on: { api: { condition: service_healthy } }
+    ports: ["127.0.0.1:3040:3000"]
+    healthcheck: { test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:3000/ || exit 1"], interval: 15s, timeout: 5s, retries: 5, start_period: 30s }
+    deploy: { resources: { limits: { cpus: "0.75", memory: 512m } } }
+
+  worker:
+    <<: *common
+    image: ghcr.io/ddotsmedia/ddseo-worker:${DDSEO_TAG:?set in .env}
+    container_name: ddseo-worker
+    env_file: ${DDSEO_ENV_FILE:-.env}
+    depends_on: { postgres: { condition: service_healthy }, redis: { condition: service_healthy } }
+    environment: { CRAWL_CONCURRENCY: "2", CRAWL_JOBS_CONCURRENCY: "1" }
+    healthcheck: { test: ["CMD-SHELL", "pgrep -f dist/main.js > /dev/null || exit 1"], interval: 30s, timeout: 5s, retries: 3, start_period: 30s }
+    deploy: { resources: { limits: { cpus: "1.5", memory: 1536m, pids: 512 } } }
+
+networks:
+  ddseo_net: { name: ddseo_net, driver: bridge }
+volumes:
+  ddseo_pg: { name: ddseo_pg }
+  ddseo_redis: { name: ddseo_redis }

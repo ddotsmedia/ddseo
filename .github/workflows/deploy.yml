@@ -1,53 +1,85 @@
-# Manual only until the Phase 0 read-only VPS audit reports GO (docs/vps-audit-*.md).
+# Manual only. Run after docs/vps-audit-*.md reports GO. Touches the DDSEO project only (compose project "ddseo", /opt/ddseo).
 name: deploy
 on:
   workflow_dispatch:
     inputs:
       confirm_audit_go: { description: "Phase 0 audit reported GO (type GO)", required: true }
 permissions: { contents: read, packages: write }
+concurrency: { group: ddseo-deploy, cancel-in-progress: false }
 jobs:
   deploy:
     if: inputs.confirm_audit_go == 'GO'
     runs-on: ubuntu-latest
-    env: { IMAGE: "ghcr.io/ddotsmedia/ddseo-worker" }
+    env: { REGISTRY: ghcr.io/ddotsmedia }
     steps:
       - uses: actions/checkout@v4
       - uses: docker/login-action@v3
         with: { registry: ghcr.io, username: "${{ github.actor }}", password: "${{ secrets.GITHUB_TOKEN }}" }
-      - run: |
-          docker build -f infra/docker/Dockerfile.worker -t $IMAGE:${{ github.sha }} .
-          docker push $IMAGE:${{ github.sha }}
-      - name: Copy project files (DDSEO folder only)
+      - name: Build and push images
+        run: |
+          set -euo pipefail
+          for svc in api web worker; do
+            extra=""
+            [ "$svc" = "web" ] && extra="--build-arg NEXT_PUBLIC_TURNSTILE_SITE_KEY=${{ vars.NEXT_PUBLIC_TURNSTILE_SITE_KEY }}"
+            docker build $extra -f infra/docker/Dockerfile.$svc -t $REGISTRY/ddseo-$svc:${{ github.sha }} .
+            docker push $REGISTRY/ddseo-$svc:${{ github.sha }}
+          done
+      - name: Copy DDSEO release files only
         uses: appleboy/scp-action@v0.1.7
         with:
           host: ${{ secrets.VPS_HOST }}
           username: ${{ secrets.VPS_USER }}
+          port: ${{ secrets.VPS_PORT || 22 }}
           key: ${{ secrets.VPS_SSH_KEY }}
-          source: "infra/compose/docker-compose.prod.yml,infra/scripts/db-init.sh,infra/scripts/preflight.sh,infra/scripts/postcheck.sh,packages/db/sql/00_roles.sql"
+          source: "infra/compose/prod.yml,infra/scripts/db-init.sh,infra/scripts/preflight.sh,infra/scripts/postcheck.sh,infra/scripts/install-nginx.sh,infra/nginx/ddseoddseo.com.conf,infra/nginx/ddseoddseo.com.bootstrap.conf,packages/db/sql/00_roles.sql"
           target: /opt/ddseo/release
           strip_components: 0
-      - name: Preflight, deploy DDSEO only, postcheck, roll back DDSEO on failure
+      - name: Preflight, nginx, deploy DDSEO only, postcheck, roll back DDSEO on failure
         uses: appleboy/ssh-action@v1.0.3
+        env:
+          REFERENCE_SITES: ${{ secrets.REFERENCE_SITES }}
+          GH_ACTOR: ${{ github.actor }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          NEW_TAG: ${{ github.sha }}
         with:
           host: ${{ secrets.VPS_HOST }}
           username: ${{ secrets.VPS_USER }}
+          port: ${{ secrets.VPS_PORT || 22 }}
           key: ${{ secrets.VPS_SSH_KEY }}
+          envs: REFERENCE_SITES,GH_ACTOR,GH_TOKEN,NEW_TAG
           script: |
             set -euo pipefail
             cd /opt/ddseo
+            export REFERENCE_SITES
             bash release/infra/scripts/preflight.sh
-            cp release/infra/compose/docker-compose.prod.yml docker-compose.yml
+
+            # Stage compose + db init (our own folder only)
+            cp release/infra/compose/prod.yml docker-compose.yml
             cp release/infra/scripts/db-init.sh db-init.sh && mkdir -p sql && cp release/packages/db/sql/00_roles.sql sql/
             PREV=$(grep -E '^DDSEO_TAG=' .env | cut -d= -f2 || true)
-            sed -i "s/^DDSEO_TAG=.*/DDSEO_TAG=${{ github.sha }}/" .env
-            echo "${{ github.token }}" | docker login ghcr.io -u ${{ github.actor }} --password-stdin
-            docker compose -p ddseo pull worker
-            docker compose -p ddseo up -d postgres redis
-            docker compose -p ddseo run --rm worker node node_modules/@ddseo/db/dist/migrate.js
-            docker compose -p ddseo up -d worker
-            if ! bash release/infra/scripts/postcheck.sh; then
-              echo "rolling back DDSEO to $PREV"
-              sed -i "s/^DDSEO_TAG=.*/DDSEO_TAG=$PREV/" .env
-              docker compose -p ddseo up -d worker
+            C="docker compose -p ddseo"
+
+            # nginx: our own file, nginx -t, reload only on success (script restores/removes only our file on failure)
+            bash release/infra/scripts/install-nginx.sh /opt/ddseo/release/infra/nginx
+
+            rollback() {
+              echo "ROLLBACK: DDSEO only"
+              if [ -n "$PREV" ]; then
+                sed -i "s/^DDSEO_TAG=.*/DDSEO_TAG=$PREV/" .env
+                $C up -d api web worker
+              else
+                $C stop api web worker
+              fi
               exit 1
-            fi
+            }
+
+            if grep -q '^DDSEO_TAG=' .env; then sed -i "s/^DDSEO_TAG=.*/DDSEO_TAG=$NEW_TAG/" .env; else echo "DDSEO_TAG=$NEW_TAG" >> .env; fi
+            echo "$GH_TOKEN" | docker login ghcr.io -u "$GH_ACTOR" --password-stdin
+            $C pull api web worker || rollback
+            $C up -d postgres redis || rollback
+            # one-off migration container (DB owner role comes from DB_OWNER_URL in the server .env)
+            $C run --rm --no-deps api node node_modules/@ddseo/db/dist/migrate.js || rollback
+            $C up -d api web worker || rollback
+            bash release/infra/scripts/postcheck.sh || rollback
+            docker logout ghcr.io || true
+            echo "DEPLOYED $NEW_TAG"

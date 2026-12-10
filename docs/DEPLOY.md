@@ -1,0 +1,72 @@
+# DDSEO deploy
+
+Deploy is manual only (`.github/workflows/deploy.yml`, workflow_dispatch). It touches the DDSEO compose project (`-p ddseo`), `/opt/ddseo` and one nginx file. Nothing else.
+
+## (a) GitHub Secrets and Variables
+
+Secrets (repo > Settings > Secrets and variables > Actions):
+
+| Name | What |
+| --- | --- |
+| `VPS_HOST` | Server IP or hostname |
+| `VPS_USER` | SSH user that may run docker and (`sudo -n`) write one nginx file, run `nginx -t`, reload nginx |
+| `VPS_SSH_KEY` | Private deploy key (its public half in the server user's authorized_keys) |
+| `VPS_PORT` | Optional, default 22 |
+| `REFERENCE_SITES` | Space-separated URLs of 5 other sites on the server that must answer 200 before and after deploy. Never committed. |
+
+Variables:
+
+| Name | What |
+| --- | --- |
+| `NEXT_PUBLIC_TURNSTILE_SITE_KEY` | Optional Cloudflare Turnstile site key (public, baked into the web image) |
+
+`GITHUB_TOKEN` is automatic (pushes images to ghcr.io/ddotsmedia/ddseo-{api,web,worker}; the packages must be visible to that token when the server pulls).
+
+Application keys (Resend, Google, DataForSEO, Anthropic, R2, Turnstile secret) live only in the server `/opt/ddseo/.env`; see `.env.production.example` for every variable, where to get it and whether it is optional.
+
+## (b) Owner checklist
+
+1. DNS: A records `ddseoddseo.com` and `www.ddseoddseo.com` to the server IP. Wait for propagation.
+2. On the server: `sudo mkdir -p /opt/ddseo/release && sudo chown -R <deploy user> /opt/ddseo`.
+3. Create `/opt/ddseo/.env` from `.env.production.example` (fill REQUIRED values; generate secrets with `openssl rand -hex 24` for passwords and `openssl rand -hex 32` for `TOKEN_ENC_KEY` and `BETTER_AUTH_SECRET`), then `chmod 600 /opt/ddseo/.env`. Leave `DDSEO_TAG` empty; the workflow sets it.
+4. Add the GitHub Secrets and Variable above.
+5. Open `docs/vps-audit-*.md`. Continue only if it says GO.
+6. Actions > deploy > Run workflow, `confirm_audit_go` = `GO`. The first run installs an HTTP-only nginx file (no certificate yet) and deploys the stack.
+7. Issue the certificate once (webroot is created by the deploy):
+   `sudo certbot certonly --webroot -w /var/www/ddseo-acme -d ddseoddseo.com -d www.ddseoddseo.com`
+8. Run the workflow again (`GO`). With the certificate present it installs the full HTTPS config (apex canonical, www redirects, HSTS), runs `nginx -t` and reloads. certbot renewals reload nginx through its normal hook.
+9. Post-deploy checks: `https://ddseoddseo.com/` loads, `https://ddseoddseo.com/api/health` returns `{"ok":true}`, `http://` and `www` redirect to the apex, sign up works, and the 5 reference sites still answer 200. Then make the repo private if planned.
+
+## (c) Rollback
+
+Automatic: if any step after preflight fails (pull, migrate, up, postcheck), the workflow restores the previous `DDSEO_TAG` in `/opt/ddseo/.env` and runs `docker compose -p ddseo up -d api web worker` (first deploy with no previous tag: `docker compose -p ddseo stop api web worker`). If nginx -t fails, only our file is removed or restored.
+
+Manual, on the server:
+```
+cd /opt/ddseo
+sed -i 's/^DDSEO_TAG=.*/DDSEO_TAG=<previous sha>/' .env
+docker compose -p ddseo up -d api web worker
+```
+Migrations are additive only, so older images keep working against the migrated database. Never use `down -v`, prune commands, pm2 or restart-all.
+
+## (d) Fallback server (srv1778407)
+
+Same workflow, only the `VPS_HOST` (and, if needed, `VPS_USER`, `VPS_SSH_KEY`, `VPS_PORT`, `REFERENCE_SITES`) secrets change. Ports 3040/3041 and the `ddseo_*` names must be re-audited there first (read-only audit, `docs/vps-audit-*.md` equivalent) before running with `confirm_audit_go=GO`. Repeat steps 1-3 and 7 for that host. No other files change.
+
+## Dry run (local, this PC)
+
+2026-12-10. Images built with `docker build -f infra/docker/Dockerfile.<svc> -t ghcr.io/ddotsmedia/ddseo-<svc>:ddseo-local .`
+Host ports 3040/3041 were free (no other container published them). Stack started with `docker compose -p ddseo -f infra/compose/prod.yml --env-file .env.production.local up -d` (gitignored file, throwaway random values; DDSEO_ENV_FILE/DDSEO_DBINIT/DDSEO_SQL point at the repo copies).
+
+| Item | Result |
+| --- | --- |
+| Image sizes (uncompressed) | api 1.06 GB, web 337 MB, worker 1.92 GB (includes Chromium) |
+| Migrations (`run --rm --no-deps api node node_modules/@ddseo/db/dist/migrate.js`) | all applied (0001..0029) |
+| Health | postgres, redis, api, web, worker all `running healthy` |
+| `curl http://127.0.0.1:3041/api/health` | 200 `{"ok":true}` |
+| `curl http://127.0.0.1:3040/` | 307 to `/en/welcome` (locale redirect), 200 after following; healthcheck and postcheck follow redirects |
+| Published ports | only `127.0.0.1:3040->3000` (web) and `127.0.0.1:3041->3001` (api); postgres/redis/worker unpublished |
+| Chromium in worker | present in `/ms-playwright`, process runs as non-root `node` |
+| Teardown | `docker compose -p ddseo down` (no `-v`); volumes `ddseo_pg`, `ddseo_redis` left in place |
+
+Notes: the web image bakes `API_INTERNAL_URL=http://api:3001` at build time (Next rewrites are compiled in).
