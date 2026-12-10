@@ -98,3 +98,9 @@ Preflight aborts below 20 GB free (MIN_FREE_GB). Old DDSEO image tags accumulate
 
 ## (c5) Root cause of the dead-looking pages (found by the first navigation smoke, 2026-12-10)
 `API_INTERNAL_URL` existed only in the web image BUILD stage. The runtime image had no value, so server-rendered pages called `http://127.0.0.1:3001` inside the web container (connection refused in about 10 ms): every page that loads data on the server rendered its empty state for everyone (project switcher missing, "No projects yet", "API unavailable"), while browser-side calls through nginx worked. Fixed in `infra/docker/Dockerfile.web` (runtime ENV) and `infra/compose/prod.yml` (web environment). `/en/diag` (signed-in) shows what the server can read; the smoke asserts it and the project switcher.
+
+## (c6) Free tier release notes (plan 3A, 2026-12-11)
+- Migration 0033 (usage_events, projects verification columns) is additive; older images keep working against it. `REQUIRE_LICENCE` is gone; `FREE_TIER_LIMITS` (default on, `0` = development only) is the only switch. The Smoke account is an internal account: it is never limited and stays out of admin stats. Its workspace and project are unchanged by this release.
+- nav-smoke now also loads /onboarding, /plan, the project tool cards, the GEO Competitors tab, /sign-up and the old /licence redirect, and checks `/api/plan`.
+- After nav-smoke the workflow runs a dead-click probe (`apps/web/e2e/dead-clicks.mjs`, `LINKS_ONLY=1`, English only): it clicks links and header controls on the live Smoke workspace and never presses buttons in page bodies. It is reported but not gating (`continue-on-error`); make it gating once it has a clean track record.
+- The deploy step's output is captured; the job summary lists the free disk and the DDSEO image sizes that `remote-deploy.sh` prints before and after the deploy (`disk (...)` and `image (...)` lines, numbers only).

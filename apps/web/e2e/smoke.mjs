@@ -23,7 +23,7 @@ const browser = await chromium.launch();
 const page = await (await browser.newContext({ viewport: { width: 1280, height: 900 } })).newPage();
 await page.goto(`${BASE}/en`);
 await page.waitForURL(/\/en\/welcome/);
-ok((await page.innerText("body")).includes("Request a free licence key"), "signed-out visitor lands on the public home with the licence CTA");
+ok((await page.innerText("body")).includes("Start free"), "signed-out visitor lands on the public home with the Start free CTA");
 await page.screenshot({ path: OUT + "0-welcome.png", fullPage: true });
 for (const [p, text] of [["product/geo", "GEO"], ["product/local-seo", "Coming soon"], ["methodology", "Missing data is not zero"], ["legal/terms", "Draft — owner review"], ["legal/privacy", "PDPL"], ["legal/refund", "Draft — owner review"], ["legal/data-retention", "30 days after expiry"], ["free-audit", "Free 50-page audit"], ["free-ai-check", "Free AI visibility check"], ["request-licence", "Request a free licence key"]]) {
   const r = await page.goto(`${BASE}/en/${p}`);

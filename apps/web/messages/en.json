@@ -672,6 +672,7 @@
     "prompts": "AI questions (one per line)",
     "keywords": "Keywords (one per line)",
     "planHint": "The free plan tracks 10 questions and 10 keywords; extra lines are left out, never lost. A licence key raises the limits.",
+    "startNow": "Start the audit now",
     "skipStart": "Skip and start the audit",
     "start": "Start my first audit",
     "starting": "Starting…",
@@ -702,7 +703,7 @@
     "verifyTitle": "Verify your site for a bigger free audit ({n} pages)",
     "verifyBody": "Optional. Prove the site is yours with any one of these.",
     "viaMeta": "Add a meta tag",
-    "viaMetaHelp": "Paste this inside the <head> of the home page of {domain}.",
+    "viaMetaHelp": "Paste this inside the head section of the home page of {domain}.",
     "viaDns": "Add a DNS TXT record",
     "viaDnsHelp": "Create a TXT record on {domain} with this value. DNS can take a few minutes to update.",
     "viaGsc": "Connect Search Console",
@@ -824,5 +825,16 @@
       "href": "/",
       "cta": "Back to overview"
     }
+  },
+  "pageSubs": {
+    "projects": "The sites you track. The free plan includes one; a licence key adds more.",
+    "keywords": "The searches you care about and where you rank for them.",
+    "backlinks": "Which sites link to you, and which links your competitors have that you do not.",
+    "settings": "Your account, language, email and security.",
+    "actions": "Your to-do list, ordered by impact. Mark an item fixed to check it again.",
+    "siteHealth": "Problems found on your site, most urgent first, each with plain steps to fix it.",
+    "reports": "Summaries you can download or share with your team or client.",
+    "local": "How you appear on the map and in local results, and whether your business details match everywhere.",
+    "content": "Which pages are stale, which topics are missing and what to write next."
   }
 }

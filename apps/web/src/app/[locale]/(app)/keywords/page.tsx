@@ -1,6 +1,7 @@
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import { apiGet, resolveCtx } from "@/lib/api";
 import { AddKeywords, CheckRanks } from "./keyword-forms";
+import { PageSub } from "@/components/page-sub";
 
 type Row = { set_name: string; text: string; lang: string; status: string | null; rank: number | null; url: string | null; observed_at: string | null; last_ok_at?: string | null; last_ok_rank?: number | null };
 type Frac = { numerator: number; denominator: number };
@@ -35,7 +36,7 @@ export default async function Keywords({ params }: { params: Promise<{ locale: s
   return (
     <section className="grid gap-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-2xl font-semibold">{t("title")}</h1>
+        <h1 className="text-2xl font-semibold">{t("title")}</h1><PageSub k="keywords" />
         <CheckRanks org={org} project={project} />
       </div>
 

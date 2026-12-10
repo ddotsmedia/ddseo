@@ -18,7 +18,7 @@ if (!process.env.SMOKE_EMAIL) await boot.request.post(`${BASE}/api/auth/sign-up/
 const si = await boot.request.post(`${BASE}/api/auth/sign-in/email`, { data: { email, password }, headers: { origin: BASE } });
 if (!si.ok()) { console.error(`sign-in failed (${si.status()})`); process.exit(2); }
 let org = (await (await boot.request.get(`${BASE}/api/orgs`)).json())[0]?.id;
-if (!org) org = (await (await boot.request.post(`${BASE}/api/orgs`, { data: { name: "Dead click org" }, headers: { origin: BASE } })).json()).id;
+if (!org) org = (await (await boot.request.post(`${BASE}/api/account/workspace`, { data: {}, headers: { origin: BASE } })).json()).orgId;   // free workspace, as the sign-up page does
 const state = await boot.storageState();
 await boot.close();
 
@@ -58,23 +58,30 @@ async function probe(page, path, selector, i) {
   return { label, dead };
 }
 
-const pages = (l) => [`/${l}`, `/${l}/settings`, `/${l}/guide`, `/${l}/projects`, `/${l}/actions`, `/${l}/site-health`, `/${l}/reports`];
+const pages = (l) => [`/${l}`, `/${l}/settings`, `/${l}/guide`, `/${l}/projects`, `/${l}/actions`, `/${l}/site-health`, `/${l}/reports`, `/${l}/plan`, `/${l}/geo`, `/${l}/geo/prompts`, `/${l}/geo/sources`, `/${l}/geo/models`, `/${l}/geo/competitors`];
+// LINKS_ONLY=1 (post-deploy pipeline): never press buttons in the page body, because on the live Smoke workspace a button can start real work (crawls, shares). Links and header controls only.
+const SELECTORS = process.env.LINKS_ONLY === "1" ? ["main a[href]", "header button", "header a[href]"] : ["main button:not([disabled])", "main a[href]", "header button", "header a[href]"];
 for (const locale of LOCALES) {
   const { ctx, page } = await newPage(locale);
-  // 1) empty workspace: the one-box start must be there and work
+  // 1) empty workspace: the Overview sends a new account to the 3-question onboarding, which must work end to end
   await page.goto(`/${locale}`, { waitUntil: "domcontentloaded" });
-  const box = page.locator('[data-testid="no-project"] input');
-  if (await box.count()) {
-    await box.fill("example.com");
-    await page.locator('[data-testid="no-project"] button[type=submit]').click();
-    await page.locator('[data-testid="do-next"]').waitFor({ state: "visible", timeout: 30_000 }).catch(() => fail(`${locale} one-box`, "project not created / Do this next card did not appear"));
-    ok(`${locale}: one-box start created a project`);
-  } else ok(`${locale}: workspace already has a project (one-box skipped)`);
+  if (page.url().includes("/onboarding") || (await page.locator('[data-testid="onboarding"]').count())) {
+    await page.locator('[data-testid="onboard-step1"] input').fill("example.com");
+    await page.locator('[data-testid="onboard-step1"] button').click();
+    await page.locator('[data-testid="onboard-step2"]').waitFor({ state: "visible", timeout: 30_000 }).catch(() => fail(`${locale} onboarding`, "step 2 did not appear"));
+    await page.locator('[data-testid="onboard-step2"] button:has-text("Skip"), [data-testid="onboard-step2"] button:has-text("تخطَّ")').first().click();
+    await page.locator('[data-testid="onboard-step3"]').waitFor({ state: "visible", timeout: 10_000 }).catch(() => fail(`${locale} onboarding`, "step 3 did not appear"));
+    await page.locator('[data-testid="onboard-step3"] button').filter({ hasText: /Skip and start|تخطَّ وابدأ/ }).click();
+    await page.locator('[data-testid="tool-cards"]').waitFor({ state: "visible", timeout: 30_000 }).catch(() => fail(`${locale} onboarding`, "project dashboard did not appear after the first audit started"));
+    ok(`${locale}: onboarding created a project and opened the dashboard`);
+  } else ok(`${locale}: workspace already has a project (onboarding skipped)`);
   await page.waitForLoadState("networkidle", { timeout: 15_000 }).catch(() => {});
-  for (const path of pages(locale)) {
-    for (const sel of ["main button:not([disabled])", "main a[href]", "header button", "header a[href]"]) {
+  const MAX_PER = Number(process.env.MAX_PER ?? 25);   // elements probed per selector and page (the pipeline uses a small number)
+  const pageList = process.env.PAGES ? process.env.PAGES.split(",").map((p) => `/${locale}${p === "home" ? "" : p}`) : pages(locale);
+  for (const path of pageList) {
+    for (const sel of SELECTORS) {
       const probeCount = await (async () => { await page.goto(path, { waitUntil: "domcontentloaded" }); await page.locator("main").first().waitFor({ state: "visible", timeout: 15_000 }).catch(() => {}); return page.locator(sel).count(); })();
-      for (let i = 0; i < Math.min(probeCount, 25); i++) {
+      for (let i = 0; i < Math.min(probeCount, MAX_PER); i++) {
         const r = await probe(page, path, sel, i).catch((e) => ({ label: `#${i}`, dead: false, err: String(e.message ?? e).split("\n")[0] }));
         if (r.err) fail(`${path} ${sel}[${i}]`, r.err);
         else if (r.dead) fail(`${path} ${sel}[${i}] "${r.label}"`, "dead click: no navigation, request or page change");

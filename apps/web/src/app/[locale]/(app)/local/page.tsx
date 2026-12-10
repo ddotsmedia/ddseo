@@ -1,6 +1,7 @@
 import { setRequestLocale } from "next-intl/server";
 import { apiGet, resolveCtx } from "@/lib/api";
 import { ApiForm } from "@/components/api-form";
+import { PageSub } from "@/components/page-sub";
 
 type Cell = { id: string; row: number; col: number; lat: number; lng: number; state: "measured" | "unknown" | "pending"; rank: number | null };
 type Grid = { runId: string; keyword: string; size: number; spacingKm: number; businessName: string; observedAt: string; summary: { points: number; measured: number; top3Share: number | null; top10Share: number | null; notFoundShare: number | null; avgRank: number | null }; cells: Cell[] };
@@ -24,7 +25,7 @@ export default async function LocalPage({ params }: { params: Promise<{ locale: 
   const color = (c: Cell) => c.state !== "measured" ? "bg-[var(--border)] text-[var(--muted)]" : c.rank === null ? "bg-red-100 text-red-900" : c.rank <= 3 ? "bg-green-100 text-green-900" : c.rank <= 10 ? "bg-amber-100 text-amber-900" : "bg-red-100 text-red-900";
   return (
     <section className="grid gap-4">
-      <h1 className="text-2xl font-semibold">{T("Local SEO", "السيو المحلي")}</h1>
+      <h1 className="text-2xl font-semibold">{T("Local SEO", "السيو المحلي")}</h1><PageSub k="local" />
       <div className="card grid gap-3"><h2 className="font-medium">{T("Google Business Profile", "ملف النشاط على Google")}</h2>
         <p className="text-xs text-[var(--muted)]">{T("Needs a Google connection with Business Profile access, and Google's approval of API access for this app. Name, phone, address, website, categories and hours are compared with your confirmed brand facts.", "يحتاج اتصال Google بصلاحية ملف النشاط وموافقة Google على وصول API لهذا التطبيق. تُقارن البيانات مع حقائق علامتك المؤكدة.")}</p>
         <ApiForm org={org} project={project} path="/api/projects/{project}/local/gbp-sync" fields={[{ name: "accountId", label: T("Business Profile account number", "رقم حساب ملف النشاط"), required: true }]} button={T("Sync listing", "زامن القائمة")} ok={T("Queued. Refresh in a minute.", "في الطابور. حدّث بعد دقيقة.")} />

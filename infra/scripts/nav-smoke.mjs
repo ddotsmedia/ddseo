@@ -51,6 +51,10 @@ async function apiTimings(browser) {
   if (!org) fail("setup", "the Smoke user has no workspace");
   else await timed("/api/projects", "/api/projects", { "x-org-id": org });
   await timed("/api/account/status", "/api/account/status");
+  if (org) {
+    const plan = await timed("/api/plan", "/api/plan", { "x-org-id": org });
+    if (!plan || !["free", "growth", "internal"].includes(plan.tier)) fail("plan", `unexpected /api/plan answer: ${JSON.stringify(plan)}`);
+  }
   // What the SERVER sees when it renders pages (a page can look empty while the browser-side API works).
   const d = await timed("server-side view (/en/diag)", "/en/diag");
   const bad = d && ["orgs", "projects", "accountStatus"].filter((k) => d[k]?.ok !== true);
@@ -138,6 +142,27 @@ async function walk(browser, locale, mode) {
       await page.keyboard.press("Escape");
       await page.locator('[data-testid="palette"]').waitFor({ state: "hidden", timeout: 5000 });
       rows.push({ check: `${tag} easy controls`, result: "ok", detail: "mode toggle + palette" });
+    } catch (e) { const msg = String(e.message ?? e).split("\n")[0].slice(0, 200); rows.push({ check: current, result: "FAIL", detail: msg }); fail(current, msg); }
+  }
+  // Free-tier flow (plan 3A): the pages that replaced the licence wall must render for the Smoke user (an internal, unlimited account)
+  if (mode === "desktop") {
+    for (const [path, sel, what] of [["/onboarding", '[data-testid="onboarding"]', "3-question onboarding"], ["/plan", '[data-testid="plan-page"]', "Plan page"], ["", '[data-testid="tool-cards"]', "project tool cards"], ["/geo/competitors", '[data-testid="competitors"]', "GEO competitors tab"]]) {
+      current = `${tag} ${what}`; events.length = 0;
+      try {
+        await page.goto(`/${locale}${path}`, { waitUntil: "domcontentloaded", timeout: 30_000 });
+        await page.locator(sel).first().waitFor({ state: "visible", timeout: NAV_TIMEOUT });
+        await page.waitForLoadState("networkidle", { timeout: NAV_TIMEOUT }).catch(() => {});
+        if (events.length) throw new Error(events.slice(0, 3).join(" | "));
+        rows.push({ check: current, result: "ok", detail: path || "overview" });
+      } catch (e) { const msg = String(e.message ?? e).split("\n")[0].slice(0, 200); rows.push({ check: current, result: "FAIL", detail: msg }); fail(current, msg); }
+    }
+    // public sign-up page and a signed-in visit to /licence (old link) must both work
+    current = `${tag} sign-up + old licence link`;
+    try {
+      const pub = await ctx.request.get(`${BASE}/${locale}/sign-up`); if (!pub.ok()) throw new Error(`sign-up HTTP ${pub.status()}`);
+      await page.goto(`/${locale}/licence`, { waitUntil: "domcontentloaded", timeout: 30_000 });
+      await page.waitForURL((u) => u.pathname.endsWith("/plan"), { timeout: NAV_TIMEOUT });
+      rows.push({ check: current, result: "ok", detail: "200 + redirect to /plan" });
     } catch (e) { const msg = String(e.message ?? e).split("\n")[0].slice(0, 200); rows.push({ check: current, result: "FAIL", detail: msg }); fail(current, msg); }
   }
   // project switcher + language toggle

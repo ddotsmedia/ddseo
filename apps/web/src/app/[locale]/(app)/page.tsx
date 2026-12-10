@@ -84,6 +84,9 @@ export default async function Overview({ params }: { params: Promise<{ locale: s
         </div>
       </div>
 
+      {cl.ok && !o.isDemo && <ChecklistWidget steps={cl.data.steps} locale={locale} labels={{ title: ot("title"), done: ot("done"), dismiss: ot("dismiss"), show: ot("show"), steps: { site: { label: ot("site"), href: "/projects" }, audit: { label: ot("audit"), href: "/site-health" }, competitors: { label: ot("competitors"), href: "/geo/competitors" }, prompts: { label: ot("prompts"), href: "/geo/prompts" }, keywords: { label: ot("keywords"), href: "/keywords" } } }} />}
+      <ToolCards org={org} project={project} locale={locale} />
+
       {easy.ok && (
         <div className="grid gap-6 lg:grid-cols-2">
           <DoNextCard locale={locale} items={easy.data.doNext} hasCrawl={easy.data.hasCrawl} />

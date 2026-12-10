@@ -1,6 +1,7 @@
 import { setRequestLocale } from "next-intl/server";
 import { apiGet, resolveCtx } from "@/lib/api";
 import { ApiForm } from "@/components/api-form";
+import { PageSub } from "@/components/page-sub";
 
 type CI = { inventory: { pages: number; totalWords: number; freshness: { fresh: number; old: number; undated: number; oldUrls: string[] }; lowInlinkPages: number } | null; linkQueue: { from: string; to: string; cluster: string[] }[] | null; topicCoverage: { keyword: string; page: string; terms: { term: string; covered: boolean }[]; coverage: number | null }[] | null; ctaIntent: { page: string; decisionShare: number; impressions: number }[] | null };
 type Pres = { platforms: { host: string; type: string; citedInAnswers: number; serpAppearances: number; brandHasProfile: boolean }[] | null; youtube: { inSameAs: boolean; citedInAnswers: number; serpAppearances: number } | null };
@@ -19,7 +20,7 @@ export default async function Content({ params }: { params: Promise<{ locale: st
   const T = (en: string, a: string) => (ar ? a : en);
   return (
     <section className="grid gap-4">
-      <h1 className="text-2xl font-semibold">{T("Content intelligence", "ذكاء المحتوى")}</h1>
+      <h1 className="text-2xl font-semibold">{T("Content intelligence", "ذكاء المحتوى")}</h1><PageSub k="content" />
       <div className="card"><h2 className="mb-1 font-medium">{T("Inventory and freshness", "الجرد والحداثة")}</h2>
         {!c.inventory ? none : <p className="text-sm">{c.inventory.pages} {T("pages", "صفحة")} · {c.inventory.totalWords.toLocaleString(locale)} {T("words", "كلمة")} · {T("fresh", "حديثة")} {c.inventory.freshness.fresh} · {T("older than 12 months", "أقدم من 12 شهرًا")} {c.inventory.freshness.old} · {T("undated (unknown)", "بلا تاريخ (غير معروف)")} {c.inventory.freshness.undated} · {T("pages with 0–1 internal links in", "صفحات بروابط داخلية 0–1")}: {c.inventory.lowInlinkPages}</p>}</div>
       <div className="card"><h2 className="mb-1 font-medium">{T("Internal link queue (suggestions)", "طابور الروابط الداخلية (اقتراحات)")}</h2>

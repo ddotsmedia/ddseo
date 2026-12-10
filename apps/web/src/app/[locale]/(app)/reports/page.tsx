@@ -1,5 +1,6 @@
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import { apiGet, resolveCtx } from "@/lib/api";
+import { PageSub } from "@/components/page-sub";
 
 type Run = { id: string; status: string; pages_crawled: number; finished_at: string | null; has_report: boolean; has_pdf: boolean };
 
@@ -14,7 +15,7 @@ export default async function Reports({ params }: { params: Promise<{ locale: st
   const runs = res.ok ? res.data.filter((r) => r.has_report) : [];
   return (
     <section>
-      <h1 className="text-2xl font-semibold">{t("title")}</h1>
+      <h1 className="text-2xl font-semibold">{t("title")}</h1><PageSub k="reports" />
       <p className="mt-1 text-sm text-[var(--muted)]">{t("body")}</p>
       <p className="mt-2"><a className="text-sm text-[var(--accent)]" href={`/${locale}/reports/monthly`}>{locale === "ar" ? "التقرير الشهري (خمسة محاور)" : "Monthly five-pillar report"}</a></p>
       {runs.length === 0 ? <p className="card mt-4 text-[var(--muted)]">{t("none")}</p> : (

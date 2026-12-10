@@ -1,6 +1,7 @@
 import { setRequestLocale } from "next-intl/server";
 import { apiGet, resolveCtx } from "@/lib/api";
 import { RefreshButton } from "./refresh-button";
+import { PageSub } from "@/components/page-sub";
 
 type R = {
   available: boolean; snapshot: { observedAt: string } | null;
@@ -26,7 +27,7 @@ export default async function Backlinks({ params }: { params: Promise<{ locale: 
   return (
     <section className="grid gap-4">
       <div>
-        <h1 className="text-2xl font-semibold">{ar ? "الروابط الخلفية" : "Backlinks"}</h1>
+        <h1 className="text-2xl font-semibold">{ar ? "الروابط الخلفية" : "Backlinks"}</h1><PageSub k="backlinks" />
         <p className="mt-1 text-sm text-[var(--muted)]">{ar ? "تقدير من فهرس المزوّد وهو غير مكتمل. روابط الملفات الشخصية والمنصات لا تُحسب تحريرية." : "An estimate from the provider's index, which is incomplete. Profile and platform links are not counted as editorial."}</p>
       </div>
       <RefreshButton org={org} project={project} ar={ar} available={r.available} />

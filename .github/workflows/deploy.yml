@@ -80,7 +80,7 @@ jobs:
           tar czf - infra/compose/prod.yml infra/scripts infra/nginx packages/db/sql/00_roles.sql | ssh vps put-release
       - name: Deploy (preflight, pull, up, migrate, postcheck, auto-rollback)
         env: { GH_ACTOR: "${{ github.actor }}", GH_TOKEN: "${{ secrets.GITHUB_TOKEN }}", TAG: "${{ steps.v.outputs.tag }}", DRILL: "${{ github.event_name == 'workflow_dispatch' && inputs.drill_fail_postcheck && 'drill' || '' }}" }
-        run: printf '%s\n%s\n%s\n' "$GH_ACTOR" "$GH_TOKEN" "$DRILL" | ssh vps "deploy $TAG"
+        run: printf '%s\n%s\n%s\n' "$GH_ACTOR" "$GH_TOKEN" "$DRILL" | ssh vps "deploy $TAG" 2>&1 | tee "$RUNNER_TEMP/deploy.log"
       # Post-deploy navigation smoke: signs in as the internal Smoke user on the live site and clicks every sidebar link (en/ar, desktop/mobile).
       # The deploy is only declared successful when this passes; on failure the previous tag is redeployed through the same forced command.
       - uses: pnpm/action-setup@v4
@@ -98,6 +98,29 @@ jobs:
           SMOKE_PASSWORD: ${{ secrets.SMOKE_PASSWORD }}
           SMOKE_FORCE_FAIL: ${{ github.event_name == 'workflow_dispatch' && inputs.drill_fail_smoke && '1' || '' }}
         run: node infra/scripts/nav-smoke.mjs
+      # Dead-click probe on the live Smoke workspace: LINKS_ONLY never presses buttons in page bodies, so it cannot start real work. Reported, not gating, until it has a track record.
+      - name: Dead-click probe (live site, links only)
+        if: always() && steps.smoke.outcome == 'success'
+        continue-on-error: true
+        env:
+          BASE: https://ddotsseo.com
+          SMOKE_EMAIL: ${{ secrets.SMOKE_EMAIL }}
+          SMOKE_PASSWORD: ${{ secrets.SMOKE_PASSWORD }}
+          LINKS_ONLY: "1"
+          LOCALES: en
+          MAX_PER: "5"
+          PAGES: "home,/plan,/geo/prompts,/projects"
+        timeout-minutes: 8
+        run: node apps/web/e2e/dead-clicks.mjs
+      - name: Disk and image sizes (summary)
+        if: always()
+        run: |
+          {
+            echo "### Server disk and DDSEO image sizes"
+            echo '```'
+            grep -E '^(disk|image) [(]' "$RUNNER_TEMP/deploy.log" 2>/dev/null || echo "see the deploy step log (lines starting with disk/image)"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
       - name: Rollback to the previous tag (smoke failed)
         if: failure() && steps.smoke.outcome == 'failure'
         env: { GH_ACTOR: "${{ github.actor }}", GH_TOKEN: "${{ secrets.GITHUB_TOKEN }}", PREV: "${{ steps.prev.outputs.tag }}", TAG: "${{ steps.v.outputs.tag }}" }

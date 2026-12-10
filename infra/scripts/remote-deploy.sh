@@ -74,11 +74,18 @@ trim_old_images() {
   done
   say "old ddseo image tags removed: $n (kept: new, live, previous)"
 }
+# Free disk of the filesystem Docker uses, and the sizes of the DDSEO images (public log: numbers only, no other project names).
+disk_report() {
+  local free; free=$(df -BG --output=avail "$D" 2>/dev/null | tail -1 | tr -dc '0-9')
+  say "disk ($1): ${free:-?} GB free"
+  docker images --format '{{.Repository}}:{{.Tag}} {{.Size}}' 2>/dev/null | grep -E '^ghcr.io/ddotsmedia/ddseo-(api|web|worker):' | sed 's#^ghcr.io/ddotsmedia/##' | sort | while read -r l; do say "image ($1): $l"; done
+}
 say "== preflight snapshot"
 sites > "$D/logs/pre-sites-$TS.txt"; say "sites: $(wc -l < "$D/logs/pre-sites-$TS.txt") enabled, $(awk '$2!=200' "$D/logs/pre-sites-$TS.txt" | wc -l) not 200 (baseline)"
 { docker ps -a --format '{{.Names}} {{.Status}} {{.Ports}}'; ss -ltn; ls /etc/nginx/sites-enabled; cut -d' ' -f1-3 /proc/loadavg; } > "$D/logs/pre-docker-$TS.txt" 2>&1
 say "containers: $(docker ps -q | wc -l) running; load: $(cut -d' ' -f1-3 /proc/loadavg)"
 trim_old_images
+disk_report "before deploy"
 if [ -n "$MODE" ]; then
   say "ROLLBACK MODE: load guards skipped (they only apply when going forward); disk, port and reference-site checks still run"
   SKIP_LOAD_GUARD=1 bash release/infra/scripts/preflight.sh || { say "ABORT in preflight; nothing was changed"; exit 1; }
@@ -106,5 +113,6 @@ compare_sites "$D/logs/pre-sites-$TS.txt" || rollback "other sites changed"
 echo "$TAG" > RELEASE.new && mv RELEASE.new RELEASE; echo "${PREV:-}" > RELEASE.prev
 bash release/infra/scripts/record-status.sh deploy "{\"result\":\"ok\",\"tag\":\"$TAG\",\"at\":\"$(date -u +%FT%TZ)\"}" || true
 bash release/infra/scripts/record-status.sh containers || true
+disk_report "after deploy"
 finish_logout
 say "RESULT: DEPLOYED $TAG (load15 before=${PRE_LOAD15:-n/a}, load5 now=$(cut -d' ' -f2 /proc/loadavg))"

@@ -30,10 +30,10 @@ export function CrawlButton({ org, project, activeRun, activeStatus, disabledRea
     if (r.ok) { setRun(r.data.id); setStatus("queued"); toast(t("crawlStarted")); } else { setFailed(true); toast(r.error ?? t("crawlFailed"), "error"); }
   }
   return (
-    <div className="flex items-center gap-3">
+    <div className="flex items-center gap-3" data-testid="crawl-button">
       <button className="btn" disabled={!!run || !!disabledReason} title={disabledReason} onClick={start}>{t("runCrawl")}</button>
       {disabledReason && <span className="max-w-xs text-xs text-[var(--muted)]">{disabledReason}</span>}
-      {run && <span role="status" className="text-sm text-[var(--muted)]">{t("crawling", { status: status ?? "queued" })}</span>}
+      {run && <span role="status" data-testid="crawl-status" className="text-sm text-[var(--muted)]">{t("crawling", { status: status ?? "queued" })}</span>}
       {failed && <span role="alert" className="text-sm text-red-600">{t("crawlFailed")}</span>}
     </div>
   );

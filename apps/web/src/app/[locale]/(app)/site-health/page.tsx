@@ -2,6 +2,7 @@ import { getTranslations, setRequestLocale } from "next-intl/server";
 import Link from "next/link";
 import { apiGet, resolveCtx } from "@/lib/api";
 import { SeverityChip } from "@/components/chips";
+import { PageSub } from "@/components/page-sub";
 
 type Finding = { id: string; rule_id: string; severity: string; template_key: string; affected_count: number; state: string; title: string | null };
 type SP = { severity?: string; rule?: string; template?: string; q?: string; page?: string };
@@ -31,7 +32,7 @@ export default async function SiteHealth({ params, searchParams }: { params: Pro
 
   return (
     <section>
-      <h1 className="text-2xl font-semibold">{t("title")}</h1>
+      <h1 className="text-2xl font-semibold">{t("title")}</h1><PageSub k="siteHealth" />
       <form className="card mt-4 flex flex-wrap items-end gap-3" action={`/${locale}/site-health`}>
         <input name="q" defaultValue={sp.q} placeholder={h("search")} aria-label={h("search")} className="input min-w-48 flex-1" />
         <select name="severity" defaultValue={sp.severity ?? ""} className="input" aria-label={t("severity")}>

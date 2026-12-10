@@ -2,6 +2,7 @@ import { getTranslations, setRequestLocale } from "next-intl/server";
 import { apiGet, resolveCtx } from "@/lib/api";
 import { RefreshQueue } from "./refresh-queue";
 import { ActionRow, type ActionItem } from "./action-row";
+import { PageSub } from "@/components/page-sub";
 
 export default async function Actions({ params }: { params: Promise<{ locale: string }> }) {
   const { locale } = await params;
@@ -15,7 +16,7 @@ export default async function Actions({ params }: { params: Promise<{ locale: st
   if (!res.ok) return <p role="alert" className="text-red-600">{ct("apiUnavailable")}</p>;
   return (
     <section>
-      <h1 className="text-2xl font-semibold">{t("title")}</h1>
+      <h1 className="text-2xl font-semibold">{t("title")}</h1><PageSub k="actions" />
       {res.data.length === 0 ? <p className="card mt-4 text-[var(--muted)]">{u("empty")}</p> : (
         <div className="card mt-4 overflow-x-auto p-0">
           <table className="w-full text-start text-sm">

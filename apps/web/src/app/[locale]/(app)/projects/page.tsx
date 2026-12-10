@@ -4,6 +4,7 @@ import { SampleBadge } from "@/components/sample-badge";
 import Link from "next/link";
 import { ProjectForm } from "./project-form";
 import { OpenProject } from "./open-button";
+import { PageSub } from "@/components/page-sub";
 
 export default async function Projects({ params }: { params: Promise<{ locale: string }> }) {
   const { locale } = await params;
@@ -15,7 +16,7 @@ export default async function Projects({ params }: { params: Promise<{ locale: s
   const list = res.ok ? res.data : [];
   return (
     <section>
-      <h1 className="text-2xl font-semibold">{t("title")}</h1>
+      <h1 className="text-2xl font-semibold">{t("title")}</h1><PageSub k="projects" />
       {list.length === 0 ? <p className="mt-3 text-[var(--muted)]">{t("empty")}</p> : (
         <ul className="mt-3 grid gap-2">
           {list.map((p) => (
