@@ -11,7 +11,7 @@ import { runCrawlJob } from "./pipeline.js";
  * fixture site + actions. `member <email>`: owner membership for an existing user.
  * Lookups use SEED_ADMIN_URL (superuser) because tenant tables are FORCE RLS. Local dev only.
  */
-const ORG = "DDSEO Demo";
+const ORG = process.env.SEED_ORG ?? "DDSEO Demo";   // the smoke test seeds its own "Smoke" org so it never touches the demo org
 const admin = new pg.Client({ connectionString: process.env.SEED_ADMIN_URL ?? "postgres://postgres:devsuper@localhost:5440/ddseo" });
 
 async function data() {

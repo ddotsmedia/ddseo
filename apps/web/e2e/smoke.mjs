@@ -7,6 +7,18 @@ mkdirSync(OUT, { recursive: true });
 const fail = (m) => { console.error("SMOKE FAIL:", m); process.exit(1); };
 const ok = (c, m) => { if (!c) fail(m); console.log("ok -", m); };
 
+// The smoke test never uses the demo org: it has its own "Smoke" user and org (seeded fixture site, idempotent).
+const SMOKE_EMAIL = "smoke@ddseo.local", SMOKE_PASSWORD = "Smoke12345!";
+const API = process.env.API_URL ?? "http://127.0.0.1:3001";
+await fetch(`${API}/api/auth/sign-up/email`, { method: "POST", headers: { "content-type": "application/json", origin: BASE }, body: JSON.stringify({ email: SMOKE_EMAIL, password: SMOKE_PASSWORD, name: "Smoke" }) }).catch(() => {});
+{
+  const { spawnSync } = await import("node:child_process");
+  const env = { ...process.env, SEED_ORG: "Smoke" };
+  for (const args of [["--filter", "@ddseo/worker", "seed"], ["--filter", "@ddseo/worker", "seed", "member", SMOKE_EMAIL]]) {
+    const r = spawnSync("pnpm", args, { env, shell: process.platform === "win32", encoding: "utf8" });
+    if (r.status !== 0) fail("could not seed the Smoke org: " + (r.stderr || r.stdout).slice(-300));
+  }
+}
 const browser = await chromium.launch();
 const page = await (await browser.newContext({ viewport: { width: 1280, height: 900 } })).newPage();
 await page.goto(`${BASE}/en`);
@@ -39,8 +51,8 @@ await page.waitForSelector('[role="alert"]:has-text("could not")');
 ok(!/\b4\d\d\b/.test(await page.innerText('[role="alert"]')), "free AI check refuses private targets with a friendly message");
 await page.goto(`${BASE}/en/sign-in`);
 await page.screenshot({ path: OUT + "1-sign-in.png" });
-await page.fill('input[name="email"]', "demo@ddseo.local");
-await page.fill('input[name="password"]', "Demo12345!");
+await page.fill('input[name="email"]', SMOKE_EMAIL);
+await page.fill('input[name="password"]', SMOKE_PASSWORD);
 await page.click('button[type="submit"]');
 await page.waitForURL((u) => u.pathname === "/en", { timeout: 20000 });
 await page.waitForSelector("text=Open findings by severity");
@@ -50,8 +62,8 @@ ok(body.includes("Sample data"), "Overview shows Sample data badge");
 ok(body.includes("AI bots can read the page") && body.includes("GPTBot") && body.includes("meta-externalfetcher"), "AI checks show labels and per-bot rows");
 ok(body.includes("Not applicable"), "inapplicable checks say Not applicable");
 ok(await page.locator("button:disabled", { hasText: "Run crawl" }).count() === 1 && body.includes("Sample project"), "Run crawl disabled on the sample project");
-await page.waitForSelector("header >> text=demo@ddseo.local", { timeout: 10000 }).catch(() => {});
-ok(await page.locator("header >> text=demo@ddseo.local").count() >= 1, "top bar shows the user email top-right");
+await page.waitForSelector(`header >> text=${SMOKE_EMAIL}`, { timeout: 10000 }).catch(() => {});
+ok(await page.locator(`header >> text=${SMOKE_EMAIL}`).count() >= 1, "top bar shows the user email top-right");
 ok(body.includes("Top actions by priority") && body.includes("AI readiness checks"), "Overview shows actions and AI checks");
 await page.screenshot({ path: OUT + "2-overview.png", fullPage: true });
 
