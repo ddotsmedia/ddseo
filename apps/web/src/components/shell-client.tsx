@@ -13,10 +13,12 @@ export function ProjectSwitcher({ org, current, projects, label }: { org: string
   );
 }
 
-export function LocaleToggle({ locale, label }: { locale: string; label: string }) {
+export function LocaleToggle({ locale, label, prominent = false }: { locale: string; label: string; prominent?: boolean }) {
   const path = usePathname();
   const other = locale === "ar" ? "en" : "ar";
-  return <a className="btn btn-ghost" href={path.replace(/^\/(en|ar)/, `/${other}`)}>{label}</a>;
+  // The chosen language is remembered in the cookie next-intl reads when someone opens the bare address.
+  const remember = () => { try { document.cookie = `NEXT_LOCALE=${other}; path=/; max-age=31536000; samesite=lax`; } catch { /* cookies blocked: the URL still carries the language */ } };
+  return <a className={prominent ? "btn btn-on-dark" : "btn btn-ghost"} data-testid="locale-toggle" lang={other} href={path.replace(/^\/(en|ar)/, `/${other}`)} onClick={remember}>{label}</a>;
 }
 
 export function UserMenu({ locale, label, signOut }: { locale: string; label: string; signOut: string }) {

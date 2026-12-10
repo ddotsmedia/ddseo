@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { post } from "@/lib/client";
 
@@ -9,6 +9,8 @@ export default function SignUp() {
   const locale = useLocale();
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
+  // A site typed in the home-page instant check is carried to onboarding question 1.
+  useEffect(() => { try { const s = new URLSearchParams(window.location.search).get("site"); if (s && /^[a-z0-9.-]{3,100}$/i.test(s)) sessionStorage.setItem("ddseo_site", s); } catch { /* storage unavailable */ } }, []);
 
   async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();

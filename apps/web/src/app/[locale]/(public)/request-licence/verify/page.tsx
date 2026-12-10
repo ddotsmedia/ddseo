@@ -27,7 +27,7 @@ function Verify() {
         <div className="card mt-4 p-4" role="status">
           <p className="text-sm">{t2({ en: "Copy this key now. We also emailed it to you.", ar: "انسخ هذا المفتاح الآن. أرسلناه أيضًا إلى بريدك." }, locale)}</p>
           <p className="mt-2 select-all break-all font-mono text-lg" data-testid="licence-key">{res.key}</p>
-          <p className="mt-2 text-sm text-[var(--muted)]">{t2({ en: `Valid for ${res.days} days after you enter it under Licence.`, ar: `صالح لمدة ${res.days} يومًا بعد إدخاله في صفحة الترخيص.` }, locale)}</p>
+          <p className="mt-2 text-sm text-[var(--muted)]">{t2({ en: `Valid for ${res.days} days after you enter it under Settings, then Plan.`, ar: `صالح لمدة ${res.days} يومًا بعد إدخاله في الإعدادات ثم الخطة.` }, locale)}</p>
           <Link href={`/${locale}/sign-in`} className="btn mt-4 inline-flex">{t2({ en: "Sign in and enter the key", ar: "سجّل الدخول وأدخل المفتاح" }, locale)}</Link>
         </div>
       )}

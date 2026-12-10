@@ -1,5 +1,5 @@
 "use client";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { post, setCtx } from "@/lib/client";
@@ -17,6 +17,7 @@ export function Wizard({ org, locale }: { org: string; locale: string }) {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<{ text: string; upgrade?: boolean } | null>(null);
   const [site, setSite] = useState("");
+  useEffect(() => { try { const s = sessionStorage.getItem("ddseo_site"); if (s) { setSite(s); sessionStorage.removeItem("ddseo_site"); } } catch { /* storage unavailable */ } }, []);
   const [det, setDet] = useState<Detected | null>(null);
   const [brand, setBrand] = useState(""), [country, setCountry] = useState("AE"), [lang, setLang] = useState<"en" | "ar">(locale === "ar" ? "ar" : "en");
   const [picked, setPicked] = useState<string[]>([]);
