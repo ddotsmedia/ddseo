@@ -55,3 +55,4 @@
 - 2026-12-10 Unified analytics + journey: report-v2 (adds GA4 revenue metrics), buildJourney (found/cited/visited/chosen, no combined score), GET projects/:id/analytics (rolling window), /analytics page.
 - 2026-12-10 AI actions (words only): shared/aiactions.ts validators (ai-actions-v1), migration 0025 ai_outputs (RLS), API aiactions.controller (long-tail, serp-angles, outputs; 30/day; 503 without key), /ai-actions page.
 - 2026-12-10 Public tool comparison page /compare (en/ar, draft banner); test for the monthly crawled-pages licence limit.
+- 2026-12-10 AI brand perception (perception-v1, migration 0026, verbatim-phrase grounding) + prompt research (conversational-v1 from GSC, DataForSEO AI keyword volume provider on fixtures, budgeted, estimated class) + pages.

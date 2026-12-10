@@ -23,3 +23,33 @@ describe("AI actions validation", () => {
     expect(a[0]!.coveredByRanks).toEqual([1, 2, 3]);
   });
 });
+
+import { aggregatePerception, parsePerception } from "./aiactions.js";
+describe("AI brand perception", () => {
+  const answer = "Acme is a reliable CRM for small teams, though its pricing is steep. Many reviewers call Acme easy to set up.";
+  it("keeps only descriptors copied verbatim from the answer and validates sentiment", () => {
+    const p = parsePerception(`{"sentiment":"mixed","recommended":true,"descriptors":["reliable CRM for small teams","Easy   to set up","cheapest option","steep","fast support"]}`, answer);
+    expect(p).toEqual({ sentiment: "mixed", recommended: true, descriptors: ["reliable CRM for small teams", "Easy to set up"] });
+    expect(() => parsePerception(`{"sentiment":"amazing"}`, answer)).toThrow();
+    expect(parsePerception(`{"sentiment":"neutral","recommended":"maybe"}`, answer).recommended).toBeNull();
+  });
+  it("aggregates sentiment and descriptor counts without a combined score", () => {
+    const a = aggregatePerception([{ sentiment: "positive", recommended: true, descriptors: ["easy to set up"] }, { sentiment: "positive", recommended: null, descriptors: ["Easy to set up", "great value"] }, { sentiment: "negative", recommended: false, descriptors: [] }]);
+    expect(a).toMatchObject({ answers: 3, sentiments: { positive: 2, negative: 1 }, recommended: 1, notRecommended: 1 });
+    expect(a.topDescriptors[0]).toEqual({ phrase: "easy to set up", answers: 2 });
+    expect(JSON.stringify(a)).not.toMatch(/score/i);
+  });
+});
+
+import { conversationalReason } from "./aiactions.js";
+describe("conversational query detection", () => {
+  it("flags questions and long queries in English and Arabic; short keyword queries are not flagged", () => {
+    expect(conversationalReason("how to choose a crm")).toBe("question_word");
+    expect(conversationalReason("best crm for small teams")).toBe("question_word");
+    expect(conversationalReason("كيف أختار نظام crm")).toBe("question_word");
+    expect(conversationalReason("هل crm مناسب للمتاجر؟")).toBe("question_word");
+    expect(conversationalReason("crm software for dubai real estate agents today")).toBe("long_query");
+    expect(conversationalReason("crm dubai")).toBeNull();
+    expect(conversationalReason("")).toBeNull();
+  });
+});

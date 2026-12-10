@@ -70,4 +70,28 @@ d("api: AI actions (long-tail ideas, SERP angles) — injected model, validated 
     delete process.env.AI_ACTIONS_PER_DAY;
     expect(lim.status).toBe(429); expect(lim.body.message).toMatch(/Try again tomorrow/);
   });
+  it("brand perception: only answers that mention the brand are read; descriptors must be verbatim; aggregated per surface+method; works read-only without a key", async () => {
+    const cohort = (await http.post(`/api/projects/${proj}/cohorts`).set(as(A, orgA)).send({ name: "perc", lang: "en", region: "ae", prompts: ["best crm", "top crm tools"], aliases: [{ alias: "Acme", script: "latin" }] })).body.id;
+    const [p1, p2] = await withTenant(orgA, async (db) => (await db.query("SELECT id FROM prompts WHERE cohort_id = $1 ORDER BY text", [cohort])).rows.map((r) => r.id as string), pool);
+    const ins = (prompt: string, surface: string, method: string, text: string, mentions: boolean) => withTenant(orgA, (db) => db.query(
+      "INSERT INTO ai_answers (org_id, project_id, cohort_id, prompt_id, surface, method, status, cohort_version, observed_at, answer_text, citations, extraction) VALUES ($1,$2,$3,$4,$5,$6,'ok',1,now(),$7,'[]',$8)",
+      [orgA, proj, cohort, prompt, surface, method, text, JSON.stringify({ mentions: [], mentionsBrand: mentions, citedDomains: [], extractor: "rules-v1" })]), pool);
+    await ins(p1!, "chatgpt", "ai_interface", "Acme is a reliable CRM for small teams and easy to set up.", true);
+    await ins(p2!, "chatgpt", "ai_interface", "Rival is the market leader.", false);
+    await ins(p1!, "gemini", "ai_model_api", "Acme is a reliable CRM for small teams.", true);
+    expect((await http.get(`/api/projects/${proj}/ai/perception`).set(as(A, orgA))).body.series).toBeNull();     // nothing analysed yet: unknown
+    expect((await httpOff.post(`/api/projects/${proj}/ai/perception`).set(as(A, orgA))).status).toBe(503);
+    reply = JSON.stringify({ sentiment: "positive", recommended: true, descriptors: ["reliable CRM for small teams", "cheapest on the market"] });
+    const r = await http.post(`/api/projects/${proj}/ai/perception`).set(as(A, orgA));
+    expect(r.status).toBe(201);
+    expect(r.body).toMatchObject({ analysed: 2, failed: 0 });
+    expect(lastPrompt).toContain("Acme");
+    const g = (await httpOff.get(`/api/projects/${proj}/ai/perception`).set(as(A, orgA))).body;     // reading needs no model
+    expect(g.series).toHaveLength(2);                                                                    // interface and model_api stay separate
+    for (const s of g.series) { expect(s.answers).toBe(1); expect(s.topDescriptors.map((d: { phrase: string }) => d.phrase)).toEqual(["reliable crm for small teams"]); }
+    expect((await http.post(`/api/projects/${proj}/ai/perception`).set(as(A, orgA))).body.analysed).toBe(0);   // idempotent per answer+version
+    reply = "not json";
+    expect((await http.get(`/api/projects/${proj}/ai/perception`).set(as(B, orgB))).status).toBe(404);
+    expect((await withTenant(orgB, (db) => db.query("SELECT count(*)::int n FROM ai_perceptions"), pool)).rows[0].n).toBe(0);
+  });
 });

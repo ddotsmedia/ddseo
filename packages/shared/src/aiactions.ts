@@ -48,3 +48,40 @@ export function parseAngles(raw: string, items: SerpItemIn[]): Angle[] {
   }
   return out;
 }
+
+/** AI brand perception: how an AI answer describes the brand. Every descriptor must be a verbatim phrase from the answer, so the evidence is always the answer itself. */
+export const PERCEPTION_VERSION = "perception-v1";
+export const SENTIMENTS = ["positive", "neutral", "negative", "mixed"] as const;
+export type Sentiment = (typeof SENTIMENTS)[number];
+export interface Perception { sentiment: Sentiment; recommended: boolean | null; descriptors: string[] }
+export const PERCEPTION_SYSTEM = "You read one AI assistant answer and describe how it talks about ONE brand. Reply with JSON only: {\"sentiment\": \"positive\"|\"neutral\"|\"negative\"|\"mixed\", \"recommended\": true|false|null, \"descriptors\": string[]}. recommended is true only if the answer recommends the brand, false if it advises against it, null if unclear. descriptors are up to 5 short phrases (2 to 8 words) copied EXACTLY from the answer that describe the brand. Never invent or paraphrase a phrase.";
+export const perceptionPrompt = (brand: string, answer: string) => ({ system: PERCEPTION_SYSTEM, user: JSON.stringify({ brand, answer: answer.slice(0, 4000) }) });
+const squash = (s: string) => s.toLowerCase().replace(/\s+/g, " ").trim();
+export function parsePerception(raw: string, answer: string): Perception {
+  const o = json(raw);
+  if (!o || Array.isArray(o) || !SENTIMENTS.includes(o.sentiment)) throw new Error("bad perception");
+  const hay = squash(answer);
+  const descriptors = [...new Set((Array.isArray(o.descriptors) ? o.descriptors : []).map((d: unknown) => clean(d, 80)).filter((d: string) => d.split(" ").length >= 2 && hay.includes(squash(d))))].slice(0, 5) as string[];
+  return { sentiment: o.sentiment, recommended: o.recommended === true ? true : o.recommended === false ? false : null, descriptors };
+}
+export function aggregatePerception(rows: Perception[]) {
+  const sentiments: Record<string, number> = {}, d = new Map<string, number>();
+  let rec = 0, notRec = 0;
+  for (const r of rows) {
+    sentiments[r.sentiment] = (sentiments[r.sentiment] ?? 0) + 1;
+    if (r.recommended === true) rec++; else if (r.recommended === false) notRec++;
+    for (const x of new Set(r.descriptors.map(squash))) d.set(x, (d.get(x) ?? 0) + 1);
+  }
+  return { answers: rows.length, sentiments, recommended: rec, notRecommended: notRec, topDescriptors: [...d].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, 12).map(([phrase, answers]) => ({ phrase, answers })) };
+}
+
+/** Prompt research: which real search queries already read like questions asked of an assistant. Heuristic, versioned, shows its reason. */
+export const CONVERSATIONAL_VERSION = "conversational-v1";
+const EN_START = /^(who|what|why|how|when|where|which|can|could|does|do|is|are|should|will|best|top|compare|vs)\b/i;
+const AR_START = /^(كيف|ما|ماذا|لماذا|أين|اين|متى|هل|أفضل|افضل|أي|اي|من|كم)\s/;
+export function conversationalReason(q: string): "question_word" | "long_query" | null {
+  const t = q.trim();
+  if (!t) return null;
+  if (EN_START.test(t) || AR_START.test(t) || /[?؟]$/.test(t)) return "question_word";
+  return t.split(/\s+/).length >= 6 ? "long_query" : null;
+}
