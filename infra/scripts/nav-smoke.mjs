@@ -14,11 +14,22 @@ const NAV_TIMEOUT = 10_000, API_MAX_MS = 2_000;
 const failures = [], rows = [];
 const fail = (where, msg) => { failures.push(`${where}: ${msg}`); console.log(`FAIL ${where}: ${msg}`); };
 
+// Sign in ONCE (the auth endpoint rate-limits repeated sign-ins from one IP: HTTP 429) and reuse the session cookies for every browser context.
+let STATE = null;
 async function signedContext(browser, viewport) {
-  const ctx = await browser.newContext({ viewport, baseURL: BASE });
-  const res = await ctx.request.post(`${BASE}/api/auth/sign-in/email`, { data: { email: EMAIL, password: PASSWORD }, headers: { origin: BASE } });
-  if (!res.ok()) throw new Error(`sign-in failed (HTTP ${res.status()})`);
-  return ctx;
+  if (!STATE) {
+    const boot = await browser.newContext({ baseURL: BASE });
+    let res;
+    for (let i = 0; i < 3; i++) {
+      res = await boot.request.post(`${BASE}/api/auth/sign-in/email`, { data: { email: EMAIL, password: PASSWORD }, headers: { origin: BASE } });
+      if (res.status() !== 429) break;
+      await new Promise((r) => setTimeout(r, 11_000));
+    }
+    if (!res.ok()) throw new Error(`sign-in failed (HTTP ${res.status()})`);
+    STATE = await boot.storageState();
+    await boot.close();
+  }
+  return browser.newContext({ viewport, baseURL: BASE, storageState: STATE });
 }
 
 // 1) API timings through the public site (same path the browser uses)
