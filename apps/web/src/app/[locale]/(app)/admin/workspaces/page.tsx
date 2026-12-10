@@ -11,12 +11,12 @@ export default async function Workspaces({ params }: { params: Promise<{ locale:
   const actions: RowAction[] = [
     { label: t("Suspend", "إيقاف"), path: "/api/admin/workspaces/{id}/suspend", confirm: t("Make this workspace read-only?", "جعل مساحة العمل للقراءة فقط؟"), danger: true, when: { field: "suspended", eq: false } },
     { label: t("Unsuspend", "إلغاء الإيقاف"), path: "/api/admin/workspaces/{id}/unsuspend", when: { field: "suspended", eq: true } },
-    { label: "+30d", path: "/api/admin/workspaces/{id}/extend", body: { days: 30 }, when: { field: "licenceState", ne: "none" } },
+    { label: "+30d", path: "/api/admin/workspaces/{id}/extend", body: { days: 30 }, undo: true, when: { field: "licenceState", ne: "none" } },
   ];
   return (
     <>
       <PageTitle sub={t("Usage is shown against the effective limits (licence limits plus any override).", "الاستخدام مقابل الحدود الفعلية (حدود الترخيص مع أي تعديل).")}>{t("Workspaces", "مساحات العمل")}</PageTitle>
-      {r.ok ? <DataTable labels={tableLabels(locale)} rows={rows} actions={actions} cols={[
+      {r.ok ? <DataTable labels={tableLabels(locale)} rows={rows} actions={actions} filterKey="workspaces" bulk={[{ label: t("Extend selected 30 days", "تمديد المحدد 30 يوماً"), path: "/api/admin/workspaces/bulk-extend", body: { days: 30 } }]} cols={[
         { key: "name", label: t("Workspace", "مساحة العمل"), href: `/${locale}/admin/workspaces/{id}` }, { key: "licenceState", label: t("Licence", "الترخيص"), type: "badge" }, { key: "daysLeft", label: t("Days left", "الأيام المتبقية"), type: "num" },
         { key: "projects", label: t("Projects", "المشاريع") }, { key: "pages", label: t("Pages / month", "صفحات / شهر") }, { key: "keywords", label: t("Keywords", "الكلمات") }, { key: "prompts", label: t("AI prompts", "أسئلة الذكاء") },
         { key: "spendMonthUsd", label: t("Spend (month)", "الإنفاق (الشهر)"), type: "usd" }, { key: "suspended", label: t("Suspended", "موقوف"), type: "bool" },

@@ -1,103 +1,13 @@
 "use client";
-import { useMemo, useState } from "react";
-import Link from "next/link";
+import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { adminCall } from "./admin-call";
+import { ActionButton } from "./admin-table";
+import { InfoTip } from "./info-tip";
 
-/** Browser-side admin call. Always same-origin (/api proxy) so the session cookie travels; returns the API's own message on failure. */
-export async function adminCall(path: string, method: string, body?: unknown): Promise<{ ok: boolean; data?: any; error?: string }> {
-  try {
-    const res = await fetch(path, { method, credentials: "include", headers: { "content-type": "application/json" }, body: method === "GET" ? undefined : JSON.stringify(body ?? {}) });
-    const data = await res.json().catch(() => undefined);
-    if (res.ok) return { ok: true, data };
-    const m = data?.message;
-    return { ok: false, data, error: Array.isArray(m) ? m.join("; ") : typeof m === "string" ? m : `Error ${res.status}` };
-  } catch { return { ok: false, error: "Could not reach the server. Try again shortly." }; }
-}
-
-export type Col = { key: string; label: string; type?: "text" | "date" | "datetime" | "bool" | "num" | "usd" | "badge" | "mono" | "json"; href?: string; sortable?: boolean };
-export type RowAction = { label: string; path: string; method?: "POST" | "PUT" | "DELETE"; body?: Record<string, unknown>; confirm?: string; prompt?: string; promptKey?: string; danger?: boolean; when?: { field: string; eq?: unknown; ne?: unknown; truthy?: boolean } };
-export type TableLabels = { search: string; prev: string; next: string; page: string; empty: string; yes: string; no: string };
-
-const fill = (tpl: string, row: Record<string, unknown>) => tpl.replace(/\{(\w+)\}/g, (_, k) => encodeURIComponent(String(row[k] ?? "")));
-const get = (row: Record<string, unknown>, key: string) => key.split(".").reduce<unknown>((o, k) => (o && typeof o === "object" ? (o as Record<string, unknown>)[k] : undefined), row);
-const when = (a: RowAction, row: Record<string, unknown>) => !a.when || ("eq" in a.when ? get(row, a.when.field) === a.when.eq : "ne" in a.when ? get(row, a.when.field) !== a.when.ne : a.when.truthy ? !!get(row, a.when.field) : true);
-
-function Cell({ col, row, labels }: { col: Col; row: Record<string, unknown>; labels: TableLabels }) {
-  const v = get(row, col.key);
-  let out: React.ReactNode;
-  if (v === null || v === undefined || v === "") out = <span className="text-[var(--muted)]">—</span>;
-  else switch (col.type) {
-    case "date": out = new Date(String(v)).toISOString().slice(0, 10); break;
-    case "datetime": out = new Date(String(v)).toISOString().slice(0, 16).replace("T", " "); break;
-    case "bool": out = v ? labels.yes : labels.no; break;
-    case "num": out = Number(v).toLocaleString("en-US"); break;
-    case "usd": out = `$${Number(v).toFixed(2)}`; break;
-    case "mono": out = <span className="font-mono text-xs">{String(v)}</span>; break;
-    case "json": out = <code className="block max-w-xs truncate text-xs" title={JSON.stringify(v)}>{JSON.stringify(v)}</code>; break;
-    case "badge": out = <span className="inline-block whitespace-nowrap rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-700">{String(v)}</span>; break;
-    default: out = String(v);
-  }
-  return col.href && v !== null && v !== undefined && v !== "" ? <Link className="text-[var(--accent)] underline-offset-2 hover:underline" href={fill(col.href, row)}>{out}</Link> : <>{out}</>;
-}
-
-export function ActionButton({ a, row }: { a: RowAction; row: Record<string, unknown> }) {
-  const router = useRouter();
-  const [busy, setBusy] = useState(false);
-  const [msg, setMsg] = useState<string | null>(null);
-  async function run() {
-    if (a.confirm && !window.confirm(a.confirm)) return;
-    let body: Record<string, unknown> = { ...(a.body ?? {}) };
-    if (a.prompt) { const t = window.prompt(a.prompt); if (!t) return; body = { ...body, [a.promptKey ?? "reason"]: t }; }
-    setBusy(true); setMsg(null);
-    const r = await adminCall(fill(a.path, row), a.method ?? "POST", body);
-    setBusy(false);
-    if (!r.ok) setMsg(r.error ?? "Failed"); else { if (r.data?.key) setMsg(`Key (shown once): ${r.data.key}`); router.refresh(); }
-  }
-  return (
-    <span className="inline-flex flex-col items-start">
-      <button type="button" disabled={busy} onClick={run} className={`btn btn-ghost !px-2 !py-1 text-xs ${a.danger ? "text-red-700" : ""}`}>{a.label}</button>
-      {msg && <span role="alert" className="mt-0.5 max-w-[16rem] break-words text-xs text-red-700">{msg}</span>}
-    </span>
-  );
-}
-
-/** Responsive table: client-side search, sort and pagination over the rows the server sent (max 500). */
-export function DataTable({ cols, rows, actions = [], labels, pageSize = 20, searchable = true }: { cols: Col[]; rows: Record<string, unknown>[]; actions?: RowAction[]; labels: TableLabels; pageSize?: number; searchable?: boolean }) {
-  const [q, setQ] = useState(""); const [sort, setSort] = useState<{ key: string; dir: 1 | -1 } | null>(null); const [page, setPage] = useState(0);
-  const view = useMemo(() => {
-    const s = q.trim().toLowerCase();
-    let r = s ? rows.filter((row) => cols.some((c) => String(get(row, c.key) ?? "").toLowerCase().includes(s))) : rows;
-    if (sort) r = [...r].sort((a, b) => { const x = get(a, sort.key), y = get(b, sort.key); const n = typeof x === "number" && typeof y === "number" ? x - y : String(x ?? "").localeCompare(String(y ?? "")); return n * sort.dir; });
-    return r;
-  }, [rows, q, sort, cols]);
-  const pages = Math.max(1, Math.ceil(view.length / pageSize)), cur = Math.min(page, pages - 1);
-  const slice = view.slice(cur * pageSize, cur * pageSize + pageSize);
-  return (
-    <div className="grid gap-2">
-      {searchable && <input aria-label={labels.search} placeholder={labels.search} value={q} onChange={(e) => { setQ(e.target.value); setPage(0); }} className="input w-full max-w-sm" />}
-      <div className="card overflow-x-auto p-0">
-        <table className="w-full min-w-[32rem] text-start text-sm">
-          <thead><tr className="border-b border-[var(--border)] text-[var(--muted)]">
-            {cols.map((c) => <th key={c.key} className="p-3 text-start font-medium" aria-sort={sort?.key === c.key ? (sort.dir === 1 ? "ascending" : "descending") : undefined}>
-              {c.sortable === false ? c.label : <button type="button" className="font-medium hover:underline" onClick={() => setSort((s) => (s?.key === c.key ? { key: c.key, dir: (s.dir * -1) as 1 | -1 } : { key: c.key, dir: 1 }))}>{c.label}{sort?.key === c.key ? (sort.dir === 1 ? " ▲" : " ▼") : ""}</button>}
-            </th>)}
-            {actions.length > 0 && <th className="p-3" />}
-          </tr></thead>
-          <tbody>
-            {slice.map((row, i) => (
-              <tr key={String(row.id ?? row.orgId ?? row.org_id ?? row.email ?? i)} className="border-b border-[var(--border)] align-top last:border-0">
-                {cols.map((c) => <td key={c.key} className="max-w-[22rem] break-words p-3"><Cell col={c} row={row} labels={labels} /></td>)}
-                {actions.length > 0 && <td className="p-3"><span className="flex flex-wrap gap-1">{actions.filter((a) => when(a, row)).map((a) => <ActionButton key={a.label + a.path} a={a} row={row} />)}</span></td>}
-              </tr>
-            ))}
-            {slice.length === 0 && <tr><td className="p-6 text-center text-[var(--muted)]" colSpan={cols.length + (actions.length ? 1 : 0)}>{labels.empty}</td></tr>}
-          </tbody>
-        </table>
-      </div>
-      {pages > 1 && <div className="flex items-center gap-2 text-sm"><button type="button" className="btn btn-ghost" disabled={cur === 0} onClick={() => setPage(cur - 1)}>{labels.prev}</button><span>{labels.page} {cur + 1} / {pages}</span><button type="button" className="btn btn-ghost" disabled={cur >= pages - 1} onClick={() => setPage(cur + 1)}>{labels.next}</button></div>}
-    </div>
-  );
-}
+export { adminCall } from "./admin-call";
+export { DataTable, ActionButton } from "./admin-table";
+export type { Col, RowAction, BulkAction, TableLabels } from "./admin-table";
 
 /** A single button for page-level actions (no row). */
 export function PageAction({ label, path, method = "POST", body, confirm, danger }: { label: string; path: string; method?: "POST" | "PUT" | "DELETE"; body?: Record<string, unknown>; confirm?: string; danger?: boolean }) {
@@ -127,13 +37,13 @@ export function AdminForm({ path, method = "POST", fields, submit, okText, reloa
 }
 
 /** One setting: toggle (boolean) or text (string). Saves on change/blur. */
-export function SettingField({ k, label, value, kind, saved }: { k: string; label: string; value: boolean | string; kind: "bool" | "text"; saved: string }) {
+export function SettingField({ k, label, value, kind, saved, tip }: { k: string; label: string; value: boolean | string; kind: "bool" | "text"; saved: string; tip?: string }) {
   const router = useRouter();
   const [v, setV] = useState(value); const [msg, setMsg] = useState<string | null>(null);
   async function save(next: boolean | string) { const r = await adminCall("/api/admin/settings", "PUT", { key: k, value: next }); setMsg(r.ok ? saved : r.error ?? "Failed"); if (r.ok) router.refresh(); }
   return kind === "bool"
-    ? <label className="card flex items-center justify-between gap-3 text-sm"><span>{label}</span><span className="flex items-center gap-2"><input type="checkbox" role="switch" checked={v as boolean} onChange={(e) => { setV(e.target.checked); void save(e.target.checked); }} />{msg && <span className="text-xs text-[var(--muted)]">{msg}</span>}</span></label>
-    : <label className="card grid gap-1 text-sm">{label}<input className="input" value={v as string} onChange={(e) => setV(e.target.value)} onBlur={() => { if (v !== value) void save(v); }} />{msg && <span className="text-xs text-[var(--muted)]">{msg}</span>}</label>;
+    ? <label className="card flex items-center justify-between gap-3 text-sm"><span>{label}{tip && <InfoTip text={tip} />}</span><span className="flex items-center gap-2"><input type="checkbox" role="switch" checked={v as boolean} onChange={(e) => { setV(e.target.checked); void save(e.target.checked); }} />{msg && <span className="text-xs text-[var(--muted)]">{msg}</span>}</span></label>
+    : <label className="card grid gap-1 text-sm"><span>{label}{tip && <InfoTip text={tip} />}</span><input className="input" value={v as string} onChange={(e) => setV(e.target.value)} onBlur={() => { if (v !== value) void save(v); }} />{msg && <span className="text-xs text-[var(--muted)]">{msg}</span>}</label>;
 }
 
 export function ProviderControls({ id, enabled, capUsd, labels }: { id: string; enabled: boolean; capUsd: number | null; labels: { on: string; off: string; cap: string; save: string; saved: string } }) {
@@ -159,6 +69,36 @@ export function LimitsForm({ orgId, limits, overrides, labels }: { orgId: string
       <p className="text-xs text-[var(--muted)]">{labels.hint}</p>
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">{Object.entries(labels.names).map(([k, n]) => <label key={k} className="grid gap-1 text-sm">{n}{overrides?.[k] !== undefined ? " *" : ""}<input name={k} type="number" min="0" defaultValue={limits[k]} className="input" /></label>)}</div>
       <div className="flex gap-2"><button className="btn">{labels.save}</button><button type="button" className="btn btn-ghost" onClick={() => put({})}>{labels.reset}</button>{msg && <span className="self-center text-sm text-[var(--muted)]">{msg}</span>}</div>
+    </form>
+  );
+}
+
+/** "Send email" from a user page: pick a template (plain language, en/ar), adjust the text, send. The send is logged in the audit log. */
+export function SendEmailForm({ userId, templates, labels }: { userId: string; templates: { id: string; en: { subject: string; body: string }; ar: { subject: string; body: string } }[]; labels: { template: string; language: string; subject: string; message: string; send: string; sent: string; names: Record<string, string> } }) {
+  const router = useRouter();
+  const [tpl, setTpl] = useState(templates[0]!.id);
+  const [loc, setLoc] = useState<"en" | "ar">("en");
+  const cur = templates.find((x) => x.id === tpl)!;
+  const [subject, setSubject] = useState(cur.en.subject); const [body, setBody] = useState(cur.en.body);
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null); const [busy, setBusy] = useState(false);
+  const pick = (id: string, l: "en" | "ar") => { const x = templates.find((t) => t.id === id)!; setTpl(id); setLoc(l); setSubject(x[l].subject); setBody(x[l].body); };
+  async function send(e: React.FormEvent) {
+    e.preventDefault(); setBusy(true);
+    const r = await adminCall(`/api/admin/users/${userId}/email`, "POST", { template: tpl, locale: loc, subject, body });
+    setBusy(false);
+    setMsg(r.ok ? { ok: true, text: `${labels.sent} (${r.data.status})` } : { ok: false, text: r.error ?? "Failed" });
+    if (r.ok) router.refresh();
+  }
+  return (
+    <form onSubmit={send} className="card grid max-w-2xl gap-3" data-testid="send-email">
+      <div className="grid gap-3 sm:grid-cols-2">
+        <label className="grid gap-1 text-sm">{labels.template}<select className="input" value={tpl} onChange={(e) => pick(e.target.value, loc)}>{templates.map((x) => <option key={x.id} value={x.id}>{labels.names[x.id] ?? x.id}</option>)}</select></label>
+        <label className="grid gap-1 text-sm">{labels.language}<select className="input" value={loc} onChange={(e) => pick(tpl, e.target.value as "en" | "ar")}><option value="en">English</option><option value="ar">العربية</option></select></label>
+      </div>
+      <label className="grid gap-1 text-sm">{labels.subject}<input className="input" value={subject} onChange={(e) => setSubject(e.target.value)} required maxLength={200} dir={loc === "ar" ? "rtl" : "ltr"} /></label>
+      <label className="grid gap-1 text-sm">{labels.message}<textarea className="input" rows={6} value={body} onChange={(e) => setBody(e.target.value)} required maxLength={4000} dir={loc === "ar" ? "rtl" : "ltr"} /></label>
+      <button className="btn w-fit" disabled={busy}>{labels.send}</button>
+      {msg && <p role={msg.ok ? "status" : "alert"} className={`text-sm ${msg.ok ? "text-emerald-700" : "text-red-700"}`}>{msg.text}</p>}
     </form>
   );
 }

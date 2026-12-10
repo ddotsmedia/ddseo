@@ -19,6 +19,7 @@ export function CommandPalette({ locale, pages, projects, org, project }: { loca
 
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
+      if (window.location.pathname.split("/")[2] === "admin") return;   // the admin panel has its own search (Ctrl/Cmd+K)
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") { e.preventDefault(); setOpen((o) => !o); }
       else if (e.key === "Escape") setOpen(false);
     };

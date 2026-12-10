@@ -2,6 +2,7 @@ import { setRequestLocale } from "next-intl/server";
 import { apiGet } from "@/lib/api";
 import { PageTitle, fmtUsd, tx } from "@/components/admin-server";
 import { ProviderControls } from "@/components/admin-ui";
+import { InfoTip } from "@/components/info-tip";
 
 type P = { id: string; label: string; status: string; needs: string[]; enabled: boolean; capUsd: number | null; spendTodayUsd: number; spendMonthUsd: number; callsMonth: number; lastError: string | null };
 
@@ -17,7 +18,7 @@ export default async function Providers({ params }: { params: Promise<{ locale: 
         {r.data.map((p) => (
           <li key={p.id} className="card grid gap-2 md:grid-cols-[1fr_auto] md:items-center">
             <div>
-              <div className="flex flex-wrap items-center gap-2"><span className="font-medium">{p.label}</span>
+              <div className="flex flex-wrap items-center gap-2"><span className="font-medium">{p.label}<InfoTip text={t("Switch off to stop new paid calls to this provider at once. The monthly cap stops them when the spend reaches it.", "الإيقاف يمنع الاستدعاءات المدفوعة الجديدة لهذا المزوّد فوراً. الحد الشهري يوقفها عند بلوغ الإنفاق له.")} /></span>
                 <span className={`rounded-full px-2 py-0.5 text-xs ${p.status === "configured" ? "bg-emerald-100 text-emerald-800" : "bg-slate-100 text-slate-600"}`}>{p.status === "configured" ? t("Configured", "مُعدّ") : t("Not configured", "غير مُعدّ")}</span>
                 {!p.enabled && <span className="rounded-full bg-red-100 px-2 py-0.5 text-xs text-red-800">{t("Switched off", "موقوف")}</span>}
               </div>

@@ -191,9 +191,37 @@ async function walk(browser, locale, mode) {
   await ctx.close();
 }
 
+// 3) the public site (signed out): the pages of plan 2Y render in both languages; the phone shows the sticky bar
+async function publicPages(browser) {
+  for (const locale of ["en", "ar"]) for (const mode of ["desktop", "mobile"]) {
+    const tag = `public ${locale}/${mode}`;
+    const ctx = await browser.newContext({ baseURL: BASE, viewport: mode === "mobile" ? { width: 390, height: 800 } : { width: 1280, height: 900 } });
+    const page = await ctx.newPage(); const events = [];
+    page.on("pageerror", (e) => events.push(`pageerror: ${String(e).slice(0, 160)}`));
+    page.on("response", (r) => { const u = r.url(); if (r.status() >= 400 && u.includes("/_next/")) events.push(`HTTP ${r.status()} ${u.replace(BASE, "").slice(0, 100)}`); });
+    for (const [path, sel, what] of [["/welcome", '[data-testid="instant-check"] input', "home instant check"], ["/welcome", '[data-testid="explainer"]', "SEO/AEO/GEO explainer"], ["/welcome", '[data-testid="plan-card"]', "plan card"], ["/tour", '[data-testid="tour"]', "60-second tour"], ["/pricing", '[data-testid="plan-card"]', "pricing"], ["/request-licence", '[data-testid="licence-request"]', "licence request"], ...(mode === "mobile" ? [["/welcome", '[data-testid="mobile-bar"]', "sticky mobile bar"]] : [])]) {
+      const where = `${tag} ${what}`; events.length = 0;
+      try {
+        await page.goto(`/${locale}${path}`, { waitUntil: "domcontentloaded", timeout: 30_000 });
+        await page.locator(sel).first().waitFor({ state: "visible", timeout: NAV_TIMEOUT });
+        if (path === "/welcome" && (await page.getAttribute("html", "dir")) !== (locale === "ar" ? "rtl" : "ltr")) throw new Error("wrong text direction");
+        await page.waitForLoadState("networkidle", { timeout: NAV_TIMEOUT }).catch(() => {});
+        if (events.length) throw new Error(events.slice(0, 3).join(" | "));
+        rows.push({ check: where, result: "ok", detail: path });
+      } catch (e) { const msg = String(e.message ?? e).split("\n")[0].slice(0, 200); rows.push({ check: where, result: "FAIL", detail: msg }); fail(where, msg); }
+    }
+    await ctx.close();
+  }
+  const t = Date.now(); const r = await fetch(`${BASE}/api/public/plans`); const ms = Date.now() - t;
+  const ok = r.ok && ms < API_MAX_MS && (await r.json())?.free?.projects >= 1;
+  rows.push({ check: "api /api/public/plans", result: ok ? "ok" : "FAIL", detail: `${r.status} ${ms} ms` });
+  if (!ok) fail("api /api/public/plans", `HTTP ${r.status} in ${ms} ms`);
+}
+
 const browser = await chromium.launch();
 try {
   await apiTimings(browser);
+  await publicPages(browser);
   for (const locale of ["en", "ar"]) for (const mode of ["desktop", "mobile"]) if (!process.env.SMOKE_ONLY || process.env.SMOKE_ONLY === `${locale}/${mode}`) await walk(browser, locale, mode);
 } catch (e) {
   fail("smoke", String(e.message ?? e).split("\n")[0]);
