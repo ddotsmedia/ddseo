@@ -78,3 +78,9 @@ Haiku: features, rules, tests, migrations, UI. Sonnet: architecture, security/au
 ## Root scope rule (owner, 2026-12-10)
 - Root on the server only within an explicit owner authorisation, item by item. Anything not named (extra commands, wider script changes, certbot runs) → stop, print "NEEDS ROOT: <exact command + why>", wait for the owner. Accepted after the fact once (2026-12-10: certbot certonly for admin.ddotsseo.com + installer cert-based file selection); not a precedent.
 - Renewals: certbot renew for ddotsseo.com/www/admin must run via the existing system timer only; never edit other sites' certs.
+
+## Docker image size and storage rule (owner, 2026-12-10)
+- Keep images small: multi-stage builds, slim/alpine or distroless runtime bases, production deps only (`pnpm deploy --prod`), Next.js `output: standalone`, no dev tools, source maps, test files, caches or .git in images (strict .dockerignore). Target: web < 250 MB, api < 200 MB, worker < 400 MB (Playwright/Chromium only in the worker); CI fails if an image exceeds its target by >20%.
+- On the VPS keep at most 3 tags per ddseo image (new, live, previous); prune only ddseo-* images/tags by explicit name after each successful deploy — never `docker image prune`, `docker system prune` or anything touching other projects' images.
+- No build on the VPS, no build cache, no image tarballs or dumps left on disk; backups go to R2, not the VPS. Container logs capped (10m x3).
+- Preflight: abort if free disk < 20 GB; warn in admin System health below 25 GB; report ddseo image + volume disk use in every deploy report.

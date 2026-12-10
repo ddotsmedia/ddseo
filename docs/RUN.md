@@ -181,8 +181,46 @@ Security: /admin only for ADMIN_EMAILS with 2FA enforced; separate admin API mod
 - UI: same design system, sidebar section "Admin", en/ar, responsive tables with search, sort, pagination; empty states.
 - Tests: admin-only access (403 for non-admin, 2FA required), audit row for each mutating action, no tenant data via normal routes; Playwright smoke for dashboard, users, licences, requests, queues.
 
+## Clean URLs (owner request 2026-12-10) — do NEXT, before the theme stage
+- https://ddotsseo.com/ serves the public home directly (200, no redirect). English has NO locale prefix (next-intl localePrefix "as-needed", default en); Arabic stays under /ar/ (https://ddotsseo.com/ar).
+- Public pages at clean paths: /methodology, /compare, /free-audit, /free-ai-check, /request-licence, /old-vs-new-seo …; /welcome → 301 to /.
+- App moves under /dashboard (Overview) with module pages at /dashboard/<module>, so the root stays public; signed-in users on / see the home with a "Go to dashboard" button.
+- 301 redirects: every old /en/... URL → its unprefixed path; /en → /. Update sitemap.xml, canonical and hreflang (en = unprefixed, ar = /ar), internal links, emails, smoke tests, TESTING.md.
+- admin.ddotsseo.com unchanged (root → admin dashboard).
+
 ## UI theme rollout (owner request 2026-12-10, plan §2W) — do FIRST within Post-launch P1
 - Apply docs/DESIGN.md to every page: Tailwind theme tokens (colors, fonts, radius) in one place; public pages, app shell (navy sidebar, top bar), Overview, Site Health, Actions, Keywords, GEO, Reports, Settings, Admin; English + Arabic (RTL); match the three mockups in the design canvas. Re-run Playwright smoke + screenshots; contrast check AA.
+- (owner screenshot 2026-12-10) Navigation cleanup with the theme: sidebar groups — Overview · Modules (the 10, each module page holds its sub-pages as tabs, e.g. Content → Intelligence/Refresh/Drafts, Technical → Rendering/Bot logs/Changes) · Work (Actions, Goals & outcomes, Roadmap & checklist, Experiments, Reports) · Settings; remove duplicates (Local SEO twice, Content vs Content intelligence); "Admin" link only for admins; top bar always shows project switcher, EN/AR, account menu. Empty state when no projects: "Create your first project" button → getting-started wizard, never a bare "Choose a project".
+
+## Easy mode (owner request 2026-12-10, plan §2X) — with the theme rollout, first in P1
+- One-box start: on the empty Overview a single field "Enter your website" → creates the project (market/language auto-detected from the site, editable later) and starts the first crawl in one click.
+- Plain-language findings: every finding shows "What's wrong", "Why it matters", "How to fix" (step list + copy-ready code/snippet where possible, WordPress/Shopify tips), and "Mark as fixed → re-check this page" (single-page re-crawl).
+- Simple / Expert toggle: Simple hides raw rule ids, metrics jargon and secondary tabs; default Simple for new users.
+- "Do this next" card on Overview: the 3 most valuable actions with estimated effort (5 min / 30 min / developer).
+- Progress tracker: % of critical/high issues fixed since first crawl, with a small trend line.
+- Command palette (Ctrl/Cmd+K): jump to any page, project or finding; global search.
+- Help everywhere: ⓘ tooltips on every metric (one sentence), short guided tour on first sign-in (skippable), link to /guide section.
+- Weekly email "Your SEO this week" in plain language (top 3 wins, top 3 to-dos).
+- One-click shareable report link and "Download fix list" (PDF/CSV) for developers.
+- Every page: loading skeletons, clear empty states with a button, toast confirmations, no dead clicks (Playwright test clicks every nav link and button and fails on no navigation/no response).
+
+## Easy public site + easy admin (owner request 2026-12-10, plan §2Y) — with Easy mode, first in P1
+Public site:
+- Hero "instant check": one field "Enter your website" → within ~30 s shows 5 plain-language results (indexable?, AI crawlers allowed?, title/meta ok?, mobile speed band, schema found?) + "Get the full report free" (licence request prefilled). Rate-limited, no sign-up.
+- Plain words everywhere: short sentences, no jargon on first view; "What is SEO / AEO / GEO?" 3-card explainer with one example each.
+- Sticky bottom bar on mobile: "Free check" + WhatsApp chat button; prominent العربية toggle; remembers language.
+- 60-second product tour: click-through screenshots of the demo workspace (no video needed).
+- Licence request in 2 steps (email + website, then optional company/phone), instant confirmation screen + email, status page "Your request is pending/approved".
+- Clear pricing/licence card: what you get free for 90 days, limits in plain numbers.
+Admin panel:
+- "Today" home: a to-do inbox (pending licence requests, failed jobs, expiring licences, new sign-ups) with one-click Approve / Retry / Extend / Email, and undo for 10 s.
+- Global search (Ctrl/Cmd+K) across users, workspaces, projects, licences, requests; quick-action buttons in results.
+- Bulk actions with checkboxes (approve requests, extend licences, resend emails); saved filters.
+- Notification bell + optional email/WhatsApp to the owner for new licence requests and failures.
+- Simple charts with one-sentence captions ("12 sign-ups this week, up from 7"); hover tooltips on every metric.
+- User/workspace detail as one page with tabs (Overview, Licence, Projects, Activity, Emails) and a "Send email" button using templates.
+- Mobile-friendly admin (cards on phone, tables on desktop); confirm dialogs only for destructive actions, with plain explanation.
+- Help: ⓘ on every admin setting, a short admin guide page.
 
 ## Post-launch P1 (owner request 2026-12-10, plan §2S) — build locally, deploy with light-mode process
 - Public site accuracy: module cards show "Live" for built modules (SXO, Local SEO, Content, Competitor were built in S7/S9); "Needs connection" where a key is missing; never "Coming soon" for built features.
@@ -193,6 +231,33 @@ Security: /admin only for ADMIN_EMAILS with 2FA enforced; separate admin API mod
 - Agency: multiple client workspaces under one licence holder, workspace switcher, white-label PDF report (agency logo/name/colours), client read-only share link (expiring).
 - Alerts: weekly email digest (wins, drops, new critical findings, AI mention change) + instant alerts for new critical findings and big rank/AI drops; per-user settings.
 - Optional WhatsApp alerts via WhatsApp Cloud API (owner provides keys later; fixtures until then).
+- (owner idea 2026-12-10, competitor landing page) Free AI check result: one card per assistant — ChatGPT, Gemini, Claude, Perplexity, Google AI Overviews (Grok only if a provider supports it) — each showing the REAL result of the tested prompts: "Recommends you", "Mentions you", "Not mentioned", or "Not tested"; never a pre-filled "doesn't recommend you" before testing. Names as text, no third-party logos.
+- Personalised audit links: /free-ai-check?site=example.com pre-fills the site and shows "Free AI visibility check for example.com"; admin can generate these links for outreach (UTM tagged, rate-limited).
+- Trust ticks under the CTA: "Free · no card", "About a minute", "Results show their evidence".
+- GEO surfaces: add Claude to prompt tracking where the provider supports it (DataForSEO LLM responses); Grok when available.
+- (owner idea 2026-12-10, "Find / Write / Fix / Prove") Workflow view in Easy mode: a 4-step home — Find (questions, topic map, rival pages, page-2 keywords, priority list) → Write (briefs, answer/comparison/use-case pages, refresh, voice check) → Fix (titles, links, schema, speed, merges, orphans) → Prove (ranks, AI answers, sources cited, leads, experiment log + verdict). Each step links to the existing pages; no new data.
+- Page-2 finder: keywords ranking 11–20 (GSC + rank tracker) with the ranking URL and the gap to page 1 → "quick wins" list.
+- Merge planner: cannibalising or thin pages on one topic → suggested keeper page, merge outline and 301 map (approval queue; DDSEO never redirects by itself).
+- Brand voice check: owner sets voice rules + example text per workspace; AI drafts and title options are checked against it (flags only, no auto-rewrite).
+
+## Complete SEO / AEO / GEO suite (owner request 2026-12-10, plan §2Z) — after §2Y; DataForSEO on fixtures until DFS keys exist, then verify live
+Keywords (SEO):
+- Keyword explorer: seed keyword or URL → ideas, related, questions; columns volume, difficulty, intent, CPC, trend, SERP features; filters (volume, KD, intent, words, include/exclude), AR/EN + transliteration, market selector (AE, SA, QA, KW, OM, BH, EG, US, UK); save to lists; export CSV.
+- Domain overview for any domain: ranked keywords, top pages, estimated traffic (labelled estimate), competitors.
+- Keyword gap: you vs up to 4 competitors — missing, weak, strong, shared; one click → add to list or brief.
+- Rank tracker: lists with tags, desktop + mobile, country/city (local), daily or weekly schedule (budgeted, scheduler respects light mode), position history chart, position distribution (1–3, 4–10, 11–20, 21–100), share of voice vs competitors, SERP feature ownership, ranking URL changes alerts.
+- Keyword clustering by SERP overlap → topic map; keyword → page mapping; cannibalisation; content brief from a keyword or cluster.
+AEO:
+- Question explorer (PAA, Labs questions, Search Console questions) grouped by topic; PAA tree; featured snippet opportunities (you rank 2–10 and a snippet exists); AI Overview presence + your citation per keyword; answer-ready checklist per target page.
+GEO:
+- Prompt tracker: prompt lists per topic/market (AR/EN), surfaces ChatGPT, Gemini, Perplexity, Google AI Overviews, AI Mode (Copilot/Meta when a provider supports them), daily/weekly runs; brand mention rate, citation rate, position in answer, sentiment, competitor share of voice, cited URLs and domains; answer history diff; prompt suggestions from keywords and questions.
+- AI citation opportunities: domains AI cites for your topics where you are absent → outreach list.
+Shared:
+- One "Search visibility" dashboard: Google rankings + AI Overviews + AI answers side by side per topic, no combined score; alerts for big moves; all tables CSV export; every number labelled observed/estimated/connected with source.
+- After DFS keys are added: run live verification of every DataForSEO endpoint used, fix field mappings, record cost per call in docs/PROVIDERS.md.
+- (owner idea 2026-12-10, multi-platform visibility) Rank tracker engines: Google (default) + Bing (matters for Copilot) via DataForSEO; Yahoo/Yandex/Baidu available but off by default (not relevant for GCC). YouTube rank tracking for video keywords (DataForSEO YouTube SERP).
+- Platform presence checklist per brand: website, Google Business Profile, Bing Places, YouTube, LinkedIn, Instagram, Facebook, X, TikTok, Wikidata — profile found?, name/description/link consistent with the site (sameAs), last activity date where public. Info only: DDSEO never posts to or manages social accounts, and shows no social "rankings" (no reliable data).
+- "Where you can appear" view: one table per topic — Google, Bing, AI Overviews, ChatGPT, Gemini, Claude, Perplexity, YouTube — eligible / present / missing with the evidence.
 
 ## Public site upgrade (owner request 2026-12-10, plan §2V) — build with Post-launch P1, en/ar, draft banner where claims need owner review
 - Home: hero with real product screenshot (demo workspace), "How it works" (add site → crawl → fix → verify), "Why DDSEO" (evidence for every finding, no made-up scores, Arabic-first, verified fixes, AI + Google in one place), module grid with Live/Needs connection status, licence CTA.
