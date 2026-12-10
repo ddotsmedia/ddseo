@@ -31,7 +31,7 @@ export const HOME = {
   sub: { en: "DDSEO audits your site, tracks rankings and measures whether ChatGPT, Gemini, Perplexity and Google AI mention and cite you — in Arabic and English.", ar: "يفحص DDSEO موقعك ويتتبع الترتيب ويقيس هل تذكرك ChatGPT وGemini وPerplexity وGoogle AI وتستشهد بك — بالعربية والإنجليزية." },
   ctaAudit: { en: "Run a free 50-page audit", ar: "افحص موقعك مجانًا (50 صفحة)" },
   ctaAi: { en: "Free AI visibility check", ar: "فحص مجاني للظهور في الذكاء الاصطناعي" },
-  ctaLic: { en: "Request a free licence key", ar: "اطلب مفتاح ترخيص مجانيًا" },
+  ctaLic: { en: "Start free (no card)", ar: "ابدأ مجانًا (بلا بطاقة)" },
   principles: { en: ["Every number says where it came from: observed, estimated or generated.", "Missing data is shown as missing, never as zero.", "Findings link to evidence and close only after a re-crawl."], ar: ["كل رقم يذكر مصدره: مرصود أو مقدَّر أو مُولَّد.", "البيانات الناقصة تظهر كناقصة وليست صفرًا.", "الملاحظات مرتبطة بأدلة ولا تُغلق إلا بعد إعادة الزحف."] },
 };
 
@@ -52,7 +52,7 @@ const DRAFT = { en: "Draft — owner review. Not legal advice; not yet in force.
 export const LEGAL: Record<string, { title: { en: string; ar: string }; draft: { en: string; ar: string }; sections: { h: { en: string; ar: string }; p: { en: string; ar: string } }[] }> = {
   terms: { title: { en: "Terms of Service", ar: "شروط الخدمة" }, draft: DRAFT, sections: [
     { h: { en: "The service", ar: "الخدمة" }, p: { en: "DDSEO provides SEO and AI-search analysis tools. Results are informational and depend on third-party data sources.", ar: "يوفر DDSEO أدوات تحليل SEO والبحث بالذكاء الاصطناعي. النتائج للاسترشاد وتعتمد على مصادر بيانات خارجية." } },
-    { h: { en: "Licence", ar: "الترخيص" }, p: { en: "Access requires a licence key. A free launch licence lasts 90 days and is limited to your organisation. After expiry the workspace is read-only.", ar: "يتطلب الوصول مفتاح ترخيص. الترخيص المجاني للإطلاق مدته 90 يومًا ومقصور على مؤسستك. بعد الانتهاء تصبح مساحة العمل للقراءة فقط." } },
+    { h: { en: "Licence", ar: "الترخيص" }, p: { en: "Everyone starts on a free plan with usage limits. A licence key upgrades your workspace to Growth for 90 days and is limited to your organisation. After a licence expires the workspace is read-only.", ar: "يبدأ الجميع بخطة مجانية بحدود استخدام. يرقّي مفتاح الترخيص مساحة عملك إلى Growth لمدة 90 يومًا ويقتصر على مؤسستك. بعد انتهاء الترخيص تصبح مساحة العمل للقراءة فقط." } },
     { h: { en: "Acceptable use", ar: "الاستخدام المقبول" }, p: { en: "Audit only sites you own or are authorised to audit. Do not misuse the service, resell it or attempt to bypass limits.", ar: "افحص فقط المواقع التي تملكها أو لديك تفويض بفحصها. لا تسئ استخدام الخدمة ولا تعد بيعها ولا تحاول تجاوز الحدود." } },
     { h: { en: "Liability and governing law", ar: "المسؤولية والقانون الواجب التطبيق" }, p: { en: "[Owner to complete: limitation of liability, governing law and jurisdiction in the UAE.]", ar: "[على المالك استكماله: حدود المسؤولية والقانون الواجب التطبيق والاختصاص القضائي في الإمارات.]" } },
   ] },
@@ -90,7 +90,7 @@ export const COMPARE = {
     { q: { en: "Where does AI-written text appear, and how is it checked?", ar: "أين يظهر النص المكتوب بالذكاء الاصطناعي وكيف يُتحقق منه؟" }, a: { en: "It is always labelled AI-written. In reports, every sentence cites the metrics behind it and is dropped if a number cannot be traced.", ar: "يوسم دائمًا بأنه مكتوب بالذكاء الاصطناعي. في التقارير تذكر كل جملة مقاييسها وتُحذف إن تعذّر تتبّع رقم فيها." } },
     { q: { en: "Does it make changes to your site on its own?", ar: "هل يعدّل موقعك من تلقاء نفسه؟" }, a: { en: "No. DDSEO reports and suggests. It does not publish or change your site automatically.", ar: "لا. يقدّم DDSEO تقارير واقتراحات، ولا ينشر ولا يغيّر موقعك تلقائيًا." } },
     { q: { en: "Can it handle Arabic and right-to-left?", ar: "هل يدعم العربية والكتابة من اليمين لليسار؟" }, a: { en: "Yes: the app, this site and AI-answer extraction (including Arabic brand names with attached prefixes) work in Arabic and English.", ar: "نعم: التطبيق وهذا الموقع واستخراج إجابات الذكاء الاصطناعي (بما فيها الأسماء العربية ببادئاتها) تعمل بالعربية والإنجليزية." } },
-    { q: { en: "What does it cost to start?", ar: "كم تكلفة البدء؟" }, a: { en: "A free licence key gives 90 days with usage limits. No payment details are collected.", ar: "مفتاح ترخيص مجاني يمنحك 90 يومًا بحدود استخدام. لا نجمع بيانات دفع." } },
+    { q: { en: "What does it cost to start?", ar: "كم تكلفة البدء؟" }, a: { en: "Nothing to start: sign up for the free plan (1 project, 100 audited pages a month, small daily limits). A licence key upgrades you to Growth for 90 days. No payment details are collected.", ar: "لا شيء للبدء: سجّل في الخطة المجانية (مشروع واحد و100 صفحة فحص شهريًا وحدود يومية صغيرة). يرقّيك مفتاح الترخيص إلى Growth لمدة 90 يومًا. لا نجمع بيانات دفع." } },
   ],
 };
 

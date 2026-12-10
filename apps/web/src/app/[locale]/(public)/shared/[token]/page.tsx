@@ -15,7 +15,7 @@ export default async function SharedReport({ params }: { params: Promise<{ local
   setRequestLocale(locale);
   const t = await getTranslations("easy");
   const res = await apiGet<Shared>(`/api/public/shared/${encodeURIComponent(token)}?lang=${locale}`);
-  if (!res.ok) return <section className="card mx-auto max-w-xl text-center" data-testid="shared-expired"><p>{t("sharedExpired")}</p><Link href={`/${locale}/request-licence`} className="btn mt-4">{t("sharedCta")}</Link></section>;
+  if (!res.ok) return <section className="card mx-auto max-w-xl text-center" data-testid="shared-expired"><p>{t("sharedExpired")}</p><Link href={`/${locale}/sign-up`} className="btn mt-4">{t("sharedCta")}</Link></section>;
   const r = res.data;
   return (
     <section className="grid gap-6" data-testid="shared-report">
@@ -35,7 +35,7 @@ export default async function SharedReport({ params }: { params: Promise<{ local
             </li>))}</ul>
         )}
       </div>
-      <Link href={`/${locale}/request-licence`} className="btn w-fit">{t("sharedCta")}</Link>
+      <Link href={`/${locale}/sign-up`} className="btn w-fit">{t("sharedCta")}</Link>
     </section>
   );
 }

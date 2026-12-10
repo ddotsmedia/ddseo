@@ -37,7 +37,7 @@ export function ModuleTabs({ groups, locale, hidden }: { groups: TabGroup[]; loc
   if (!g) return null;
   return (
     <nav className="tabs" aria-label="Module sections" data-testid="module-tabs">
-      {g.tabs.map((t) => { const on = path === t.href || path.startsWith(`${t.href}/`); return <Link key={t.href} href={`/${locale}${t.href}`} className={`tab${on ? " is-active" : ""}`} aria-current={on ? "page" : undefined}>{t.label}</Link>; })}
+      {g.tabs.map((t) => { const on = path === t.href || (path.startsWith(`${t.href}/`) && !g.tabs.some((o) => o.href !== t.href && o.href.length > t.href.length && (path === o.href || path.startsWith(`${o.href}/`)))); return <Link key={t.href} href={`/${locale}${t.href}`} className={`tab${on ? " is-active" : ""}`} aria-current={on ? "page" : undefined}>{t.label}</Link>; })}
     </nav>
   );
 }

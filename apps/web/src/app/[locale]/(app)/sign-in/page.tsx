@@ -71,7 +71,7 @@ export default function SignIn() {
         </button>
         {error && <p role="alert" className="text-sm text-red-600">{t("failed")}</p>}
       </form>
-      <p className="mt-3 text-sm"><a className="underline" href={`/${locale}/forgot-password`}>{ar ? "نسيت كلمة المرور؟" : "Forgot your password?"}</a></p>
+      <p className="mt-3 text-sm"><a className="underline" href={`/${locale}/forgot-password`}>{ar ? "نسيت كلمة المرور؟" : "Forgot your password?"}</a> · <a className="underline" href={`/${locale}/sign-up`}>{ar ? "إنشاء حساب مجاني" : "Create a free account"}</a></p>
     </section>
   );
 }

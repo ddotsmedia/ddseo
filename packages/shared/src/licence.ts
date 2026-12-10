@@ -2,7 +2,7 @@ import { createHmac, randomInt } from "node:crypto";
 
 /** Launch licence model (owner decision 2026-12-09): free key, Growth features for 90 days, per-month limits as a cost guard. */
 export const LICENCE_DAYS = 90;
-export const LICENCE_LIMITS = { projects: 3, crawledPagesPerMonth: 2000, trackedKeywords: 300, aiPrompts: 50, providerSpendAedPerMonth: 60 } as const;
+export const LICENCE_LIMITS = { projects: 3, crawledPagesPerMonth: 2000, trackedKeywords: 300, aiPrompts: 50, providerSpendAedPerMonth: 60, keywordLookupsPerDay: 1000, aiPromptRunsPerWeek: 2000 } as const;
 export const REMINDER_DAYS = [75, 88] as const;   // days since redemption on which reminder emails go out
 export const READ_ONLY_RETENTION_DAYS = 30;
 

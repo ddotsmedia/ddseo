@@ -4,6 +4,7 @@ import { AI_VOLUME_ENDPOINT, AI_VOLUME_EST_USD, aiKeywordVolume, type AiVolume, 
 import { CONVERSATIONAL_VERSION, conversationalReason, ObservationInput } from "@ddseo/shared";
 import type pg from "pg";
 import { AuthGuard, PG_POOL, Roles, Tenant, TenantGuard, type TenantCtx } from "./tenant.js";
+import { consumeRate } from "./usage.js";
 
 export const AI_VOLUME = Symbol("AI_VOLUME");
 /** Injected so tests never reach the provider; null = no DataForSEO credentials (feature shows "not set up"). */
@@ -65,6 +66,7 @@ export class ResearchController {
       const tracked = (await db.query<{ text: string }>("SELECT DISTINCT k.text FROM keywords k JOIN keyword_sets s ON s.id = k.keyword_set_id WHERE s.project_id = $1 LIMIT 25", [projectId])).rows.map((r) => r.text);
       const kws = [...new Set([...(await this.conversational(db, projectId)).slice(0, 25).map((c) => c.query), ...tracked])].slice(0, 50);
       if (kws.length === 0) throw new BadRequestException("Connect Search Console or add tracked keywords first, so there are keywords to look up.");
+      await consumeRate(this.pool, t.orgId, "keywordLookupsPerDay", kws.length);
       let reservation: string;
       try { reservation = await reserveBudget(t.orgId, AI_VOLUME_EST_USD, { pool: this.pool }); }
       catch (e) { if (e instanceof BudgetExceededError) throw new HttpException({ code: "budget_exceeded", message: "This workspace's monthly provider budget is used up." }, 429); throw e; }

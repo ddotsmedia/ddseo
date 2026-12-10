@@ -2,7 +2,7 @@ import { BadRequestException, Body, Controller, Get, HttpCode, Inject, NotFoundE
 import { withTenant } from "@ddseo/db";
 import type pg from "pg";
 import { RANK_QUEUE, type RankQueue } from "./queue.js";
-import { assertWithinLimit } from "./usage.js";
+import { assertWithinLimit, consumeRate } from "./usage.js";
 import { AuthGuard, PG_POOL, Roles, Tenant, TenantGuard, type TenantCtx } from "./tenant.js";
 
 const WRITE = ["owner", "admin", "analyst"] as const;
@@ -50,6 +50,7 @@ export class KeywordsController {
       return (await db.query("SELECT count(*)::int AS n FROM keywords k JOIN keyword_sets s ON s.id = k.keyword_set_id WHERE s.project_id = $1", [projectId])).rows[0].n as number;
     }, this.pool);
     if (n === 0) throw new BadRequestException("add keywords first");
+    await consumeRate(this.pool, t.orgId, "keywordLookupsPerDay", n);
     try { await this.ranks.enqueue({ orgId: t.orgId, projectId }); } catch { throw new ServiceUnavailableException("could not enqueue rank check"); }
     return { status: "queued", keywords: n };
   }

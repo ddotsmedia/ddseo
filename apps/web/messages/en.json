@@ -100,7 +100,8 @@
     "user": "Account",
     "setup": "Setup checklist",
     "keywords": "Keywords",
-    "licence": "Licence"
+    "licence": "Licence",
+    "plan": "Plan"
   },
   "modules": {
     "seo": "SEO Intelligence",
@@ -358,7 +359,7 @@
   "geoUi": {
     "title": "GEO: AI answer visibility",
     "intro": "Do AI answers mention and cite your brand? Interface answers and model-API answers are separate series and are never merged.",
-    "empty": "No prompt cohorts yet. Add one below, then collect answers.",
+    "empty": "No prompts are tracked yet. Add some, then collect answers.",
     "promptsCount": "prompts",
     "aliasesLabel": "Brand aliases",
     "collect": "Collect answers",
@@ -386,7 +387,26 @@
     "aliases": "Brand names (one per line; Latin, Arabic and transliterated spellings)",
     "create": "Create cohort",
     "created": "Cohort created.",
-    "createFailed": "Could not create the cohort."
+    "createFailed": "Could not create the cohort.",
+    "brandLink": "Brand facts, JSON-LD and prompt ideas",
+    "addPrompts": "Add prompts",
+    "promptsTitle": "Prompts",
+    "promptsSub": "The questions you track, and the answers collected for them.",
+    "researchLink": "Prompt research: find questions to track",
+    "sourcesTitle": "Sources",
+    "sourcesSub": "Which sites AI answers cite, and where competitors are cited instead of you.",
+    "modelsTitle": "Models",
+    "modelsSub": "Each assistant and how its answers were collected. Interface and model-API answers are never merged.",
+    "competitorsTitle": "Competitors",
+    "competitorsSub": "Up to five rivals. We show the answers that cite them and not you.",
+    "mentions": "mentions your brand",
+    "noMention": "does not mention your brand",
+    "compFailed": "Could not update competitors.",
+    "compAdded": "Competitor added.",
+    "compRemoved": "Competitor removed.",
+    "compEmpty": "No competitors yet. Add the sites you compete with.",
+    "compRemove": "Remove {c}",
+    "compAdd": "Add competitor"
   },
   "licenceUi": {
     "title": "Licence",
@@ -471,7 +491,11 @@
     "request": "Request a free licence key",
     "signedInAs": "Signed in as",
     "failed": "Could not redeem the key.",
-    "orgMissing": "Enter a workspace name."
+    "orgMissing": "Enter a workspace name.",
+    "creating": "Setting up your free workspace…",
+    "createFailed": "We could not create your workspace.",
+    "retry": "Try again",
+    "freeNote": "Your workspace starts on the free plan. No licence key needed."
   },
   "stateUi": {
     "loading": "Loading...",
@@ -556,9 +580,9 @@
     "tourSkip": "Skip tour",
     "tourDone": "Got it",
     "tourGuide": "Open the guide",
-    "shareCreate": "Share report",
-    "shareCopied": "Link copied. It works for 30 days and is read-only.",
-    "shareStop": "Turn off share links",
+    "shareCreate": "Turn on share link",
+    "shareCopied": "Link copied. It is read-only and expires on the date shown.",
+    "shareStop": "Turn off",
     "shareStopped": "Share links turned off.",
     "shareFail": "Could not create the link. Try again.",
     "downloadCsv": "Download fix list (CSV)",
@@ -592,6 +616,213 @@
     "guideIntro": "Short answers to the questions new users ask most.",
     "skeletonLabel": "Loading content",
     "emptyProjectsButton": "Add your website",
-    "toastError": "Something went wrong. Try again."
+    "toastError": "Something went wrong. Try again.",
+    "shareFor": "Link lasts",
+    "shareDays": "{n} days",
+    "shareRenew": "New share link",
+    "shareOnUntil": "Public link on until {date}"
+  },
+  "signUp": {
+    "title": "Create your free account",
+    "sub": "No card and no licence key. You start on the free plan right away.",
+    "email": "Email",
+    "password": "Password",
+    "passwordHint": "At least 10 characters.",
+    "submit": "Create free account",
+    "working": "Creating your account…",
+    "shortPassword": "Use at least 10 characters for the password.",
+    "closed": "Sign-up is closed right now. Please try again later.",
+    "exists": "This email already has an account. Sign in instead.",
+    "failed": "Could not create the account. Check the details and try again.",
+    "tick1": "Free · no card",
+    "tick2": "1 project, 100 audited pages a month",
+    "tick3": "Upgrade any time with a licence key",
+    "have": "Already have an account?",
+    "signIn": "Sign in"
+  },
+  "onboard": {
+    "crumb": "Get started",
+    "progress": "Step {n} of 3",
+    "badSite": "Enter your website address, for example example.com.",
+    "failed": "Something went wrong. Try again.",
+    "needTopic": "Add at least one topic, separated by commas.",
+    "started": "Started. Your first audit and AI check are running; results appear as they arrive.",
+    "startedNoCrawl": "Your project is ready, but the first audit could not start. Open the Overview and press \"Run audit\".",
+    "back": "Back",
+    "next": "Next",
+    "skip": "Skip",
+    "checking": "Checking…",
+    "q1": "What is your website?",
+    "q1sub": "We read the page to find your brand name, country and language. You can change them next.",
+    "q2": "Who are your main competitors?",
+    "detected": "We found {host}. Check the details.",
+    "brand": "Brand name",
+    "country": "Country",
+    "language": "Language",
+    "unreachable": "We could not read the page, so these are guesses from the address. Please check them.",
+    "q2sub": "Confirm up to 3 competitors, or add your own.",
+    "q2noKey": "Add up to 3 competitors by hand. Automatic suggestions arrive once the search data connection is set up.",
+    "remove": "Remove {c}",
+    "addRival": "Competitor website",
+    "add": "Add",
+    "q3": "What topics do you want to be found for?",
+    "q3sub": "Type up to 5 topics, separated by commas. We suggest the questions people ask AI and the keywords to track. You can edit everything.",
+    "topicsPlaceholder": "e.g. crm software, invoicing",
+    "suggest": "Suggest",
+    "prompts": "AI questions (one per line)",
+    "keywords": "Keywords (one per line)",
+    "planHint": "The free plan tracks 10 questions and 10 keywords; extra lines are left out, never lost. A licence key raises the limits.",
+    "skipStart": "Skip and start the audit",
+    "start": "Start my first audit",
+    "starting": "Starting…",
+    "upgrade": "Upgrade"
+  },
+  "planUi": {
+    "title": "Plan",
+    "sub": "What your workspace includes, what is left, and how to upgrade.",
+    "tier": {
+      "free": "Free plan",
+      "growth": "Growth",
+      "internal": "Internal (no limits)"
+    },
+    "tierBody": {
+      "free": "Everything you need to start: one project, a small monthly audit and a few lookups a day. No card, no time limit.",
+      "growth": "Growth features and higher limits for the length of your licence.",
+      "internal": "Internal account: limits are not applied."
+    },
+    "daysLeft": "{n} days left",
+    "expires": "expires {date}",
+    "readOnly": "The workspace is read-only. Data is kept until {date}.",
+    "usage": "Your usage",
+    "usageNote": "Daily and weekly limits use a rolling window, so they free up as time passes.",
+    "upgradeTitle": "Upgrade to Growth",
+    "upgradeBody": "Enter a licence key to unlock Growth for 90 days: 3 projects, 2,000 audited pages a month, 300 keywords and 50 AI prompts. Your data stays as it is.",
+    "noKey": "No key yet?",
+    "requestKey": "Request a Growth key",
+    "verifyTitle": "Verify your site for a bigger free audit ({n} pages)",
+    "verifyBody": "Optional. Prove the site is yours with any one of these.",
+    "viaMeta": "Add a meta tag",
+    "viaMetaHelp": "Paste this inside the <head> of the home page of {domain}.",
+    "viaDns": "Add a DNS TXT record",
+    "viaDnsHelp": "Create a TXT record on {domain} with this value. DNS can take a few minutes to update.",
+    "viaGsc": "Connect Search Console",
+    "viaGscHelp": "Connect Google for this project in Setup; a connected Search Console property for this site counts as proof.",
+    "checkNow": "Check now",
+    "verified": "Site verified: free audits now cover up to {n} pages.",
+    "verifyFailed": "Could not check right now.",
+    "why": {
+      "tag_missing": "The meta tag was not found on the home page.",
+      "site_unreachable": "We could not open your site.",
+      "txt_missing": "The TXT record was not found yet.",
+      "gsc_not_connected": "No connected Search Console property for this site.",
+      "not_found": "Not verified."
+    },
+    "banner": "Free plan · a licence key upgrades you to Growth",
+    "bannerClose": "Free plan · {label}: {used} of {limit} used",
+    "upgradeLink": "Upgrade",
+    "label": {
+      "projects": "projects",
+      "crawledPagesPerMonth": "audited pages",
+      "trackedKeywords": "tracked keywords",
+      "aiPrompts": "AI prompts",
+      "keywordLookupsPerDay": "keyword lookups today",
+      "aiPromptRunsPerWeek": "AI checks this week"
+    }
+  },
+  "toolsUi": {
+    "title": "Your tools",
+    "limits": "Limits",
+    "upgrade": "Upgrade for more",
+    "plan": "See plan",
+    "open": "Open",
+    "audit": "Site audit",
+    "auditHead": "{n} pages checked",
+    "auditUrgent": "{n} urgent issues",
+    "auditClean": "No urgent issues",
+    "auditSetup": "Run first audit",
+    "rank": "Rank tracking",
+    "rankHead": "{n} keywords tracked",
+    "rankSub": "{n} in the top 10",
+    "rankSetup": "Set up",
+    "ai": "AI visibility",
+    "aiWaiting": "First AI check not collected yet",
+    "aiSub": "of {n} answers mention you",
+    "aiSetup": "Set up",
+    "backlinks": "Backlinks",
+    "backlinksHead": "{n} linking sites",
+    "backlinksSub": "estimated",
+    "backlinksSetup": "Set up",
+    "local": "Local",
+    "localHead": "{n} local checks",
+    "localSub": "listing and map ranking",
+    "localSetup": "Set up"
+  },
+  "checklist": {
+    "title": "Get set up",
+    "done": "done",
+    "dismiss": "Hide",
+    "show": "Show setup checklist",
+    "site": "Add your website",
+    "audit": "See your first audit",
+    "competitors": "Add a competitor",
+    "prompts": "Track your first AI questions",
+    "keywords": "Track your first keywords"
+  },
+  "hints": {
+    "close": "Got it",
+    "keywords": {
+      "title": "Keywords",
+      "body": "Add the searches that matter, then check your rankings.",
+      "href": "/keywords",
+      "cta": "Add keywords"
+    },
+    "backlinks": {
+      "title": "Backlinks",
+      "body": "See which sites link to you and where competitors have links you lack.",
+      "href": "/backlinks",
+      "cta": "Open backlinks"
+    },
+    "geo": {
+      "title": "AI visibility",
+      "body": "Add the questions people ask AI, then collect answers to see if you are mentioned.",
+      "href": "/geo/prompts",
+      "cta": "Add prompts"
+    },
+    "site-health": {
+      "title": "Site health",
+      "body": "Fix the urgent issues first. Each one explains what to do in plain words.",
+      "href": "/actions",
+      "cta": "See what to do next"
+    },
+    "local": {
+      "title": "Local",
+      "body": "Check how you show on the map in your area and keep your business details consistent.",
+      "href": "/local",
+      "cta": "Set up local"
+    },
+    "content": {
+      "title": "Content intelligence",
+      "body": "Find stale pages, missing topics and the next article worth writing.",
+      "href": "/actions",
+      "cta": "See the action list"
+    },
+    "analytics": {
+      "title": "Analytics",
+      "body": "Connect Google to see visits, conversions and where AI visitors come from.",
+      "href": "/setup",
+      "cta": "Connect Google"
+    },
+    "reports": {
+      "title": "Reports",
+      "body": "Generate a monthly summary you can share with your team or client.",
+      "href": "/reports/monthly",
+      "cta": "Open monthly report"
+    },
+    "actions": {
+      "title": "Actions",
+      "body": "Your to-do list, ordered by impact. Mark an item fixed to re-check it.",
+      "href": "/",
+      "cta": "Back to overview"
+    }
   }
 }

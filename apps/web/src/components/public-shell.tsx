@@ -23,7 +23,7 @@ export function PublicShell({ locale, children }: { locale: string; children: Re
           <div className="ms-auto flex items-center gap-2">
             <LocaleToggle locale={locale} label={locale === "ar" ? "English" : "العربية"} />
             <Link href={L("/sign-in")} className="btn btn-ghost">{t2({ en: "Sign in", ar: "تسجيل الدخول" }, locale)}</Link>
-            <Link href={L("/request-licence")} className="btn">{t2({ en: "Free licence", ar: "ترخيص مجاني" }, locale)}</Link>
+            <Link href={L("/sign-up")} className="btn">{t2({ en: "Start free", ar: "ابدأ مجانًا" }, locale)}</Link>
           </div>
         </div>
       </header>
@@ -31,6 +31,7 @@ export function PublicShell({ locale, children }: { locale: string; children: Re
       <footer className="border-t border-[var(--border)] bg-[var(--surface)] text-sm text-[var(--muted)]">
         <div className="mx-auto flex max-w-[1200px] flex-wrap gap-x-5 gap-y-1 px-4 py-5">
           {legal.map(([d, l]) => <Link key={d} href={L(`/legal/${d}`)} className="hover:underline">{t2(l, locale)}</Link>)}
+          <Link href={L("/request-licence")} className="hover:underline">{t2({ en: "Get a Growth key", ar: "احصل على مفتاح Growth" }, locale)}</Link>
           <span className="ms-auto">© DDSEO · v{process.env.NEXT_PUBLIC_APP_VERSION ?? "dev"}</span>
         </div>
       </footer>

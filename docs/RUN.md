@@ -204,6 +204,17 @@ Security: /admin only for ADMIN_EMAILS with 2FA enforced; separate admin API mod
 - One-click shareable report link and "Download fix list" (PDF/CSV) for developers.
 - Every page: loading skeletons, clear empty states with a button, toast confirmations, no dead clicks (Playwright test clicks every nav link and button and fails on no navigation/no response).
 
+## UX rework from competitor study (owner request 2026-12-11, plan §3A) — run right after the current Easy mode stage, before §2Y
+Benchmarks: Semrush free account (no card, 1 project, small daily limits, project dashboard with "Set up" per tool), Ahrefs Free (free for verified sites), Peec AI (2–3 onboarding questions, AI-suggested topics/prompts, Overview/Prompts/Sources/Models nav, public read-only dashboard link), Otterly (paste prompts → pick engines → done).
+1. No licence wall: sign-up auto-creates a workspace on a FREE tier (1 project, 100-page audit/month, 10 keyword lookups/day, 10 AI prompts weekly, cost-capped). Licence key = upgrade to Growth for 90 days, entered from Settings → Plan or an "Upgrade" banner — never a blocking screen. Existing no-org accounts get a free workspace automatically. Optional "Verify your site" (GSC connect or DNS TXT/meta tag) unlocks a larger free crawl.
+2. 3-question onboarding (one screen each, progress dots, back/skip): (1) your website → auto-detect brand name, country, language; (2) confirm 3 competitors suggested from SERP overlap; (3) pick topics → AI-suggested prompts and keywords (editable). Then start the first crawl + AI check and land on Overview with results filling in live.
+3. Project dashboard = tool cards (Site audit, Rank tracking, AI visibility, Backlinks, Local) each showing its headline number or a single "Set up" button; "Limits" button shows remaining usage.
+4. GEO module simple nav: Overview · Prompts · Sources · Models · Competitors.
+5. Public read-only share link for any project dashboard (toggle on/off, expiring).
+6. Layout polish: centred single-column for forms/onboarding (no empty half-screen), page titles with one-line explanation, consistent primary button position, breadcrumbs, empty states with an illustration-free icon + one action.
+7. Onboarding checklist widget (5 steps, dismissible) + "What's next" hints on each module's first visit.
+Tests: Playwright journeys — new user sign-up → onboarding → first crawl visible in < 3 clicks; free-tier limits; licence upgrade from Settings; share link read-only. Deploy via Actions as usual.
+
 ## Easy public site + easy admin (owner request 2026-12-10, plan §2Y) — with Easy mode, first in P1
 Public site:
 - Hero "instant check": one field "Enter your website" → within ~30 s shows 5 plain-language results (indexable?, AI crawlers allowed?, title/meta ok?, mobile speed band, schema found?) + "Get the full report free" (licence request prefilled). Rate-limited, no sign-up.

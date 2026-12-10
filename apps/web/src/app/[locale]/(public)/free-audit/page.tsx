@@ -62,7 +62,7 @@ export default function FreeAudit() {
           </div>
           <div className="card p-4">
             <p className="font-medium">{t2({ en: "Want the full picture — rankings, AI visibility, fixes and re-checks?", ar: "تريد الصورة الكاملة — الترتيب والظهور في الذكاء والإصلاحات وإعادة الفحص؟" }, locale)}</p>
-            <Link href={`/${locale}/request-licence`} className="btn mt-3 inline-flex">{t2({ en: "Request a free licence key", ar: "اطلب مفتاح ترخيص مجانيًا" }, locale)}</Link>
+            <Link href={`/${locale}/sign-up`} className="btn mt-3 inline-flex">{t2({ en: "Start free (no card)", ar: "ابدأ مجانًا (بلا بطاقة)" }, locale)}</Link>
           </div>
         </section>
       )}

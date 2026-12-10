@@ -5,7 +5,7 @@ import { createOrganisation, withTenant } from "@ddseo/db";
 import { LICENCE_DAYS, LICENCE_LIMITS, generateLicenceKey, hashLicenceKey, licenceState, normalizeLicenceKey } from "@ddseo/shared";
 import type pg from "pg";
 import { sendDueReminders, sendRedeemedEmail } from "./reminders.js";
-import { activeLimits, effectiveLimits, orgUsage } from "./usage.js";
+import { planOf, orgUsage, rateUsage } from "./usage.js";
 import { AuthGuard, PG_POOL, Tenant, TenantGuard, UserId, type TenantCtx } from "./tenant.js";
 
 const pepper = () => process.env.LICENCE_PEPPER ?? process.env.TOKEN_ENC_KEY ?? "dev-licence-pepper";
@@ -116,7 +116,8 @@ export class LicenceController {
   @UseGuards(AuthGuard, TenantGuard)
   async mine(@Tenant() t: TenantCtx) {
     const row = (await this.pool.query("SELECT status, suspended, redeemed_at, expires_at, renewal_requested_at FROM licences WHERE redeemed_org = $1 AND status = 'redeemed'", [t.orgId])).rows[0];
-    return { ...licenceState(row), expiresAt: row?.expires_at ?? null, renewalRequestedAt: row?.renewal_requested_at ?? null, limits: await effectiveLimits(this.pool, t.orgId), usage: await orgUsage(this.pool, t.orgId), enforced: (await activeLimits(this.pool, t.orgId)) !== null, required: process.env.REQUIRE_LICENCE === "1" };
+    const plan = await planOf(this.pool, t.orgId);
+    return { ...licenceState(row), expiresAt: row?.expires_at ?? null, renewalRequestedAt: row?.renewal_requested_at ?? null, tier: plan.tier, verified: plan.verified, limits: plan.limits ?? { ...LICENCE_LIMITS }, usage: { ...(await orgUsage(this.pool, t.orgId)), ...(await rateUsage(this.pool, t.orgId)) }, enforced: plan.limits !== null };
   }
 
   /** Notifies the platform owner (visible in admin as renewal_requested_at). Allowed while read-only. */

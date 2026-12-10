@@ -13,7 +13,7 @@ export default async function Compare({ params }: { params: Promise<{ locale: st
           <li key={i} className="card"><h2 className="font-medium">{i + 1}. {t2(r.q, locale)}</h2><p className="mt-1 text-sm">{t2(r.a, locale)}</p></li>
         ))}
       </ol>
-      <p className="mt-6"><Link className="btn" href={`/${locale}/request-licence`}>{locale === "ar" ? "اطلب مفتاح ترخيص مجاني" : "Request a free licence key"}</Link></p>
+      <p className="mt-6"><Link className="btn" href={`/${locale}/sign-up`}>{locale === "ar" ? "ابدأ مجانًا (بلا بطاقة)" : "Start free (no card)"}</Link></p>
     </article>
   );
 }

@@ -3,7 +3,7 @@ import Link from "next/link";
 import { getTranslations } from "next-intl/server";
 import { MODULES } from "@/lib/modules";
 import { apiGet, getProjects, resolveCtx } from "@/lib/api";
-import { DeleteAccount, WorkspaceRedeem } from "./no-workspace";
+import { AutoWorkspace, DeleteAccount } from "./no-workspace";
 import { SiteBanner } from "./site-banner";
 import { LocaleToggle, ProjectSwitcher, UserMenu } from "./shell-client";
 import { ModuleTabs, SideNav, type NavGroup } from "./nav";
@@ -13,6 +13,9 @@ import { ModeToggle } from "./mode-toggle";
 import { CommandPalette, PaletteButton } from "./command-palette";
 import { Toaster } from "./toast";
 import { Tour } from "./tour";
+import { Breadcrumbs } from "./breadcrumbs";
+import { ModuleHint, type Hint } from "./module-hint";
+import { PlanBanner } from "./plan-banner";
 
 export async function Shell({ locale, children }: { locale: string; children: ReactNode }) {
   const t = await getTranslations();
@@ -34,7 +37,7 @@ export async function Shell({ locale, children }: { locale: string; children: Re
       { href: L("/actions"), label: t("nav.actions") }, { href: L("/kpis"), label: x("Goals & outcomes", "الأهداف والنتائج") }, { href: L("/roadmap"), label: x("Roadmap and checklist", "خارطة الطريق") },
       { href: L("/experiments"), label: x("Experiments", "التجارب") }, { href: L("/reports"), label: t("shell.reports") }] },
     { title: t("shell.settings"), items: [
-      { href: L("/settings"), label: t("shell.settings") }, { href: L("/projects"), label: t("shell.projects") }, { href: L("/setup"), label: t("shell.setup") }, { href: L("/licence"), label: t("shell.licence") }] },
+      { href: L("/settings"), label: t("shell.settings") }, { href: L("/projects"), label: t("shell.projects") }, { href: L("/setup"), label: t("shell.setup") }, { href: L("/plan"), label: t("shell.plan") }] },
     ...(isAdmin ? [{ title: x("Admin", "الإدارة"), items: [{ href: process.env.ADMIN_HOST ? `https://${process.env.ADMIN_HOST}/${locale}/admin` : L("/admin"), label: x("Admin panel", "لوحة الإدارة"), external: true }] }] : []),
   ];
   const nav = <SideNav groups={groups} locale={locale} />;
@@ -42,6 +45,13 @@ export async function Shell({ locale, children }: { locale: string; children: Re
   const seen = new Set<string>();
   const palettePages = [...groups.flatMap((g) => g.items.filter((i) => !i.external)), ...tabs.flatMap((g) => g.tabs.map((x) => ({ href: L(x.href), label: x.label }))), { href: L("/guide"), label: t("easy.guideTitle") }]
     .filter((p) => (seen.has(p.href) ? false : (seen.add(p.href), true))).map((p) => ({ href: p.href, label: p.label }));
+  // Breadcrumb labels: every sidebar page and module tab, keyed by path (no locale).
+  const crumbLabels: Record<string, string> = {};
+  for (const g of groups) for (const i of g.items) if (!i.external) crumbLabels[i.href.replace(/^[/](en|ar)/, "") || "/"] = i.label;
+  for (const g of tabs) for (const x of g.tabs) crumbLabels[x.href] = x.label;
+  crumbLabels["/onboarding"] = t("onboard.crumb"); crumbLabels["/guide"] = t("easy.guideTitle");
+  const hintKeys = ["keywords", "backlinks", "geo", "site-health", "local", "content", "analytics", "reports", "actions"] as const;
+  const hints: Record<string, Hint> = Object.fromEntries(hintKeys.map((k) => [k, { title: t(`hints.${k}.title`), body: t(`hints.${k}.body`), href: t(`hints.${k}.href`), cta: t(`hints.${k}.cta`) }]));
   return (
     <div className="flex min-h-screen">
       {/* Sticky, full-height, scrolls on its own: page content can never push it out of view. */}
@@ -51,6 +61,7 @@ export async function Shell({ locale, children }: { locale: string; children: Re
       </aside>
       <div className="min-w-0 flex-1">
         <Suspense fallback={null}><SiteBanner locale={locale} /></Suspense>
+        {org && <Suspense fallback={null}><PlanBanner org={org} locale={locale} /></Suspense>}
         <header className="app-topbar sticky top-0 z-20 flex flex-wrap items-center gap-2 px-4 py-2.5 md:gap-3 md:px-6">
           <details className="relative md:hidden">
             <summary className="btn btn-ghost cursor-pointer list-none" aria-label={t("shell.menu")}>☰</summary>
@@ -67,7 +78,7 @@ export async function Shell({ locale, children }: { locale: string; children: Re
             <UserMenu locale={locale} label={t("shell.user")} signOut={t("shell.signOut")} />
           </div>
         </header>
-        <main className="w-full min-w-0 max-w-[1280px] px-4 py-6 md:px-6"><ModuleTabs groups={tabs} locale={locale} hidden={mode === "simple"} />{children}</main>
+        <main className="w-full min-w-0 max-w-[1280px] px-4 py-6 md:px-6"><Breadcrumbs locale={locale} labels={crumbLabels} home={t("nav.overview")} /><ModuleTabs groups={tabs} locale={locale} hidden={mode === "simple"} /><ModuleHint hints={hints} locale={locale} close={t("hints.close")} />{children}</main>
         <CommandPalette locale={locale} pages={palettePages} projects={projects?.ok ? projects.data.map((p) => ({ id: p.id, name: p.name })) : []} org={org} project={project} />
         <Tour locale={locale} />
         <Toaster />
@@ -90,7 +101,7 @@ async function NoWorkspaceScreen({ locale, t }: { locale: string; t: Awaited<Ret
       <main className="mx-auto max-w-xl px-4 py-10" data-testid="no-workspace">
         <h1 className="text-2xl font-semibold">{t("workspaceUi.title")}</h1>
         <p className="mb-5 mt-2 text-[var(--muted)]">{t("workspaceUi.body")}</p>
-        <WorkspaceRedeem locale={locale} />
+        <AutoWorkspace locale={locale} />
         <DeleteAccount locale={locale} />
       </main>
     </div>

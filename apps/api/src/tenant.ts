@@ -44,7 +44,8 @@ export class TenantGuard implements CanActivate {
       const lic = (await this.pool.query("SELECT status, suspended, redeemed_at, expires_at FROM licences WHERE redeemed_org = $1 AND status = 'redeemed'", [orgId])).rows[0];
       let s = licenceState(lic).state;
       if ((await this.pool.query("SELECT 1 FROM workspace_overrides WHERE org_id = $1 AND suspended", [orgId])).rows[0]) s = "suspended";   // admin hard suspension (works without a licence)
-      if (s === "expired" || s === "suspended" || (s === "none" && process.env.REQUIRE_LICENCE === "1")) throw new ForbiddenException({ statusCode: 403, message: s === "none" ? "A licence is required to make changes." : "Your licence is not active: the workspace is read-only.", code: "licence_inactive" });
+      // No licence = the free plan (limits are enforced in usage.ts); a licence is an upgrade, never a gate.
+      if (s === "expired" || s === "suspended") throw new ForbiddenException({ statusCode: 403, message: "Your licence is not active: the workspace is read-only.", code: "licence_inactive" });
     }
     const allowed = this.reflector.getAllAndOverride<Role[] | undefined>("roles", [ctx.getHandler(), ctx.getClass()]);
     if (allowed && !allowed.includes(role)) throw new ForbiddenException();

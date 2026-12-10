@@ -193,15 +193,27 @@ export class EasyController {
   // ---- one-click shareable read-only report link (30 days, revocable)
   @Post("projects/:projectId/report-share")
   @Roles(...WRITE)
-  async share(@Tenant() t: TenantCtx, @Param("projectId", ParseUUIDPipe) projectId: string) {
+  async share(@Tenant() t: TenantCtx, @Param("projectId", ParseUUIDPipe) projectId: string, @Body() body?: { days?: number }) {
     const token = randomBytes(24).toString("base64url");
-    const expires = new Date(Date.now() + SHARE_DAYS * 86_400_000);
+    const days = [7, 30, 90].includes(Number(body?.days)) ? Number(body?.days) : SHARE_DAYS;
+    const expires = new Date(Date.now() + days * 86_400_000);
+    await this.unshare(t, projectId);   // one active link per project: a new link replaces the old one
     await this.tx(t, async (db) => {
       await this.requireProject(db, projectId);
       await db.query("INSERT INTO report_shares (org_id, project_id, token_hash, created_by, expires_at) VALUES ($1,$2,$3,$4,$5)", [t.orgId, projectId, sha(token), t.userId, expires]);
     });
     await this.pool.query("INSERT INTO report_share_index (token_hash, org_id, project_id, expires_at) VALUES ($1,$2,$3,$4)", [sha(token), t.orgId, projectId, expires]);
     return { token, path: `/shared/${token}`, expiresAt: expires.toISOString() };
+  }
+
+  /** Is the public link on, and until when? (The link itself is shown once, when created.) */
+  @Get("projects/:projectId/report-share")
+  async shareStatus(@Tenant() t: TenantCtx, @Param("projectId", ParseUUIDPipe) projectId: string) {
+    return this.tx(t, async (db) => {
+      await this.requireProject(db, projectId);
+      const r = (await db.query<{ expires_at: Date }>("SELECT expires_at FROM report_shares WHERE project_id = $1 AND expires_at > now() ORDER BY expires_at DESC LIMIT 1", [projectId])).rows[0];
+      return { active: !!r, expiresAt: r?.expires_at ?? null };
+    });
   }
 
   @Delete("projects/:projectId/report-share")

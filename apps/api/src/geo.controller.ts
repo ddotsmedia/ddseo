@@ -3,7 +3,7 @@ import { withTenant } from "@ddseo/db";
 import { citationRate, citationSourceShare, collectionCoverage, mentionRate, normalizeText, type AiAnswerSample } from "@ddseo/shared";
 import type pg from "pg";
 import { AI_QUEUE, type AiQueue } from "./queue.js";
-import { assertWithinLimit } from "./usage.js";
+import { assertWithinLimit, consumeRate } from "./usage.js";
 import { AuthGuard, PG_POOL, Roles, Tenant, TenantGuard, UserId, type TenantCtx } from "./tenant.js";
 
 const WRITE = ["owner", "admin", "analyst"] as const;
@@ -53,8 +53,9 @@ export class GeoController {
   @HttpCode(202)
   async collect(@Tenant() t: TenantCtx, @Param("id", ParseUUIDPipe) id: string) {
     if (!process.env.DFS_LOGIN || !process.env.DFS_PASSWORD) throw new ServiceUnavailableException("dataforseo_not_configured");
-    const ok = await withTenant(t.orgId, async (db) => (await db.query("SELECT 1 FROM prompt_cohorts WHERE id = $1", [id])).rows[0], this.pool);
+    const ok = await withTenant(t.orgId, async (db) => (await db.query("SELECT (SELECT count(*)::int FROM prompts WHERE cohort_id = c.id) AS n FROM prompt_cohorts c WHERE c.id = $1", [id])).rows[0], this.pool);
     if (!ok) throw new NotFoundException("cohort not found");
+    await consumeRate(this.pool, t.orgId, "aiPromptRunsPerWeek", Math.max(1, ok.n));
     try { await this.queue.enqueue({ orgId: t.orgId, cohortId: id }); } catch { throw new ServiceUnavailableException("could not enqueue collection"); }
     return { status: "queued" };
   }

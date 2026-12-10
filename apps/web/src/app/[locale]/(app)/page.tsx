@@ -6,7 +6,10 @@ import { SeverityChip, StatusChip } from "@/components/chips";
 import { CrawlButton } from "./crawl-button";
 import { Suggestions } from "./suggestions";
 import { DoNextCard, ProgressCard, type DoNextItem, type Progress } from "./easy-cards";
-import { OneBox } from "@/components/one-box";
+import { redirect } from "next/navigation";
+import { ToolCards } from "@/components/tool-cards";
+import { ChecklistWidget, type ChecklistStep } from "@/components/checklist-widget";
+import { ShareControl } from "@/components/share-control";
 import { ShareDownload } from "@/components/share-download";
 import { InfoTip } from "@/components/info-tip";
 import { getMode } from "@/lib/mode";
@@ -38,7 +41,7 @@ export default async function Overview({ params }: { params: Promise<{ locale: s
   const mode = await getMode();
   const expert = mode === "expert";
   const et = await getTranslations("easy");
-  if (org && !project) return <OneBox org={org} />;
+  if (org && !project) redirect(`/${locale}/onboarding`);   // three short questions replace the empty start screen
   if (!org || !project) return (
     <section className="card max-w-xl text-center" data-testid="no-project">
       <h1 className="text-2xl">{t("title")}</h1>
@@ -49,6 +52,8 @@ export default async function Overview({ params }: { params: Promise<{ locale: s
   );
   const q3res = expert ? await apiGet<Q3>(`/api/projects/${project}/three-questions`, org) : null;
   const easy = await apiGet<{ hasCrawl: boolean; doNext: DoNextItem[]; progress: Progress }>(`/api/projects/${project}/easy?lang=${locale}`, org);
+  const cl = await apiGet<{ steps: ChecklistStep[] }>(`/api/projects/${project}/onboarding-checklist`, org);
+  const ot = await getTranslations("checklist");
   const [res, acts, sugg] = await Promise.all([apiGet<Overview>(`/api/projects/${project}/overview`, org), apiGet<Action[]>(`/api/projects/${project}/actions`, org), apiGet<{ findingId: string; title: string; severity: string; affected: number }[]>(`/api/projects/${project}/action-suggestions`, org)]);
   if (!res.ok) return <p role="alert" className="text-red-600">{ct("apiUnavailable")}</p>;
   const o = res.data;
@@ -75,7 +80,7 @@ export default async function Overview({ params }: { params: Promise<{ locale: s
         </div>
         <div className="grid gap-2 justify-items-end">
         <CrawlButton org={org} project={project} activeRun={o.latestRun?.id} activeStatus={o.latestRun?.status} disabledReason={o.crawlable ? undefined : at("sampleProject")} />
-        {!o.isDemo && <ShareDownload org={org} project={project} />}
+        {!o.isDemo && <><ShareControl org={org} project={project} /><ShareDownload org={org} project={project} /></>}
         </div>
       </div>
 

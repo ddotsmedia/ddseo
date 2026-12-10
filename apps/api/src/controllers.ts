@@ -1,7 +1,8 @@
-import { BadRequestException, Body, ConflictException, Controller, Get, HttpCode, Inject, NotFoundException, Param, ParseUUIDPipe, Patch, Post, UseGuards } from "@nestjs/common";
+import { BadRequestException, Body, ConflictException, ForbiddenException, Controller, Get, HttpCode, Inject, NotFoundException, Param, ParseUUIDPipe, Patch, Post, UseGuards } from "@nestjs/common";
 import { createOrganisation, withTenant } from "@ddseo/db";
 import type pg from "pg";
-import { assertWithinLimit } from "./usage.js";
+import { assertWithinLimit, freeTierEnforced, planOf } from "./usage.js";
+import { isAdminEmail } from "./admin.service.js";
 import { AuthGuard, PG_POOL, Roles, Tenant, TenantGuard, UserId, type TenantCtx } from "./tenant.js";
 
 @Controller("api/health")
@@ -41,6 +42,13 @@ export class OrgsController {
   async create(@UserId() userId: string, @Body() body: { name?: string }) {
     const name = body?.name?.trim();
     if (!name || name.length > 120) throw new BadRequestException("name required (max 120 chars)");
+    // Every workspace starts on the free plan, so one person cannot collect many free workspaces: a second unlicensed workspace needs a licence on the first (platform admins are exempt).
+    if (freeTierEnforced() && !(await isAdminEmail(this.pool, ((await this.pool.query("SELECT email FROM users WHERE id = $1", [userId])).rows[0]?.email as string) ?? ""))) {
+      const owned = (await this.pool.query("SELECT org_id FROM admin_member_index WHERE user_id = $1 AND role = 'owner'", [userId])).rows as { org_id: string }[];
+      let freeOwned = 0;
+      for (const o of owned) if ((await planOf(this.pool, o.org_id)).tier === "free") freeOwned++;
+      if (freeOwned >= 1) throw new ForbiddenException({ statusCode: 403, code: "limit_reached", kind: "workspaces", used: freeOwned, limit: 1, tier: "free", upgrade: true, message: "The free plan includes one workspace. Add a licence key to your workspace to upgrade, or use the one you have." });
+    }
     const id = await createOrganisation(name, {}, this.pool);
     await withTenant(id, (db) => db.query("INSERT INTO memberships (org_id, user_id, role) VALUES ($1,$2,'owner')", [id, userId]), this.pool);
     return { id, name, role: "owner" };

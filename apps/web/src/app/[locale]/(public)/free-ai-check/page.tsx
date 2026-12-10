@@ -47,7 +47,7 @@ export default function FreeAiCheck() {
               : <p className="mt-1 text-sm text-[var(--muted)]">{t2({ en: "Not run — answer sampling is not available in this free check right now. Missing, not zero.", ar: "لم تُنفَّذ — أخذ عيّنات الإجابات غير متاح في هذا الفحص حاليًا. ناقصة وليست صفرًا." }, locale)}</p>}
           </div>
           <p className="text-xs text-[var(--muted)]">{r.note}</p>
-          <div className="card p-4"><Link href={`/${locale}/request-licence`} className="btn inline-flex">{t2({ en: "Request a free licence key", ar: "اطلب مفتاح ترخيص مجانيًا" }, locale)}</Link></div>
+          <div className="card p-4"><Link href={`/${locale}/sign-up`} className="btn inline-flex">{t2({ en: "Start free (no card)", ar: "ابدأ مجانًا (بلا بطاقة)" }, locale)}</Link></div>
         </section>
       )}
     </div>

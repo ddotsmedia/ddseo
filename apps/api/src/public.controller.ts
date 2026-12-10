@@ -18,6 +18,11 @@ export interface PublicDeps {
   entityFetch?: typeof fetch;
   /** Live AI answer sampling (needs a provider key). Absent or null = "not run". */
   sampleAnswers?: (brand: string, domain: string) => Promise<AnswerSample[] | null>;
+  /** Onboarding / site verification (tests inject fakes; defaults use the SSRF-guarded fetch and the system resolver). */
+  fetchHtml?: (url: string) => Promise<{ status: number | null; body: string | null }>;
+  resolveTxt?: (host: string) => Promise<string[][]>;
+  /** Competitor suggestions from SERP overlap. Needs a SERP provider key; absent = no suggestions (the user types them). */
+  serpCompetitors?: (domain: string, country: string, lang: string) => Promise<string[] | null>;
 }
 
 const DAY = 86_400_000;

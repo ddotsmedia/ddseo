@@ -15,7 +15,7 @@ export default async function ProductPage({ params }: { params: Promise<{ locale
       <p className="mt-5 text-sm">{m.status === "available" ? t2({ en: "Available now.", ar: "متاحة الآن." }, locale) : t2({ en: "Coming soon — not available yet.", ar: "قريبًا — غير متاحة بعد." }, locale)}</p>
       <div className="mt-6 flex flex-wrap gap-3">
         <Link href={`/${locale}/free-audit`} className="btn">{t2({ en: "Run a free audit", ar: "افحص موقعك مجانًا" }, locale)}</Link>
-        <Link href={`/${locale}/request-licence`} className="btn btn-ghost">{t2({ en: "Request a free licence key", ar: "اطلب مفتاح ترخيص مجانيًا" }, locale)}</Link>
+        <Link href={`/${locale}/sign-up`} className="btn btn-ghost">{t2({ en: "Start free (no card)", ar: "ابدأ مجانًا (بلا بطاقة)" }, locale)}</Link>
       </div>
     </article>
   );

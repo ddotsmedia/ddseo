@@ -11,7 +11,7 @@ export default async function Welcome({ params }: { params: Promise<{ locale: st
         <div className="mt-6 flex flex-wrap gap-3">
           <Link href={`/${locale}/free-audit`} className="btn btn-on-dark">{t2(HOME.ctaAudit, locale)}</Link>
           <Link href={`/${locale}/free-ai-check`} className="btn btn-ghost" style={{ color: "#fff", borderColor: "rgba(255,255,255,.3)" }}>{t2(HOME.ctaAi, locale)}</Link>
-          <Link href={`/${locale}/request-licence`} className="btn btn-ghost" style={{ color: "#fff", borderColor: "rgba(255,255,255,.3)" }}>{t2(HOME.ctaLic, locale)}</Link>
+          <Link href={`/${locale}/sign-up`} className="btn btn-ghost" style={{ color: "#fff", borderColor: "rgba(255,255,255,.3)" }} data-testid="cta-start-free">{t2(HOME.ctaLic, locale)}</Link>
         </div>
       </section>
       <section>

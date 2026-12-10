@@ -140,13 +140,12 @@ d("api: licence keys (admin, redeem, expiry = read-only)", () => {
     expect((await http.get("/api/licence").set(as(U, org))).body.usage.projects).not.toBe(3);
   });
 
-  it("REQUIRE_LICENCE=1: a workspace without a licence is read-only", async () => {
+  it("REQUIRE_LICENCE is gone: a workspace without a licence is never blocked by the guard (it is on the free plan)", async () => {
     const org2 = (await http.post("/api/orgs").set(as(U)).send({ name: "No Lic" })).body.id;
     process.env.REQUIRE_LICENCE = "1";
     const r = await http.post("/api/projects").set(as(U, org2)).send({ name: "x", rootUrl: "https://x-req.test/" });
     delete process.env.REQUIRE_LICENCE;
-    expect(r.status).toBe(403);
-    expect((await http.post("/api/projects").set(as(U, org2)).send({ name: "x", rootUrl: "https://x-req.test/" })).status).toBe(201);
+    expect(r.status).toBe(201);
     void withTenant;
   });
   it("monthly crawled-pages limit: a crawl is capped to the remaining allowance and refused once the month is used up; other orgs are unaffected", async () => {
