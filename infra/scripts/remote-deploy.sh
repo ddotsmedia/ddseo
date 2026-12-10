@@ -8,7 +8,9 @@ D=/opt/ddseo; cd "$D"
 export DOCKER_CONFIG=$D/.docker; mkdir -p "$DOCKER_CONFIG" logs
 TS=$(date -u +%Y%m%dT%H%M%SZ); LOG=$D/logs/deploy-$TS.log
 IFS= read -r GH_USER || true; IFS= read -r GH_TOKEN || true; IFS= read -r DRILL || true  # line 3 (optional): "drill" forces a postcheck failure
+IFS= read -r MODE || true   # line 4 (optional): "rollback" = redeploy the previous tag; the load guard (going-forward only) is skipped
 [ "${DRILL:-}" = drill ] || DRILL=""
+[ "${MODE:-}" = rollback ] || MODE=""
 exec </dev/null
 C="docker compose -p ddseo"
 NGX="sudo -n /usr/local/sbin/ddseo-nginx-install"
@@ -77,8 +79,14 @@ sites > "$D/logs/pre-sites-$TS.txt"; say "sites: $(wc -l < "$D/logs/pre-sites-$T
 { docker ps -a --format '{{.Names}} {{.Status}} {{.Ports}}'; ss -ltn; ls /etc/nginx/sites-enabled; cut -d' ' -f1-3 /proc/loadavg; } > "$D/logs/pre-docker-$TS.txt" 2>&1
 say "containers: $(docker ps -q | wc -l) running; load: $(cut -d' ' -f1-3 /proc/loadavg)"
 trim_old_images
-bash release/infra/scripts/preflight.sh || { say "ABORT in preflight; nothing was changed"; exit 1; }
-PRE_LOAD15=$(cut -d' ' -f3 /proc/loadavg); export PRE_LOAD15
+if [ -n "$MODE" ]; then
+  say "ROLLBACK MODE: load guards skipped (they only apply when going forward); disk, port and reference-site checks still run"
+  SKIP_LOAD_GUARD=1 bash release/infra/scripts/preflight.sh || { say "ABORT in preflight; nothing was changed"; exit 1; }
+  PRE_LOAD15=""; unset PRE_LOAD15
+else
+  bash release/infra/scripts/preflight.sh || { say "ABORT in preflight; nothing was changed"; exit 1; }
+  PRE_LOAD15=$(cut -d' ' -f3 /proc/loadavg); export PRE_LOAD15
+fi
 PREV=$(grep -E '^DDSEO_TAG=' .env | cut -d= -f2 || true)
 say "previous tag: ${PREV:-none}; new tag: $TAG"
 if [ -n "$DRILL" ] && { [ -z "${PREV:-}" ] || [ "$PREV" = "$TAG" ]; }; then say "DRILL ABORT: needs a live tag different from $TAG; nothing was changed"; finish_logout; exit 1; fi
@@ -99,4 +107,4 @@ echo "$TAG" > RELEASE.new && mv RELEASE.new RELEASE; echo "${PREV:-}" > RELEASE.
 bash release/infra/scripts/record-status.sh deploy "{\"result\":\"ok\",\"tag\":\"$TAG\",\"at\":\"$(date -u +%FT%TZ)\"}" || true
 bash release/infra/scripts/record-status.sh containers || true
 finish_logout
-say "RESULT: DEPLOYED $TAG (load15 before=$PRE_LOAD15, load5 now=$(cut -d' ' -f2 /proc/loadavg))"
+say "RESULT: DEPLOYED $TAG (load15 before=${PRE_LOAD15:-n/a}, load5 now=$(cut -d' ' -f2 /proc/loadavg))"

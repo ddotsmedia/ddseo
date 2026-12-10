@@ -14,7 +14,7 @@ echo "free_disk_gb=$free_gb"
 cpus=$(nproc); load=$(cut -d' ' -f1 /proc/loadavg)
 limit=${MAX_LOAD:-$cpus}
 echo "load1=$load cpus=$cpus"
-awk -v l="$load" -v m="$limit" 'BEGIN{exit !(l<=m)}' || { echo "ABORT: load $load > $limit"; exit 1; }
+[ -n "${SKIP_LOAD_GUARD:-}" ] && echo "load guard skipped (rollback)" || awk -v l="$load" -v m="$limit" 'BEGIN{exit !(l<=m)}' || { echo "ABORT: load $load > $limit"; exit 1; }
 
 # Ports 3040/3041 must be free or held by our own ddseo containers.
 for p in 3040 3041; do

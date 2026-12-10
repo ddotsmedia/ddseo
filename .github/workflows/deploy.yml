@@ -105,7 +105,7 @@ jobs:
           set -uo pipefail
           echo "Navigation smoke FAILED on $TAG: rolling DDSEO back to ${PREV:-none}"
           if [ -n "$PREV" ] && [ "$PREV" != "$TAG" ]; then
-            printf '%s\n%s\n\n' "$GH_ACTOR" "$GH_TOKEN" | ssh vps "deploy $PREV" && echo "RESULT: rolled back to $PREV; run FAILED (smoke)"
+            printf '%s\n%s\n\nrollback\n' "$GH_ACTOR" "$GH_TOKEN" | ssh vps "deploy $PREV" && echo "RESULT: rolled back to $PREV; run FAILED (smoke)"
           else
             echo "no previous tag to return to; the live site stays on $TAG, fix forward"
           fi
