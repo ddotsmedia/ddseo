@@ -5,6 +5,7 @@ import { randomUUID } from "node:crypto";
 import { startFixtureSite } from "@ddseo/crawler/testing";
 import { FREE_LIMITS, GROWTH_LIMITS } from "@ddseo/shared";
 import { createApp } from "./app.js";
+import type { QueueAdmin } from "./admin-queues.js";
 import { analyseInstant } from "./instant-check.js";
 import { RateLimiter } from "./ratelimit.js";
 
@@ -53,6 +54,8 @@ d("api: easy public site + easy admin (plan 2Y)", () => {
   const sent: { to: string; kind: string; subject: string; body: string }[] = [];
   const noQ = { async enqueue() {} };
   const limiter = new RateLimiter();
+  /** In-memory queue admin: the real one opens Redis connections that close noisily when the app shuts down. */
+  const queueAdmin: QueueAdmin = { async counts() { return { waiting: 0, active: 0, delayed: 0, failed: 0, completed: 0, paused: false }; }, async pause() {}, async resume() {}, async failed() { return []; }, async retry() { return false; }, async remove() { return false; }, async redisInfo() { return {}; } };
   const mk = async (email: string) => {
     const res = await http.post("/api/auth/sign-up/email").set("Origin", ORIGIN).send({ email, password: "correct-horse-battery", name: "Pat Example" });
     return { cookie: (res.headers["set-cookie"] as unknown as string[]).map((c) => c.split(";")[0]).join("; "), id: res.body.user.id as string, email };
@@ -62,7 +65,7 @@ d("api: easy public site + easy admin (plan 2Y)", () => {
 
   beforeAll(async () => {
     site = await startFixtureSite();
-    app = await createApp(pool, { queue: noQ, collectQueue: noQ, rankQueue: noQ, aiQueue: noQ, publicDeps: { guard: { allowLoopbackForTesting: true }, perHostIntervalMs: 0, limiter, send: async (m) => { sent.push(m); return true; }, turnstile: async () => true } });
+    app = await createApp(pool, { queue: noQ, collectQueue: noQ, rankQueue: noQ, aiQueue: noQ, taskQueue: noQ as never, queueAdmin, publicDeps: { guard: { allowLoopbackForTesting: true }, perHostIntervalMs: 0, limiter, send: async (m) => { sent.push(m); return true; }, turnstile: async () => true } });
     await app.init(); http = request(app.getHttpServer());
     admin = await mk(`adm-${randomUUID()}@test.local`); plain = await mk(`plain-${randomUUID()}@test.local`); member = await mk(`mem-${randomUUID()}@acme-test.com`);
     await pool.query("INSERT INTO admins (email) VALUES ($1) ON CONFLICT DO NOTHING", [admin.email]);
@@ -82,7 +85,7 @@ d("api: easy public site + easy admin (plan 2Y)", () => {
     for (let i = 0; i < 11; i++) await http.post("/api/public/instant-check").send({ url: site.origin });
     const blocked = await http.post("/api/public/instant-check").send({ url: site.origin });
     expect(blocked.status).toBe(429); expect(blocked.body.code).toBe("rate_limited");
-    const strict = await createApp(pool, { queue: noQ, collectQueue: noQ, rankQueue: noQ, aiQueue: noQ, publicDeps: { limiter: new RateLimiter(), perHostIntervalMs: 0 } });
+    const strict = await createApp(pool, { queue: noQ, collectQueue: noQ, rankQueue: noQ, aiQueue: noQ, taskQueue: noQ as never, queueAdmin, publicDeps: { limiter: new RateLimiter(), perHostIntervalMs: 0 } });
     await strict.init();
     expect((await request(strict.getHttpServer()).post("/api/public/instant-check").send({ url: "http://169.254.169.254/" })).status).toBe(400);
     await strict.close();
