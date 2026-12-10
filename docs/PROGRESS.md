@@ -69,3 +69,4 @@
 - 2026-12-10 deployed 02d9d84 (account settings), admin name set to DDSEO Admin, no demo rows in prod; load watch settled
 - 2026-12-10 GitHub Actions deploy channel (ddseo-deploy user, forced command, auto-rollback), footer version string
 - 2026-12-10 Admin panel (plan §2U) built: migration 0030 (admins, admin_audit_log, admin_settings, provider_spend_daily, workspace_overrides, directory index tables, users.disabled_at, licence_requests decision columns); API admin module (dashboard, users, workspaces + view-as, licences extras, requests approve/reject, projects, queues, providers kill switch/caps, system, emails, settings/flags, admins, audit + CSV); admin web section en/ar with 2FA enrol + sign-in step, password reset pages, banner; tests in admin.test.ts (18) + smoke.
+- 2026-12-10 Rollback drill via Actions (run 48591308392): forced postcheck failure -> auto-rollback to 7b0bf2c verified, 66 other sites unchanged; procedure in DEPLOY.md (c2).
