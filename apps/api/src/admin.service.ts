@@ -59,8 +59,11 @@ export async function getSetting<K extends SettingKey>(pool: Q, key: K): Promise
 }
 
 /** Workspaces from the directory (no tenant content), newest first; per-workspace statistics cover at most ADMIN_MAX_ORGS (default 300) so the panel stays fast. */
+/** SQL: the user row (alias a) is not an internal account (e.g. the post-deploy smoke user). Internal accounts never count in admin stats or lists. */
+export const NOT_INTERNAL = (a: string) => `NOT EXISTS (SELECT 1 FROM internal_accounts ia WHERE ia.email = lower(${a}.email))`;
+
 export async function listOrgs(pool: Q): Promise<{ org_id: string; name: string; is_demo: boolean; created_at: Date }[]> {
-  return (await pool.query("SELECT org_id, name, is_demo, created_at FROM admin_org_index ORDER BY created_at DESC LIMIT $1", [Number(process.env.ADMIN_MAX_ORGS) || 300])).rows;
+  return (await pool.query("SELECT org_id, name, is_demo, created_at FROM admin_org_index WHERE NOT EXISTS (SELECT 1 FROM admin_member_index m JOIN users u ON u.id = m.user_id JOIN internal_accounts ia ON ia.email = lower(u.email) WHERE m.org_id = admin_org_index.org_id) ORDER BY created_at DESC LIMIT $1", [Number(process.env.ADMIN_MAX_ORGS) || 300])).rows;
 }
 
 /** Visits each workspace in its own RLS context (the runtime role never sees two at once). Failures in one org are skipped. */

@@ -74,4 +74,35 @@ d("api: account settings (email + password, current password required)", () => {
     expect((await http.post("/api/account/email").set(as(a)).send({ currentPassword: PW, newEmail: newAdminEmail })).status).toBe(201);
     expect((await http.get("/api/admin/licences").set(as(a))).status).toBe(200);
   });
+
+  it("delete my account: needs current password + DELETE, works without any workspace, removes sessions and sign-in", async () => {
+    const email = `del-${randomUUID()}@test.local`;
+    const u = await mk(email);
+    expect((await http.post("/api/account/delete").set(as(u)).send({ currentPassword: PW })).status).toBe(400);                         // no confirm
+    expect((await http.post("/api/account/delete").set(as(u)).send({ currentPassword: "wrong-password-1", confirm: "DELETE" })).status).toBe(403);
+    expect((await http.post("/api/account/delete").send({ currentPassword: PW, confirm: "DELETE" })).status).toBe(401);                   // signed out
+    const ok = await http.post("/api/account/delete").set(as(u)).send({ currentPassword: PW, confirm: "DELETE" });
+    expect(ok.status).toBe(200);
+    expect(ok.body).toMatchObject({ ok: true, removed: true });
+    expect((await pool.query("SELECT 1 FROM users WHERE id = $1", [u.id])).rowCount).toBe(0);
+    expect((await pool.query('SELECT 1 FROM session WHERE "userId" = $1', [u.id])).rowCount).toBe(0);
+    expect((await http.post("/api/auth/sign-in/email").set("Origin", ORIGIN).send({ email, password: PW })).status).not.toBe(200);
+  });
+
+  it("delete my account: a user with workspace history is anonymised, memberships go, the workspace stays, other users cannot delete you", async () => {
+    const owner = await mk(`own-${randomUUID()}@test.local`);
+    const other = await mk(`oth-${randomUUID()}@test.local`);
+    const org = (await http.post("/api/orgs").set(as(owner)).send({ name: "Del Org" })).body.id as string;
+    await pool.query("INSERT INTO licences (key_hash, key_hint, batch, status, redeemed_by, redeemed_org, duration_days) VALUES ($1,'dele','t','redeemed',$2,$3,90)", [randomUUID(), owner.id, org]);
+    // another user's delete never touches this user (it acts on the caller only)
+    expect((await http.post("/api/account/delete").set(as(other)).send({ currentPassword: PW, confirm: "DELETE" })).body.ok).toBe(true);
+    expect((await pool.query("SELECT 1 FROM users WHERE id = $1", [owner.id])).rowCount).toBe(1);
+    const r = await http.post("/api/account/delete").set(as(owner)).send({ currentPassword: PW, confirm: "DELETE" });
+    expect(r.body).toMatchObject({ ok: true, removed: false });
+    const row = (await pool.query("SELECT email, disabled_at FROM users WHERE id = $1", [owner.id])).rows[0];
+    expect(row.email).toMatch(/@deleted.invalid$/);
+    expect(row.disabled_at).not.toBeNull();
+    expect((await pool.query("SELECT 1 FROM admin_member_index WHERE user_id = $1", [owner.id])).rowCount).toBe(0);
+    expect((await pool.query("SELECT 1 FROM admin_org_index WHERE org_id = $1", [org])).rowCount).toBe(1);
+  });
 });

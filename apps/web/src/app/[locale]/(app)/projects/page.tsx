@@ -1,5 +1,5 @@
 import { getTranslations, setRequestLocale } from "next-intl/server";
-import { apiGet, resolveCtx, type Project } from "@/lib/api";
+import { getProjects, resolveCtx } from "@/lib/api";
 import { SampleBadge } from "@/components/sample-badge";
 import Link from "next/link";
 import { ProjectForm } from "./project-form";
@@ -11,7 +11,7 @@ export default async function Projects({ params }: { params: Promise<{ locale: s
   const t = await getTranslations("projectsUi");
   const { org } = await resolveCtx();
   if (!org) return <p className="text-[var(--muted)]">{t("empty")}</p>;
-  const res = await apiGet<Project[]>("/api/projects", org);
+  const res = await getProjects(org);
   const list = res.ok ? res.data : [];
   return (
     <section>

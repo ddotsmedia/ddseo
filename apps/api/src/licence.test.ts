@@ -73,6 +73,27 @@ d("api: licence keys (admin, redeem, expiry = read-only)", () => {
     expect(st).toMatchObject({ state: "active", daysLeft: 90 });
   });
 
+  it("no-workspace account: redeem with a workspace name creates the org only for a valid key (no empty org for a bad key)", async () => {
+    const fresh = await mk(`nows-${randomUUID()}@acme-test.com`);
+    expect((await http.get("/api/orgs").set(as(fresh))).body).toEqual([]);
+    const bad = await http.post("/api/licences/redeem").set(as(fresh)).send({ key: "DDSEO-AAAA-BBBB-DDDD", orgName: "Nope" });
+    expect(bad.status).toBe(400);
+    expect((await http.get("/api/orgs").set(as(fresh))).body).toEqual([]);            // still no workspace
+    const bound = (await http.post("/api/admin/licences").set(as(admin)).send({ count: 1, email: "someone@else.com" })).body.keys[0];
+    expect((await http.post("/api/licences/redeem").set(as(fresh)).send({ key: bound, orgName: "Nope" })).status).toBe(400);
+    expect((await http.get("/api/orgs").set(as(fresh))).body).toEqual([]);
+    expect((await http.post("/api/licences/redeem").set(as(fresh)).send({ key: "DDSEO-AAAA-BBBB-DDDD", orgName: "  " })).status).toBe(400);
+    const key = (await http.post("/api/admin/licences").set(as(admin)).send({ count: 1 })).body.keys[0];
+    const ok = await http.post("/api/licences/redeem").set(as(fresh)).send({ key, orgName: "Fresh Co" });
+    expect(ok.status).toBe(201);
+    const orgs = (await http.get("/api/orgs").set(as(fresh))).body;
+    expect(orgs).toHaveLength(1);
+    expect(orgs[0]).toMatchObject({ name: "Fresh Co", role: "owner" });
+    expect((await http.get("/api/licence").set(as(fresh, orgs[0].id))).body.state).toBe("active");
+    // negative: another user cannot see or use that workspace
+    expect((await http.get("/api/licence").set(as(other, orgs[0].id))).status).toBe(403);
+  });
+
   it("an expired licence makes the workspace read-only; renewal request and admin extend restore it", async () => {
     expect((await http.post("/api/projects").set(as(U, org)).send({ name: "ok", rootUrl: "https://lic-ok.test/" })).status).toBe(201);
     await pool.query("UPDATE licences SET expires_at = now() - interval '1 day' WHERE redeemed_org = $1", [org]);

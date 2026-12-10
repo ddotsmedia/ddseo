@@ -335,6 +335,33 @@ d("api: admin panel", () => {
     expect(Object.keys(dash.cards)).toEqual(expect.arrayContaining(["providerSpendTodayUsd", "providerSpendMonthUsd", "errorRate7d", "requestsPending", "expiring14d"]));
   });
 
+  it("internal accounts (smoke user) are excluded from stats, user list, workspaces and redemption history", async () => {
+    const { clearAdminCache } = await import("./admin.service.js");
+    const email = `smoke-${randomUUID()}@test.local`;
+    const owner = new pg.Pool({ connectionString: process.env.DB_OWNER_URL });   // the runtime role can only read internal_accounts
+    await owner.query("INSERT INTO internal_accounts (email, note) VALUES ($1, 'test') ON CONFLICT DO NOTHING", [email]);
+    try {
+      clearAdminCache();
+      const before = (await http.get("/api/admin/dashboard").set(as(admin))).body.cards.signups30d;
+      const wsBefore = (await http.get("/api/admin/workspaces").set(as(admin))).body.length;
+      const sm = await mk(email);
+      const smOrg = (await http.post("/api/orgs").set(as(sm)).send({ name: "Smoke Internal Org" })).body.id as string;
+      clearAdminCache();
+      const dash = (await http.get("/api/admin/dashboard").set(as(admin))).body;
+      expect(dash.cards.signups30d).toBe(before);
+      expect(dash.tables.latestSignups.map((u: { email: string }) => u.email)).not.toContain(email);
+      expect((await http.get(`/api/admin/users?q=${encodeURIComponent(email)}`).set(as(admin))).body).toHaveLength(0);
+      const ws = (await http.get("/api/admin/workspaces").set(as(admin))).body;
+      expect(ws).toHaveLength(wsBefore);
+      expect(ws.map((w: { orgId: string }) => w.orgId)).not.toContain(smOrg);
+      // a normal user is still counted (negative control)
+      const normal = await mk(`normal-${randomUUID()}@test.local`);
+      clearAdminCache();
+      expect((await http.get("/api/admin/dashboard").set(as(admin))).body.cards.signups30d).toBe(before + 1);
+      expect((await http.get(`/api/admin/users?q=${encodeURIComponent(normal.email)}`).set(as(admin))).body).toHaveLength(1);
+    } finally { await owner.query("DELETE FROM internal_accounts WHERE email = $1", [email]); await owner.end(); }
+  });
+
   it("settings: typed values, banner is public, the flags are enforced, every change audited", async () => {
     expect((await http.put("/api/admin/settings").set(as(admin)).send({ key: "nope", value: true })).status).toBe(400);
     expect((await http.put("/api/admin/settings").set(as(admin)).send({ key: "maintenance", value: "yes" })).status).toBe(400);

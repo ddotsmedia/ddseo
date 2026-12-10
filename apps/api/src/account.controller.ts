@@ -1,5 +1,6 @@
-import { BadRequestException, Body, Controller, ForbiddenException, Get, Inject, Post, UseGuards, ConflictException } from "@nestjs/common";
+import { BadRequestException, Body, Controller, ForbiddenException, Get, HttpCode, Inject, Post, UseGuards, ConflictException } from "@nestjs/common";
 import { isAdminEmail } from "./admin.service.js";
+import { withTenant } from "@ddseo/db";
 import type pg from "pg";
 import { AUTH, AuthGuard, PG_POOL, UserId } from "./tenant.js";
 import type { Auth } from "./auth.js";
@@ -50,5 +51,37 @@ export class AccountController {
     const hash = await ctx.password.hash(next);
     await this.pool.query(`UPDATE account SET password = $1, "updatedAt" = now() WHERE id = $2`, [hash, accountRowId]);
     return { ok: true };
+  }
+
+  /**
+   * "Delete my account": current password required, no workspace needed. Removes memberships, sessions, credentials and the user row.
+   * Workspaces stay (support can reassign them). If other records still reference the user (licences, audit authorship) the row is
+   * anonymised and disabled instead of removed: the sign-in, name and email are gone either way.
+   */
+  @Post("delete")
+  @HttpCode(200)
+  async remove(@UserId() userId: string, @Body() body: { currentPassword?: string; confirm?: string }) {
+    if (body?.confirm !== "DELETE") throw new BadRequestException("confirm must be DELETE");
+    await this.verify(userId, body.currentPassword);
+    const orgs = (await this.pool.query("SELECT org_id FROM admin_member_index WHERE user_id = $1", [userId])).rows as { org_id: string }[];
+    for (const o of orgs) await withTenant(o.org_id, (db) => db.query("DELETE FROM memberships WHERE user_id = $1", [userId]), this.pool);
+    const c = await this.pool.connect();
+    let removed = true;
+    try {
+      await c.query("BEGIN");
+      await c.query('DELETE FROM session WHERE "userId" = $1', [userId]);
+      await c.query('DELETE FROM account WHERE "userId" = $1', [userId]);
+      await c.query('DELETE FROM "twoFactor" WHERE "userId" = $1', [userId]);
+      await c.query("SAVEPOINT del");
+      try { await c.query("DELETE FROM users WHERE id = $1", [userId]); }
+      catch (e) {
+        if ((e as { code?: string }).code !== "23503") throw e;
+        removed = false;
+        await c.query("ROLLBACK TO SAVEPOINT del");
+        await c.query(`UPDATE users SET email = 'deleted-' || id || '@deleted.invalid', name = NULL, disabled_at = now(), "updatedAt" = now() WHERE id = $1`, [userId]);
+      }
+      await c.query("COMMIT");
+    } catch (e) { await c.query("ROLLBACK").catch(() => {}); throw e; } finally { c.release(); }
+    return { ok: true, removed };
   }
 }

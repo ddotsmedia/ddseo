@@ -1,17 +1,21 @@
-import type { ReactNode } from "react";
+import { Suspense, type ReactNode } from "react";
 import Link from "next/link";
 import { getTranslations } from "next-intl/server";
 import { MODULES } from "@/lib/modules";
 import { apiGet, getProjects, resolveCtx } from "@/lib/api";
+import { DeleteAccount, WorkspaceRedeem } from "./no-workspace";
 import { SiteBanner } from "./site-banner";
 import { LocaleToggle, ProjectSwitcher, UserMenu } from "./shell-client";
 
 export async function Shell({ locale, children }: { locale: string; children: ReactNode }) {
   const t = await getTranslations();
-  const { org, project } = await resolveCtx();
-  const projects = org ? await getProjects(org) : null;
-  const adminStatus = await apiGet<{ admin: boolean }>("/api/account/status");
+  // Independent calls run together; each has an 8 s cap (apiGet), so a hung API degrades instead of freezing the page.
+  const [ctx, adminStatus] = await Promise.all([resolveCtx(), apiGet<{ admin: boolean }>("/api/account/status")]);
+  const { org, project, noWorkspace } = ctx;
+  const projects = org ? await getProjects(org) : null; // already fetched (and memoised) by resolveCtx
   const isAdmin = adminStatus.ok && adminStatus.data.admin;
+  const degraded = !org && !noWorkspace; // orgs call failed or timed out: say so instead of showing dead-looking empty pages
+  if (noWorkspace && !isAdmin) return <NoWorkspaceScreen locale={locale} t={t} />;
   const L = (p: string) => `/${locale}${p === "/" ? "" : p}`;
   const item = "block rounded-lg px-3 py-2 text-sm hover:bg-slate-100";
   const nav = (
@@ -53,7 +57,7 @@ export async function Shell({ locale, children }: { locale: string; children: Re
         {nav}
       </aside>
       <div className="min-w-0 flex-1">
-        <SiteBanner locale={locale} />
+        <Suspense fallback={null}><SiteBanner locale={locale} /></Suspense>
         <header className="sticky top-0 z-20 flex items-center gap-3 border-b border-[var(--border)] bg-[var(--surface)] px-4 py-2.5 md:px-6">
           <details className="relative md:hidden">
             <summary className="btn btn-ghost cursor-pointer list-none" aria-label={t("shell.menu")}>☰</summary>
@@ -61,7 +65,7 @@ export async function Shell({ locale, children }: { locale: string; children: Re
           </details>
           {org && projects?.ok && projects.data.length > 0
             ? <ProjectSwitcher org={org} current={project} projects={projects.data} label={t("shell.project")} />
-            : <span className="text-sm text-[var(--muted)]">{t("shell.noProjects")}</span>}
+            : <span className="text-sm text-[var(--muted)]">{degraded ? t("stateUi.apiSlow") : t("shell.noProjects")}</span>}
           <div className="ms-auto flex items-center gap-2">
             <LocaleToggle locale={locale} label={t("shell.language")} />
             <UserMenu locale={locale} label={t("shell.user")} signOut={t("shell.signOut")} />
@@ -69,6 +73,27 @@ export async function Shell({ locale, children }: { locale: string; children: Re
         </header>
         <main className="w-full min-w-0 max-w-[1280px] px-4 py-6 md:px-6">{children}</main>
       </div>
+    </div>
+  );
+}
+
+/** A signed-in account without a workspace: one clear screen, no sidebar links that would lead nowhere. */
+async function NoWorkspaceScreen({ locale, t }: { locale: string; t: Awaited<ReturnType<typeof getTranslations>> }) {
+  return (
+    <div className="min-h-screen">
+      <header className="flex items-center gap-3 border-b border-[var(--border)] bg-[var(--surface)] px-4 py-2.5 md:px-6">
+        <span className="text-lg font-semibold">DDSEO</span>
+        <div className="ms-auto flex items-center gap-2">
+          <LocaleToggle locale={locale} label={t("shell.language")} />
+          <UserMenu locale={locale} label={t("shell.user")} signOut={t("shell.signOut")} />
+        </div>
+      </header>
+      <main className="mx-auto max-w-xl px-4 py-10" data-testid="no-workspace">
+        <h1 className="text-2xl font-semibold">{t("workspaceUi.title")}</h1>
+        <p className="mb-5 mt-2 text-[var(--muted)]">{t("workspaceUi.body")}</p>
+        <WorkspaceRedeem locale={locale} />
+        <DeleteAccount locale={locale} />
+      </main>
     </div>
   );
 }

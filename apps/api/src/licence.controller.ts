@@ -1,7 +1,7 @@
 import { BadRequestException, Body, Controller, ForbiddenException, Get, Inject, NotFoundException, Param, ParseUUIDPipe, Post, Query, Req, UseGuards } from "@nestjs/common";
 import { AdminGuard } from "./admin.guard.js";
 import { audit, toCsv } from "./admin.service.js";
-import { withTenant } from "@ddseo/db";
+import { createOrganisation, withTenant } from "@ddseo/db";
 import { LICENCE_DAYS, LICENCE_LIMITS, generateLicenceKey, hashLicenceKey, licenceState, normalizeLicenceKey } from "@ddseo/shared";
 import type pg from "pg";
 import { sendDueReminders, sendRedeemedEmail } from "./reminders.js";
@@ -76,8 +76,21 @@ export class LicenceController {
   /** The signed-in user redeems a key for an organisation they own. Bound email/domain must match. One licence per org; a key works once. */
   @Post("licences/redeem")
   @UseGuards(AuthGuard)
-  async redeem(@UserId() userId: string, @Body() body: { key?: string; orgId?: string }) {
+  async redeem(@UserId() userId: string, @Body() body: { key?: string; orgId?: string; orgName?: string }) {
     const key = normalizeLicenceKey(body?.key ?? "");
+    // No-workspace account: create its first workspace, but only once the key is known to be usable (no empty orgs left behind by typos).
+    if (key && !body?.orgId && typeof body?.orgName === "string") {
+      const name = body.orgName.trim();
+      if (!name || name.length > 120) throw new BadRequestException("workspace name required (max 120 chars)");
+      const l = (await this.pool.query("SELECT status, bound_email, bound_domain FROM licences WHERE key_hash = $1", [hashLicenceKey(key, pepper())])).rows[0];
+      const em = ((await this.pool.query("SELECT email FROM users WHERE id = $1", [userId])).rows[0]?.email as string).toLowerCase();
+      if (!l || l.status !== "unused") throw new BadRequestException("This licence key is not valid.");
+      if (l.bound_email && l.bound_email !== em) throw new BadRequestException("This licence key is reserved for another email address.");
+      if (l.bound_domain && l.bound_domain !== em.split("@")[1]) throw new BadRequestException("This licence key is reserved for another company domain.");
+      const id = await createOrganisation(name, {}, this.pool);
+      await withTenant(id, (db) => db.query("INSERT INTO memberships (org_id, user_id, role) VALUES ($1,$2,'owner')", [id, userId]), this.pool);
+      body = { key: body.key, orgId: id };
+    }
     if (!key || !body?.orgId || !/^[0-9a-f-]{36}$/i.test(body.orgId)) throw new BadRequestException("a valid licence key and orgId are required");
     const m = await withTenant(body.orgId, async (db) => (await db.query("SELECT m.role, o.name FROM memberships m JOIN organisations o ON o.id = m.org_id WHERE m.org_id = $1 AND m.user_id = $2", [body.orgId, userId])).rows[0], this.pool);
     const role = m?.role;

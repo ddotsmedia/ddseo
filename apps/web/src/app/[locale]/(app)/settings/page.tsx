@@ -2,6 +2,7 @@ import { getTranslations, setRequestLocale } from "next-intl/server";
 import { StatusChip } from "@/components/chips";
 import { AccountForms } from "./account-forms";
 import { TwoFactor } from "./two-factor";
+import { DeleteAccount } from "@/components/no-workspace";
 
 const ITEMS = [
   ["google", "googleNeeds"], ["ga4", "ga4Needs"], ["bing", "bingNeeds"], ["psi", "psiNeeds"], ["resend", "resendNeeds"], ["r2", "r2Needs"],
@@ -28,6 +29,7 @@ export default async function Settings({ params }: { params: Promise<{ locale: s
       </ul>
       <AccountForms />
       <TwoFactor />
+      <DeleteAccount locale={locale} />
     </section>
   );
 }

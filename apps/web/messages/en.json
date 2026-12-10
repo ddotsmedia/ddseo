@@ -456,5 +456,34 @@
     "wrong": "Current password is wrong.",
     "invalid": "Check the values and try again.",
     "taken": "That email is already in use."
+  },
+  "workspaceUi": {
+    "title": "Redeem your licence key",
+    "body": "This account has no workspace yet. Enter your licence key to create your workspace and start using DDSEO.",
+    "name": "Workspace name",
+    "key": "Licence key",
+    "btn": "Create workspace and redeem",
+    "noKey": "No key yet?",
+    "request": "Request a free licence key",
+    "signedInAs": "Signed in as",
+    "failed": "Could not redeem the key.",
+    "orgMissing": "Enter a workspace name."
+  },
+  "stateUi": {
+    "loading": "Loading...",
+    "errorTitle": "This page could not load",
+    "errorBody": "Something went wrong or the service is slow. Your data is safe. Try again.",
+    "retry": "Try again",
+    "apiSlow": "Some data could not be loaded. The service may be slow; try again shortly."
+  },
+  "deleteAccountUi": {
+    "title": "Delete my account",
+    "warn": "This permanently deletes your sign-in, sessions and personal profile. Workspaces you own stay in place and can be reassigned by DDSEO support. This cannot be undone.",
+    "password": "Current password",
+    "confirm": "Type DELETE to confirm",
+    "btn": "Delete my account",
+    "done": "Your account was deleted.",
+    "failed": "Could not delete the account. Check your password.",
+    "ownerNote": "You are the only owner of a workspace: it is kept, but nobody else can sign in to it until support reassigns it."
   }
 }

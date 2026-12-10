@@ -5,7 +5,7 @@ import { LICENCE_DAYS, LICENCE_LIMITS, generateLicenceKey, hashLicenceKey, licen
 import type pg from "pg";
 import { AdminGuard, Adm } from "./admin.guard.js";
 import { ADMIN_QUEUE_NAMES, QUEUE_ADMIN, type QueueAdmin } from "./admin-queues.js";
-import { PROVIDERS, SETTING_DEFAULTS, addAdmin, audit, cached, clearAdminCache, eachOrg, getSettings, isAdminEmail, listOrgs, removeAdmin, toCsv, LastAdminError, type AdminCtx } from "./admin.service.js";
+import { PROVIDERS, SETTING_DEFAULTS, addAdmin, audit, cached, clearAdminCache, eachOrg, getSettings, isAdminEmail, listOrgs, NOT_INTERNAL, removeAdmin, toCsv, LastAdminError, type AdminCtx } from "./admin.service.js";
 import type { Auth } from "./auth.js";
 import { sendMail } from "./mail.js";
 import { CRAWL_QUEUE, type CrawlQueue } from "./queue.js";
@@ -64,11 +64,11 @@ export class AdminController {
     const caps = (await this.pool.query("SELECT value FROM admin_settings WHERE key LIKE 'provider_cap:%'")).rows;
     return {
       cards: {
-        signupsToday: await n("SELECT count(*) AS n FROM users WHERE created_at >= date_trunc('day', now())"),
-        signups7d: await n("SELECT count(*) AS n FROM users WHERE created_at >= now() - interval '7 days'"),
-        signups30d: await n("SELECT count(*) AS n FROM users WHERE created_at >= now() - interval '30 days'"),
-        activeLicences: await n("SELECT count(*) AS n FROM licences WHERE status = 'redeemed' AND NOT suspended AND expires_at > now()"),
-        expiring14d: await n("SELECT count(*) AS n FROM licences WHERE status = 'redeemed' AND NOT suspended AND expires_at > now() AND expires_at < now() + interval '14 days'"),
+        signupsToday: await n(`SELECT count(*) AS n FROM users u WHERE created_at >= date_trunc('day', now()) AND ${NOT_INTERNAL("u")}`),
+        signups7d: await n(`SELECT count(*) AS n FROM users u WHERE created_at >= now() - interval '7 days' AND ${NOT_INTERNAL("u")}`),
+        signups30d: await n(`SELECT count(*) AS n FROM users u WHERE created_at >= now() - interval '30 days' AND ${NOT_INTERNAL("u")}`),
+        activeLicences: await n("SELECT count(*) AS n FROM licences WHERE status = 'redeemed' AND NOT suspended AND expires_at > now() AND NOT EXISTS (SELECT 1 FROM users ru JOIN internal_accounts ia ON ia.email = lower(ru.email) WHERE ru.id = licences.redeemed_by)"),
+        expiring14d: await n("SELECT count(*) AS n FROM licences WHERE status = 'redeemed' AND NOT suspended AND expires_at > now() AND expires_at < now() + interval '14 days' AND NOT EXISTS (SELECT 1 FROM users ru JOIN internal_accounts ia ON ia.email = lower(ru.email) WHERE ru.id = licences.redeemed_by)"),
         requestsPending: await n("SELECT count(*) AS n FROM licence_requests WHERE verified_at IS NOT NULL AND licence_id IS NULL AND decided_at IS NULL"),
         activeWorkspaces: orgs.filter((o) => o.data.crawls.length > 0 || o.data.rank24h > 0 || o.data.ai24h > 0).length,
         crawlsToday: sumDay((c) => c.n, today, today),
@@ -82,13 +82,13 @@ export class AdminController {
         errorRate7d: crawlsWeek ? Math.round((failedWeek / crawlsWeek) * 1000) / 10 : null,   // % of crawls in the last 7 days that failed; null = no crawls
       },
       charts: {
-        signups: series((await this.pool.query("SELECT created_at::date AS d, count(*)::int AS n FROM users WHERE created_at > now() - interval '30 days' GROUP BY 1")).rows),
-        redemptions: series((await this.pool.query("SELECT redeemed_at::date AS d, count(*)::int AS n FROM licences WHERE redeemed_at > now() - interval '30 days' GROUP BY 1")).rows),
+        signups: series((await this.pool.query(`SELECT created_at::date AS d, count(*)::int AS n FROM users u WHERE created_at > now() - interval '30 days' AND ${NOT_INTERNAL("u")} GROUP BY 1`)).rows),
+        redemptions: series((await this.pool.query("SELECT redeemed_at::date AS d, count(*)::int AS n FROM licences WHERE redeemed_at > now() - interval '30 days' AND NOT EXISTS (SELECT 1 FROM users ru JOIN internal_accounts ia ON ia.email = lower(ru.email) WHERE ru.id = licences.redeemed_by) GROUP BY 1")).rows),
         crawls: lastDays(DAYS).map((day) => ({ day, n: sumDay((c) => c.n, day, day) })),
         spend: lastDays(DAYS).map((day) => ({ day, byProvider: Object.fromEntries(spendRows.filter((r) => dayKey(r.day) === day).map((r) => [r.provider, r.usd])) })),
       },
       tables: {
-        latestSignups: (await this.pool.query(`SELECT id, email, created_at, "emailVerified" AS verified FROM users ORDER BY created_at DESC LIMIT 10`)).rows,
+        latestSignups: (await this.pool.query(`SELECT id, email, created_at, "emailVerified" AS verified FROM users u WHERE ${NOT_INTERNAL("u")} ORDER BY created_at DESC LIMIT 10`)).rows,
         failedJobs: orgs.flatMap((o) => o.data.failedRuns.map((r) => ({ workspace: o.name, orgId: o.org_id, runId: r.id, reason: r.failure_reason, at: r.created_at }))).sort((a, b) => +new Date(b.at) - +new Date(a.at)).slice(0, 10),
         topWorkspacesBySpend: orgs.map((o) => ({ orgId: o.org_id, name: o.name, spendUsd: o.data.spendMonth })).filter((o) => o.spendUsd > 0).sort((a, b) => b.spendUsd - a.spendUsd).slice(0, 10),
       },
@@ -103,7 +103,7 @@ export class AdminController {
               (SELECT max(s."createdAt") FROM session s WHERE s."userId" = u.id) AS last_sign_in,
               (SELECT count(*)::int FROM admin_member_index m WHERE m.user_id = u.id) AS workspaces,
               EXISTS (SELECT 1 FROM admins a WHERE a.email = lower(u.email)) AS is_admin
-         FROM users u WHERE ($1::text IS NULL OR u.email ILIKE $1 OR u.name ILIKE $1)
+         FROM users u WHERE ${NOT_INTERNAL("u")} AND ($1::text IS NULL OR u.email ILIKE $1 OR u.name ILIKE $1)
           AND ($2::text IS NULL OR ($2 = 'disabled' AND u.disabled_at IS NOT NULL) OR ($2 = 'unverified' AND NOT u."emailVerified") OR ($2 = 'no2fa' AND NOT u."twoFactorEnabled"))
         ORDER BY u.created_at DESC LIMIT 500`, [like(q), filter ?? null])).rows;
   }
@@ -286,7 +286,7 @@ export class AdminController {
   async batches() { return (await this.pool.query("SELECT batch, count(*)::int AS total, count(*) FILTER (WHERE status = 'redeemed')::int AS redeemed, min(created_at) AS created_at FROM licences GROUP BY batch ORDER BY min(created_at) DESC LIMIT 200")).rows; }
 
   @Get("licences/history")
-  async history() { return (await this.pool.query("SELECT l.id, l.key_hint, l.batch, l.redeemed_at, l.expires_at, l.org_name, l.redeemed_org, u.email AS redeemed_by FROM licences l LEFT JOIN users u ON u.id = l.redeemed_by WHERE l.redeemed_at IS NOT NULL ORDER BY l.redeemed_at DESC LIMIT 500")).rows; }
+  async history() { return (await this.pool.query(`SELECT l.id, l.key_hint, l.batch, l.redeemed_at, l.expires_at, l.org_name, l.redeemed_org, u.email AS redeemed_by FROM licences l LEFT JOIN users u ON u.id = l.redeemed_by WHERE l.redeemed_at IS NOT NULL AND (u.id IS NULL OR ${NOT_INTERNAL("u")}) ORDER BY l.redeemed_at DESC LIMIT 500`)).rows; }
 
   @Post("licences/:id/bind") @HttpCode(200)
   async bind(@Adm() a: AdminCtx, @Param("id", ParseUUIDPipe) id: string, @Body() body: { email?: string; domain?: string }) {
