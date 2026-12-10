@@ -6,6 +6,8 @@ import { SeverityChip, StatusChip } from "@/components/chips";
 import { CrawlButton } from "./crawl-button";
 import { Suggestions } from "./suggestions";
 
+type Q3 = { citedByAi: { citationRate: number | null; answers: number | null }; contentMatchesIntent: { ctaMissingPages: number | null; contactRouteMissingPages: number | null; bofuGaps: number | null }; proofWeShow: { pages: number | null; data: number | null; examples: number | null; authors: number | null } };
+
 type Overview = {
   crawlable: boolean;
   analytics: { aiSources: { source: string; sessions: number; keyEvents: number; conversionRate: number | null }[] } | null;
@@ -29,6 +31,7 @@ export default async function Overview({ params }: { params: Promise<{ locale: s
   const at = await getTranslations("ai");
   const { org, project } = await resolveCtx();
   if (!org || !project) return <p className="text-[var(--muted)]">{t("body")}</p>;
+  const q3res = await apiGet<Q3>(`/api/projects/${project}/three-questions`, org);
   const [res, acts, sugg] = await Promise.all([apiGet<Overview>(`/api/projects/${project}/overview`, org), apiGet<Action[]>(`/api/projects/${project}/actions`, org), apiGet<{ findingId: string; title: string; severity: string; affected: number }[]>(`/api/projects/${project}/action-suggestions`, org)]);
   if (!res.ok) return <p role="alert" className="text-red-600">{ct("apiUnavailable")}</p>;
   const o = res.data;
@@ -55,6 +58,25 @@ export default async function Overview({ params }: { params: Promise<{ locale: s
         </div>
         <CrawlButton org={org} project={project} activeRun={o.latestRun?.id} activeStatus={o.latestRun?.status} disabledReason={o.crawlable ? undefined : at("sampleProject")} />
       </div>
+
+      {q3res.ok && (() => { const q = q3res.data; const n = (v: number | null) => (v === null ? "—" : v.toLocaleString(locale)); const pct = (v: number | null) => (v === null ? "—" : `${Math.round(v * 1000) / 10}%`); return (
+        <div className="grid gap-3 md:grid-cols-3" aria-label={ar ? "ثلاثة أسئلة" : "Three questions"}>
+          <Link href={L("/geo")} className="card block hover:border-[var(--accent)]">
+            <div className="text-xs text-[var(--muted)]">{ar ? "هل يستشهد بنا الذكاء الاصطناعي؟" : "Are we cited by AI?"}</div>
+            <div className="mt-1 text-2xl font-semibold">{pct(q.citedByAi.citationRate)}</div>
+            <div className="text-xs text-[var(--muted)]">{q.citedByAi.answers === null ? (ar ? "لا إجابات مجمّعة بعد" : "No collected answers yet") : (ar ? `من ${q.citedByAi.answers} إجابة (٢٨ يومًا)` : `of ${q.citedByAi.answers} answers (28 days)`)}</div>
+          </Link>
+          <Link href={L("/site-health")} className="card block hover:border-[var(--accent)]">
+            <div className="text-xs text-[var(--muted)]">{ar ? "هل يطابق المحتوى النية؟" : "Does content match intent?"}</div>
+            <div className="mt-1 text-sm">{ar ? "صفحات تجارية بلا دعوة للإجراء" : "Commercial pages with no call to action"}: <b>{n(q.contentMatchesIntent.ctaMissingPages)}</b></div>
+            <div className="text-sm">{ar ? "فجوات أسفل القمع" : "Bottom-of-funnel gaps"}: <b>{n(q.contentMatchesIntent.bofuGaps)}</b></div>
+          </Link>
+          <Link href={L("/proof")} className="card block hover:border-[var(--accent)]">
+            <div className="text-xs text-[var(--muted)]">{ar ? "ما الدليل الذي نعرضه؟" : "What proof do we show?"}</div>
+            <div className="mt-1 text-sm">{ar ? "صفحات ببيانات" : "Pages with data"}: <b>{n(q.proofWeShow.data)}</b> · {ar ? "أمثلة" : "examples"}: <b>{n(q.proofWeShow.examples)}</b> · {ar ? "مؤلفون" : "authors"}: <b>{n(q.proofWeShow.authors)}</b></div>
+            <div className="text-xs text-[var(--muted)]">{q.proofWeShow.pages === null ? (ar ? "لا زحف بعد" : "No crawl yet") : (ar ? `من ${q.proofWeShow.pages} صفحة` : `of ${q.proofWeShow.pages} pages`)}</div>
+          </Link>
+        </div>); })()}
 
       <div>
         <h2 className="mb-2 font-medium">{t("bySeverity")}</h2>

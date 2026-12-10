@@ -93,3 +93,16 @@ export const COMPARE = {
     { q: { en: "What does it cost to start?", ar: "كم تكلفة البدء؟" }, a: { en: "A free licence key gives 90 days with usage limits. No payment details are collected.", ar: "مفتاح ترخيص مجاني يمنحك 90 يومًا بحدود استخدام. لا نجمع بيانات دفع." } },
   ],
 };
+
+/** "Old SEO vs new SEO": retrieval → citation → trust → conversion, mapped to modules. */
+export const OLD_NEW = {
+  title: { en: "Old SEO vs new SEO", ar: "السيو القديم والسيو الجديد" },
+  intro: { en: "Ranking on a results page still matters. But people now also get answers from AI assistants, so the work has four steps.", ar: "ما زال الترتيب في نتائج البحث مهمًا. لكن الناس يحصلون الآن على إجابات من مساعدي الذكاء الاصطناعي أيضًا، لذا للعمل أربع خطوات." },
+  draft: { en: "Draft — owner review.", ar: "مسودة — بانتظار مراجعة المالك." },
+  steps: [
+    { k: { en: "1. Retrieval", ar: "1. الاسترجاع" }, old: { en: "Old: get crawled and indexed, then rank for keywords.", ar: "القديم: أن تُزحف وتُفهرس ثم تترتب على الكلمات." }, now: { en: "New: also be fetchable by AI crawlers, with clear, extractable text and structured data.", ar: "الجديد: وأن تكون متاحًا لزواحف الذكاء الاصطناعي بنص واضح قابل للاستخراج وبيانات منظّمة." }, modules: ["technical-audit", "ai-readiness", "seo"] },
+    { k: { en: "2. Citation", ar: "2. الاستشهاد" }, old: { en: "Old: a blue link in position 1 to 10.", ar: "القديم: رابط أزرق في المركز 1 إلى 10." }, now: { en: "New: be named and cited inside the answer, for the questions your buyers ask.", ar: "الجديد: أن تُذكر وتُقتبس داخل الإجابة عن أسئلة مشتريك." }, modules: ["geo", "aeo"] },
+    { k: { en: "3. Trust", ar: "3. الثقة" }, old: { en: "Old: links and keywords as signals.", ar: "القديم: الروابط والكلمات كإشارات." }, now: { en: "New: proof an assistant can verify: named authors, original data, case studies, consistent brand facts.", ar: "الجديد: دليل يستطيع المساعد التحقق منه: مؤلفون معروفون وبيانات أصلية ودراسات حالة وحقائق علامة متسقة." }, modules: ["content", "local-seo"] },
+    { k: { en: "4. Conversion", ar: "4. التحويل" }, old: { en: "Old: count visits.", ar: "القديم: عدّ الزيارات." }, now: { en: "New: count the leads and revenue that come from search and from AI, side by side, without one made-up score.", ar: "الجديد: عدّ العملاء والإيراد من البحث ومن الذكاء الاصطناعي جنبًا إلى جنب بلا درجة مصطنعة." }, modules: ["sxo", "analytics"] },
+  ],
+};

@@ -80,7 +80,7 @@ await page.screenshot({ path: OUT + "4-finding.png", fullPage: true });
 await page.goto(`${BASE}/en/actions`);
 ok((await page.locator("tbody tr").count()) > 0, "Actions list has rows");
 await page.screenshot({ path: OUT + "5-actions.png", fullPage: true });
-for (const p of ["licence", "admin", "keywords", "setup", "projects", "settings", "reports", "geo", "brand", "kpis", "behaviour", "reports/monthly", "analytics", "ai-actions", "prompt-research", "modules/local-seo"]) {
+for (const p of ["licence", "admin", "keywords", "setup", "projects", "settings", "reports", "geo", "brand", "kpis", "behaviour", "reports/monthly", "analytics", "ai-actions", "prompt-research", "proof", "backlinks", "modules/local-seo"]) {
   const r = await page.goto(`${BASE}/en/${p}`);
   ok(r.status() === 200 && (await page.innerText("main")).length > 20, `/en/${p} is not blank`);
 }
@@ -179,7 +179,7 @@ try {
 // Layout: no horizontal overflow and the sidebar stays in view.
 for (const w of [1280, 1024, 900, 800, 768, 760, 390]) {
   await page.setViewportSize({ width: w, height: 800 });
-  for (const p of ["", "/projects", "/site-health", "/keywords", "/geo", "/actions", "/welcome", "/methodology", "/compare", "/free-audit", "/request-licence", "/product/geo"]) {
+  for (const p of ["", "/projects", "/site-health", "/keywords", "/geo", "/actions", "/welcome", "/methodology", "/compare", "/old-vs-new-seo", "/free-audit", "/request-licence", "/product/geo"]) {
     await page.goto(`${BASE}/en${p}`);
     const over = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
     ok(over <= 0, `no horizontal overflow at ${w}px on /en${p || ""}`);

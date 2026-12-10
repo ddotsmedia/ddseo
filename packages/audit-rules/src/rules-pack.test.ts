@@ -9,6 +9,7 @@ const signals = (): PageRecord["signals"] => ({
   images: 0, imagesMissingAlt: 0, insecureResources: [], domNodes: 0, rssFeed: false, amphtml: null,
   authorSignal: false, policyLinks: { about: false, contact: false, privacy: false }, questionHeadings: 0, tables: 0, timeDatetime: null,
   canonicalCount: 0, wordCount: 500, simhash: null, questionAnswerWords: [], tableImages: 0, summaryBlock: false, ctaCount: 1, formCount: 1,
+  boilerplateWords: null, topTerm: null, topTermShare: null, keyActionLinks: null, unlabelledFields: null, priceText: null,
 });
 const article = [{ valid: true, types: ["BlogPosting"] }];
 

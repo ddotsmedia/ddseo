@@ -134,4 +134,35 @@ d("api: overview (blocks carry info class; missing data is null, not zero)", () 
     expect(after).toHaveLength(2);
     expect(after.map((x: { findingId: string }) => x.findingId)).not.toContain(top);
   });
+  it("three questions strip + proof inventory: evidence-linked, null when unknown, no combined score, other orgs 404", async () => {
+    const proj = (await http.post("/api/projects").set(as(A, orgA)).send({ name: "tq", rootUrl: "https://tq.test/" })).body.id;
+    const empty = (await http.get(`/api/projects/${proj}/three-questions`).set(as(A, orgA))).body;
+    expect(empty.citedByAi.citationRate).toBeNull();
+    expect(empty.contentMatchesIntent).toMatchObject({ ctaMissingPages: null, bofuGaps: null });
+    expect(empty.proofWeShow).toMatchObject({ pages: null, data: null });
+    expect(JSON.stringify(empty)).not.toMatch(/score/i);
+    const run = await withTenant(orgA, async (db) => {
+      const id = (await db.query("INSERT INTO crawl_runs (org_id, project_id, rule_version, max_pages, max_depth, status, finished_at) VALUES ($1,$2,'r',10,2,'completed',now()) RETURNING id", [orgA, proj])).rows[0].id as string;
+      const pg = (url: string, sig: object) => db.query("INSERT INTO crawl_pages (org_id, crawl_run_id, url, depth, fetch_status, content_type, page_signals, fetched_at) VALUES ($1,$2,$3,1,'ok','text/html',$4,now())", [orgA, id, url, JSON.stringify(sig)]);
+      await pg("https://tq.test/", { tables: 0, authorSignal: false });
+      await pg("https://tq.test/pricing", { tables: 2, authorSignal: false });
+      await pg("https://tq.test/case-studies/acme", { tables: 0, authorSignal: true, timeDatetime: "2026-11-01" });
+      await pg("https://tq.test/blog/post", { authorSignal: true });
+      const f = (await db.query("INSERT INTO findings (org_id, project_id, rule_id, rule_version, severity, template_key, detection_confidence, affected_count, first_seen_run, last_seen_run, evidence) VALUES ($1,$2,'sxo-cta-missing',1,'medium','/pricing',0.7,1,$3,$3,'{}') RETURNING id", [orgA, proj, id])).rows[0].id;
+      await db.query("INSERT INTO finding_urls (org_id, finding_id, url) VALUES ($1,$2,'https://tq.test/pricing')", [orgA, f]);
+      for (const [kw, rank] of [["best crm tools", 14], ["crm alternatives", null], ["crm software", 3]] as const)
+        await db.query("INSERT INTO observations (org_id, project_id, subject_type, subject_id, info_class, source, method, observed_at, status, value) VALUES ($1,$2,'keyword_rank',$3,'observed','dataforseo','provider_serp',now(),'ok',$4)", [orgA, proj, kw, JSON.stringify({ rank })]);
+      return id;
+    }, pool);
+    const inv = (await http.get(`/api/projects/${proj}/proof-inventory`).set(as(A, orgA))).body;
+    expect(inv.run.id).toBe(run); expect(inv.pages).toBe(4);
+    expect(inv.buckets.data).toEqual({ count: 1, urls: ["https://tq.test/pricing"] });
+    expect(inv.buckets.examples.urls).toEqual(["https://tq.test/case-studies/acme"]);
+    expect(inv.buckets.authors.count).toBe(2); expect(inv.buckets.dated.count).toBe(1);
+    const q3 = (await http.get(`/api/projects/${proj}/three-questions`).set(as(A, orgA))).body;
+    expect(q3.contentMatchesIntent).toMatchObject({ ctaMissingPages: 1, contactRouteMissingPages: 0, bofuGaps: 2 });
+    expect(q3.proofWeShow).toMatchObject({ pages: 4, data: 1, examples: 1, authors: 2, href: "/proof" });
+    expect((await http.get(`/api/projects/${proj}/three-questions`).set(as(B, orgB))).status).toBe(404);
+    expect((await http.get(`/api/projects/${proj}/proof-inventory`).set(as(B, orgB))).status).toBe(404);
+  });
 });

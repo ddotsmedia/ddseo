@@ -1,6 +1,7 @@
 import { Controller, Get, Inject, NotFoundException, Param, ParseUUIDPipe, UseGuards } from "@nestjs/common";
 import { withTenant, type Db } from "@ddseo/db";
 import { INDEXABILITY_BLOCKER_IDS } from "@ddseo/audit-rules";
+import { bofuGaps } from "@ddseo/shared";
 import type pg from "pg";
 import { failStaleRuns } from "./stale.js";
 import { AuthGuard, PG_POOL, Tenant, TenantGuard, type TenantCtx } from "./tenant.js";
@@ -18,6 +19,47 @@ export class OverviewController {
   @Get("projects/:projectId/overview")
   async overview(@Tenant() t: TenantCtx, @Param("projectId", ParseUUIDPipe) projectId: string) {
     return withTenant(t.orgId, (db) => this.build(db, projectId), this.pool);
+  }
+
+  /** Original-value inventory from the latest completed crawl: pages that show data, examples (case studies, portfolio, testimonials), named authors and dates. Evidence-linked URL lists; no score. */
+  @Get("projects/:projectId/proof-inventory")
+  async proof(@Tenant() t: TenantCtx, @Param("projectId", ParseUUIDPipe) projectId: string) {
+    return withTenant(t.orgId, (db) => this.proofInventory(db, projectId), this.pool);
+  }
+
+  private async proofInventory(db: Db, projectId: string) {
+    if (!(await db.query("SELECT 1 FROM projects WHERE id = $1", [projectId])).rows[0]) throw new NotFoundException("project not found");
+    const run = (await db.query("SELECT id, finished_at FROM crawl_runs WHERE project_id = $1 AND status = 'completed' ORDER BY finished_at DESC NULLS LAST LIMIT 1", [projectId])).rows[0];
+    if (!run) return { info_class: "observed", run: null, pages: null, buckets: null };
+    const pages = (await db.query<{ url: string; sig: Record<string, unknown> | null }>("SELECT url, page_signals AS sig FROM crawl_pages WHERE crawl_run_id = $1 AND fetch_status = 'ok' AND coalesce(content_type, 'text/html') LIKE 'text/html%' ORDER BY url LIMIT 5000", [run.id])).rows;
+    const EXAMPLE = /[/](case-stud|portfolio|testimonial|success-stor|our-work|projects?|clients?|reviews?)/i;
+    const bucket = (test: (r: { url: string; sig: Record<string, unknown> }) => boolean) => { const hit = pages.filter((r) => test({ url: r.url, sig: r.sig ?? {} })).map((r) => r.url); return { count: hit.length, urls: hit.slice(0, 25) }; };
+    return {
+      info_class: "observed", run: { id: run.id, finishedAt: run.finished_at }, pages: pages.length,
+      buckets: {
+        data: bucket((r) => Number(r.sig.tables ?? 0) > 0),
+        examples: bucket((r) => EXAMPLE.test(new URL(r.url).pathname)),
+        authors: bucket((r) => r.sig.authorSignal === true),
+        dated: bucket((r) => typeof r.sig.timeDatetime === "string"),
+      },
+    };
+  }
+
+  /** The three questions strip: each answer links to its evidence; there is no combined score. null = unknown (no data), never 0. */
+  @Get("projects/:projectId/three-questions")
+  async three(@Tenant() t: TenantCtx, @Param("projectId", ParseUUIDPipe) projectId: string) {
+    return withTenant(t.orgId, async (db) => {
+      const inv = await this.proofInventory(db, projectId);
+      const cite = (await db.query<{ n: number; c: number }>("SELECT count(*)::int n, count(*) FILTER (WHERE coalesce(corrected, extraction)->'citedDomains' ? (SELECT regexp_replace(lower(split_part(split_part(root_url, '://', 2), '/', 1)), '^www[.]', '') FROM projects WHERE id = $1))::int c FROM ai_answers WHERE project_id = $1 AND status = 'ok' AND observed_at > now() - interval '28 days'", [projectId])).rows[0]!;
+      const crawled = !!inv.run;
+      const pagesFor = async (rule: string) => (await db.query<{ n: number }>("SELECT count(DISTINCT fu.url)::int n FROM findings f JOIN finding_urls fu ON fu.finding_id = f.id WHERE f.project_id = $1 AND f.rule_id = $2 AND f.state IN ('open','in_action')", [projectId, rule])).rows[0]!.n;
+      const ranks = (await db.query<{ kw: string; rank: number | null }>("SELECT DISTINCT ON (subject_id) subject_id AS kw, (value->>'rank')::int AS rank FROM observations WHERE project_id = $1 AND subject_type = 'keyword_rank' AND status = 'ok' ORDER BY subject_id, observed_at DESC", [projectId])).rows;
+      return {
+        citedByAi: { info_class: "observed", href: "/geo", answers: cite.n || null, citationRate: cite.n ? cite.c / cite.n : null },
+        contentMatchesIntent: { info_class: "observed", href: "/site-health", ctaMissingPages: crawled ? await pagesFor("sxo-cta-missing") : null, contactRouteMissingPages: crawled ? await pagesFor("sxo-contact-route-missing") : null, bofuGaps: ranks.length ? bofuGaps(ranks.map((r) => ({ keyword: r.kw, checked: true, ownRank: r.rank }))).length : null },
+        proofWeShow: { info_class: "observed", href: "/proof", pages: inv.pages, data: inv.buckets?.data.count ?? null, examples: inv.buckets?.examples.count ?? null, authors: inv.buckets?.authors.count ?? null },
+      };
+    }, this.pool);
   }
 
   private async build(db: Db, projectId: string) {

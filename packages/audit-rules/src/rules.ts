@@ -519,4 +519,65 @@ function groupDistinct(pages: PageRecord[], key: (p: PageRecord) => string): Rul
     .flatMap((urls) => urls.map((url) => ({ url, detail: { variants: urls.filter((x) => x !== url) } })));
 }
 
-export const RULES: Rule[] = [...BASE_RULES, ...EXTRA_RULES];
+// ---- plan §2Q: over-optimisation and agent readiness. Signals that are null (page crawled before they existed) are skipped, never treated as 0.
+const tmpl = (url: string) => { const segs = new URL(url).pathname.split("/").filter(Boolean); return segs.length === 0 ? "/" : "/" + [segs[0], ...segs.slice(1).map(() => "*")].join("/"); };
+const median = (xs: number[]) => { const s = [...xs].sort((a, b) => a - b); const m = s.length >> 1; return s.length === 0 ? 0 : s.length % 2 ? s[m]! : (s[m - 1]! + s[m]!) / 2; };
+const groupsOf = (pages: PageRecord[]) => { const g = new Map<string, PageRecord[]>(); for (const p of pages) g.set(tmpl(p.url), [...(g.get(tmpl(p.url)) ?? []), p]); return g; };
+
+const S7_RULES: Rule[] = [
+  {
+    id: "keyword-stuffing-suspected", version: 1, severity: "medium", confidence: 0.5, title: "Pages where one word makes up an unusually large share of the text",
+    recommendation: "Reword the page so it reads naturally. This compares each page with other pages on the same template, needs at least 150 content words and 4 pages in the template, and is a heuristic: there is no keyword-density target to hit.",
+    check: (ctx) => {
+      const hits: RuleHit[] = [];
+      for (const peers of groupsOf([...ctx.pages.values()].filter((p) => indexableHtml(p) && p.signals.topTermShare != null)).values()) {
+        if (peers.length < 4) continue;
+        const med = median(peers.map((p) => p.signals.topTermShare!));
+        for (const p of peers) if (p.signals.topTermShare! >= 0.06 && p.signals.topTermShare! >= med * 2.5) hits.push({ url: p.url, detail: { term: p.signals.topTerm, share: Math.round(p.signals.topTermShare! * 1000) / 10, templateMedian: Math.round(med * 1000) / 10 } });
+      }
+      return hits;
+    },
+  },
+  {
+    id: "thin-page-vs-template", version: 1, severity: "medium", confidence: 0.55, title: "Indexable pages with far less text than other pages on the same template",
+    recommendation: "Add the useful detail the page is missing, or merge or noindex it if it has no purpose of its own. Compares main-text words with the template median (at least 4 pages, median 300+ words, page under 40% of it).",
+    check: (ctx) => {
+      const hits: RuleHit[] = [];
+      for (const peers of groupsOf([...ctx.pages.values()].filter((p) => indexableHtml(p) && p.signals.boilerplateWords != null)).values()) {
+        if (peers.length < 4) continue;
+        const main = (p: PageRecord) => Math.max(0, p.signals.wordCount - (p.signals.boilerplateWords ?? 0));
+        const med = median(peers.map(main));
+        if (med < 300) continue;
+        for (const p of peers) if (main(p) < med * 0.4) hits.push({ url: p.url, detail: { mainWords: main(p), templateMedian: Math.round(med) } });
+      }
+      return hits;
+    },
+  },
+  {
+    id: "boilerplate-heavy-page", version: 1, severity: "low", confidence: 0.55, title: "Pages that are mostly navigation and footer text",
+    recommendation: "Give the page its own substantial content. Flags pages where menu, header, footer and sidebar words are over 85% of the text and the page has under 200 words of its own.",
+    check: (ctx) => [...ctx.pages.values()].filter((p) => indexableHtml(p) && p.signals.boilerplateWords != null && p.signals.wordCount >= 60
+      && p.signals.boilerplateWords / p.signals.wordCount > 0.85 && p.signals.wordCount - p.signals.boilerplateWords < 200)
+      .map((p) => ({ url: p.url, detail: { boilerplateWords: p.signals.boilerplateWords, ownWords: p.signals.wordCount - p.signals.boilerplateWords! } })),
+  },
+  {
+    id: "agent-key-actions-need-js", version: 1, severity: "low", confidence: 0.5, title: "Information only: no contact, pricing, booking or product link in the raw HTML of near-empty pages",
+    recommendation: "AI agents and simple crawlers do not run JavaScript. Make sure the way to contact you, see prices, book or buy is a real link in the server-rendered HTML. Flags only pages that are shells (under 150 words) and show none of these links.",
+    check: (ctx) => [...ctx.pages.values()].filter((p) => indexableHtml(p) && p.depth <= 1 && p.signals.keyActionLinks != null && p.signals.wordCount < 150
+      && !Object.values(p.signals.keyActionLinks).some(Boolean)).map((p) => ({ url: p.url })),
+  },
+  {
+    id: "agent-form-fields-unlabelled", version: 1, severity: "low", confidence: 0.8, title: "Information only: form fields without a label",
+    recommendation: "Give every form field a visible label, aria-label or title. Unlabelled fields are hard for screen readers and AI agents to fill in correctly.",
+    check: (ctx) => [...ctx.pages.values()].filter((p) => indexableHtml(p) && (p.signals.unlabelledFields ?? 0) > 0)
+      .map((p) => ({ url: p.url, detail: { fields: p.signals.unlabelledFields } })),
+  },
+  {
+    id: "agent-price-not-machine-readable", version: 1, severity: "low", confidence: 0.55, title: "Information only: a price is shown but there is no Product markup with a complete offer",
+    recommendation: "Add Product structured data with price, currency and availability so assistants and shopping agents can read the price reliably. Looks for a currency amount in the text on product-style pages.",
+    check: (ctx) => [...ctx.pages.values()].filter((p) => indexableHtml(p) && p.signals.priceText === true && isCommercial(p)
+      && !(p.schemaBlocks ?? []).some((b) => b.valid && b.product?.offerComplete)).map((p) => ({ url: p.url })),
+  },
+];
+
+export const RULES: Rule[] = [...BASE_RULES, ...EXTRA_RULES, ...S7_RULES];

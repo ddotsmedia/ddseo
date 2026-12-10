@@ -26,6 +26,13 @@ export interface PageSignals {
   summaryBlock: boolean;
   ctaCount: number;                 // visible calls to action: buttons or links with conversion wording
   generator: string | null;         // <meta name="generator"> content (CMS / SEO plugin hint, informational)
+  /** plan §2Q signals. null = not measured (page crawled before they existed): rules skip it, never treat it as 0. */
+  boilerplateWords: number | null;   // words inside header/nav/footer/aside (outside main/article)
+  topTerm: string | null;           // most frequent content word (>=4 letters, stop words removed)
+  topTermShare: number | null;      // its share of content words (0..1); null when the page has under 150 content words
+  keyActionLinks: { contact: boolean; pricing: boolean; booking: boolean; product: boolean } | null;   // present in the raw HTML (reachable without JavaScript)
+  unlabelledFields: number | null;  // visible form inputs with no label, aria-label, title or wrapping label
+  priceText: boolean | null;        // a currency amount appears in the visible text
   formCount: number;               // <form> elements (lead capture presence)            // element with class/id summary, takeaway, tldr or key-points
 }
 

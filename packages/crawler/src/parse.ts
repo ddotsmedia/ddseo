@@ -13,11 +13,23 @@ function countCtas($: cheerio.CheerioAPI): number {
   return n;
 }
 
+const STOP = new Set("this that with from your have will been were they their there which about would could should into than then them these those what when where while also more most such only other some very just over under between after before because through during each many much both same being does doing done here there than too can may might must our out for and the are was has had not but you all any his her its who how why كان هذا هذه التي الذي على إلى عن من في مع أو ثم كل قد لقد هل ما لا".split(" "));
+/** Most frequent content word and its share; null when there is too little text to say anything. */
+export function topTermOf(words: string[]): { term: string; share: number } | null {
+  const content = words.filter((w) => w.length >= 4 && !STOP.has(w) && !/^[0-9]+$/.test(w));
+  if (content.length < 150) return null;
+  const c = new Map<string, number>();
+  for (const w of content) c.set(w, (c.get(w) ?? 0) + 1);
+  const [term, n] = [...c].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))[0]!;
+  return { term, share: n / content.length };
+}
+const PRICE = /(?:[$€£] ?[0-9][0-9,.]*|[0-9][0-9,.]* ?(?:aed|usd|eur|gbp|sar|qar|kwd|dhs?|درهم|ريال)(?![a-z])|(?:aed|usd|eur|gbp|sar|qar|kwd|dhs?) ?[0-9][0-9,.]*)/i;
+
 export function emptySignals(): PageSignals {
   return {
     images: 0, imagesMissingAlt: 0, insecureResources: [], domNodes: 0, rssFeed: false, amphtml: null,
     authorSignal: false, policyLinks: { about: false, contact: false, privacy: false }, questionHeadings: 0, tables: 0, timeDatetime: null,
-    canonicalCount: 0, wordCount: 0, simhash: null, questionAnswerWords: [], tableImages: 0, summaryBlock: false, ctaCount: 0, formCount: 0, generator: null,
+    canonicalCount: 0, wordCount: 0, simhash: null, questionAnswerWords: [], tableImages: 0, summaryBlock: false, ctaCount: 0, formCount: 0, generator: null, boilerplateWords: null, topTerm: null, topTermShare: null, keyActionLinks: null, unlabelledFields: null, priceText: null,
   };
 }
 
@@ -101,6 +113,18 @@ export function parseHtml(html: string, baseUrl: string) {
   const textDoc = cheerio.load(html);
   textDoc("script, style, noscript").remove();
   const textWords = textDoc("body").text().toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+  const boiler = cheerio.load(html);
+  boiler("script, style, noscript").remove();
+  const boilerplateWords = boiler("header, nav, footer, aside").filter((_, el) => boiler(el).parents("header, nav, footer, aside, main, article").length === 0).map((_, el) => boiler(el).text()).get().join(" ").toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean).length;
+  const top = topTermOf(textWords);
+  const hrefs = $("a[href]").map((_, el) => `${($(el).attr("href") ?? "").toLowerCase()} ${text($(el).text()).toLowerCase()}`).get();
+  const hasAction = (re: RegExp) => hrefs.some((h) => re.test(h));
+  const unlabelledFields = $("input, select, textarea").filter((_, el) => {
+    const t = ($(el).attr("type") ?? "text").toLowerCase();
+    if (["hidden", "submit", "button", "image", "reset"].includes(t)) return false;
+    const id = $(el).attr("id");
+    return !($(el).attr("aria-label") || $(el).attr("aria-labelledby") || $(el).attr("title") || (id && $(`label[for="${id}"]`).length) || $(el).closest("label").length);
+  }).length;
   const insecureResources = $("img[src], script[src], link[rel=stylesheet][href], iframe[src], video[src], audio[src]")
     .map((_, el) => normaliseUrl($(el).attr("src") ?? $(el).attr("href") ?? "", baseUrl)).get()
     .filter((u): u is string => !!u && httpsBase && u.startsWith("http://"));
@@ -133,6 +157,9 @@ export function parseHtml(html: string, baseUrl: string) {
     tableImages: $("img[alt]").filter((_, el) => /table|comparison/i.test($(el).attr("alt") ?? "")).length,
     ctaCount: countCtas($),
     formCount: $("form").length,
+    boilerplateWords, topTerm: top?.term ?? null, topTermShare: top ? top.share : null,
+    keyActionLinks: { contact: hasAction(/contact|اتصل|تواصل/), pricing: hasAction(/pricing|prices|plans|الأسعار|أسعار/), booking: hasAction(/book|booking|reserve|appointment|احجز|حجز/), product: hasAction(/[/](products?|shop|store|collections?)([/?#]|$)|shop now|buy now|تسوق/) },
+    unlabelledFields, priceText: PRICE.test(textDoc("body").text()),
     generator: $('meta[name="generator" i]').first().attr("content")?.trim() || null,
     summaryBlock: $('[class*="summary" i], [id*="summary" i], [class*="takeaway" i], [id*="tldr" i], [class*="key-points" i]').length > 0,
   };

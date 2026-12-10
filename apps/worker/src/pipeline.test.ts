@@ -101,7 +101,13 @@ d("thin slice: crawl → finding → action → verified fix (blueprint §13)", 
     const j1 = await enqueueCrawl(queue, { orgId, runId: run });
     const j2 = await enqueueCrawl(queue, { orgId, runId: run });
     expect(j1.id).toBe(j2.id);
-    const done = await new Promise<any>((res) => worker.on("completed", (job, r) => job.id === j1.id && res(r)));
+    // Wait on the stored run status, not on a worker event: events can be missed under load, the database cannot.
+    let status = "";
+    for (let i = 0; i < 280 && status !== "completed" && status !== "failed"; i++) {
+      status = (await q<{ status: string }>("SELECT status FROM crawl_runs WHERE id = $1", [run]))[0]?.status ?? "";
+      if (status !== "completed" && status !== "failed") await new Promise((r) => setTimeout(r, 200));
+    }
+    const done = { status };
     expect(done.status).toBe("completed");
     await worker.close(); await queue.obliterate({ force: true }); await queue.close();
   }, 60_000);

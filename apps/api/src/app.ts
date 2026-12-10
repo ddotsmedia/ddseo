@@ -21,6 +21,7 @@ import { KpiController } from "./kpi.controller.js";
 import { RefreshController } from "./refresh.controller.js";
 import { ReportController } from "./report.controller.js";
 import { AiActionsController } from "./aiactions.controller.js";
+import { BACKLINKS, BacklinksController, backlinksFromEnv, type BacklinksFn } from "./backlinks.controller.js";
 import { AI_VOLUME, ResearchController, aiVolumeFromEnv, type AiVolumeFn } from "./research.controller.js";
 import { SUMMARY_LLM, anthropicLlm, type SummaryLlm } from "./llm.js";
 import { AdminGuard, LicenceController } from "./licence.controller.js";
@@ -30,19 +31,19 @@ import { BullRankQueue, RANK_QUEUE, type RankQueue } from "./queue.js";
 
 @Module({})
 class AppModule {
-  static forPool(pool: pg.Pool, auth: Auth, queue: CrawlQueue, google: GoogleDeps, collectQueue: CollectQueue, rankQueue: RankQueue, aiQueue: AiQueue, publicDeps: PublicDeps, summaryLlm: SummaryLlm, aiVolume: AiVolumeFn): DynamicModule {
+  static forPool(pool: pg.Pool, auth: Auth, queue: CrawlQueue, google: GoogleDeps, collectQueue: CollectQueue, rankQueue: RankQueue, aiQueue: AiQueue, publicDeps: PublicDeps, summaryLlm: SummaryLlm, aiVolume: AiVolumeFn, backlinks: BacklinksFn): DynamicModule {
     return {
       module: AppModule,
-      controllers: [HealthController, OrgsController, ProjectsController, WorkController, ConnectorsController, OverviewController, SetupController, KeywordsController, InsightsController, GeoController, BrandController, LicenceController, PublicController, KpiController, RefreshController, ReportController, AiActionsController, ResearchController],
-      providers: [{ provide: AI_VOLUME, useValue: aiVolume }, { provide: SUMMARY_LLM, useValue: summaryLlm }, { provide: PG_POOL, useValue: pool }, { provide: AUTH, useValue: auth }, { provide: CRAWL_QUEUE, useValue: queue }, { provide: GOOGLE, useValue: google }, { provide: COLLECT_QUEUE, useValue: collectQueue }, { provide: RANK_QUEUE, useValue: rankQueue }, { provide: AI_QUEUE, useValue: aiQueue }, { provide: PUBLIC_DEPS, useValue: publicDeps }, AuthGuard, TenantGuard, AdminGuard],
+      controllers: [HealthController, OrgsController, ProjectsController, WorkController, ConnectorsController, OverviewController, SetupController, KeywordsController, InsightsController, GeoController, BrandController, LicenceController, PublicController, KpiController, RefreshController, ReportController, AiActionsController, ResearchController, BacklinksController],
+      providers: [{ provide: BACKLINKS, useValue: backlinks }, { provide: AI_VOLUME, useValue: aiVolume }, { provide: SUMMARY_LLM, useValue: summaryLlm }, { provide: PG_POOL, useValue: pool }, { provide: AUTH, useValue: auth }, { provide: CRAWL_QUEUE, useValue: queue }, { provide: GOOGLE, useValue: google }, { provide: COLLECT_QUEUE, useValue: collectQueue }, { provide: RANK_QUEUE, useValue: rankQueue }, { provide: AI_QUEUE, useValue: aiQueue }, { provide: PUBLIC_DEPS, useValue: publicDeps }, AuthGuard, TenantGuard, AdminGuard],
     };
   }
 }
 
 /** Better Auth owns /api/auth/*; it must see the raw body, so mount it before express.json(). */
-export async function createApp(pool: pg.Pool, opts: { queue?: CrawlQueue; google?: GoogleDeps; collectQueue?: CollectQueue; rankQueue?: RankQueue; aiQueue?: AiQueue; publicDeps?: PublicDeps; summaryLlm?: SummaryLlm; aiVolume?: AiVolumeFn } = {}): Promise<NestExpressApplication> {
+export async function createApp(pool: pg.Pool, opts: { queue?: CrawlQueue; google?: GoogleDeps; collectQueue?: CollectQueue; rankQueue?: RankQueue; aiQueue?: AiQueue; publicDeps?: PublicDeps; summaryLlm?: SummaryLlm; aiVolume?: AiVolumeFn; backlinks?: BacklinksFn } = {}): Promise<NestExpressApplication> {
   const auth = createAuth(pool);
-  const app = await NestFactory.create<NestExpressApplication>(AppModule.forPool(pool, auth, opts.queue ?? new BullCrawlQueue(), opts.google ?? defaultGoogleDeps(), opts.collectQueue ?? new BullCollectQueue(), opts.rankQueue ?? new BullRankQueue(), opts.aiQueue ?? new BullAiQueue(), opts.publicDeps ?? {}, opts.summaryLlm ?? anthropicLlm(), opts.aiVolume === undefined ? aiVolumeFromEnv() : opts.aiVolume), { bodyParser: false, logger: ["error", "warn"] });
+  const app = await NestFactory.create<NestExpressApplication>(AppModule.forPool(pool, auth, opts.queue ?? new BullCrawlQueue(), opts.google ?? defaultGoogleDeps(), opts.collectQueue ?? new BullCollectQueue(), opts.rankQueue ?? new BullRankQueue(), opts.aiQueue ?? new BullAiQueue(), opts.publicDeps ?? {}, opts.summaryLlm ?? anthropicLlm(), opts.aiVolume === undefined ? aiVolumeFromEnv() : opts.aiVolume, opts.backlinks === undefined ? backlinksFromEnv() : opts.backlinks), { bodyParser: false, logger: ["error", "warn"] });
   app.use("/api/auth", toNodeHandler(auth));
   app.use(express.json({ limit: "256kb" }));
   return app;
