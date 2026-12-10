@@ -16,10 +16,10 @@ export function PublicShell({ locale, children }: { locale: string; children: Re
   return (
     <div className="flex min-h-screen flex-col">
       <SiteBanner locale={locale} />
-      <header className="border-b border-[var(--border)] bg-[var(--surface)]">
-        <div className="mx-auto flex max-w-5xl flex-wrap items-center gap-x-5 gap-y-2 px-4 py-3">
-          <Link href={L("/welcome")} className="text-lg font-semibold">DDSEO</Link>
-          <nav className="flex flex-wrap gap-4 text-sm">{nav.map(([h, l]) => <Link key={h} href={L(h)} className="hover:underline">{t2(l, locale)}</Link>)}</nav>
+      <header className="public-header">
+        <div className="mx-auto flex max-w-[1200px] flex-wrap items-center gap-x-5 gap-y-2 px-4 py-3">
+          <Link href={L("/welcome")} className="brand text-xl">DDSEO</Link>
+          <nav className="flex flex-wrap gap-4 text-sm">{nav.map(([h, l]) => <Link key={h} href={L(h)} className="py-2 hover:underline">{t2(l, locale)}</Link>)}</nav>
           <div className="ms-auto flex items-center gap-2">
             <LocaleToggle locale={locale} label={locale === "ar" ? "English" : "العربية"} />
             <Link href={L("/sign-in")} className="btn btn-ghost">{t2({ en: "Sign in", ar: "تسجيل الدخول" }, locale)}</Link>
@@ -27,9 +27,9 @@ export function PublicShell({ locale, children }: { locale: string; children: Re
           </div>
         </div>
       </header>
-      <main className="mx-auto w-full min-w-0 max-w-5xl flex-1 px-4 py-10">{children}</main>
+      <main className="mx-auto w-full min-w-0 max-w-[1200px] flex-1 px-4 py-10">{children}</main>
       <footer className="border-t border-[var(--border)] bg-[var(--surface)] text-sm text-[var(--muted)]">
-        <div className="mx-auto flex max-w-5xl flex-wrap gap-x-5 gap-y-1 px-4 py-5">
+        <div className="mx-auto flex max-w-[1200px] flex-wrap gap-x-5 gap-y-1 px-4 py-5">
           {legal.map(([d, l]) => <Link key={d} href={L(`/legal/${d}`)} className="hover:underline">{t2(l, locale)}</Link>)}
           <span className="ms-auto">© DDSEO · v{process.env.NEXT_PUBLIC_APP_VERSION ?? "dev"}</span>
         </div>

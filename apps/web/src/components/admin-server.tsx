@@ -18,8 +18,8 @@ const TABS: [string, string, string][] = [
 export function AdminNav({ locale }: { locale: string }) {
   const t = tx(locale);
   return (
-    <nav aria-label={t("Admin sections", "أقسام الإدارة")} className="mb-5 flex flex-wrap gap-1 border-b border-[var(--border)] pb-3">
-      {TABS.map(([h, en, ar]) => <Link key={h} href={`/${locale}/admin${h}`} className="rounded-lg px-3 py-1.5 text-sm hover:bg-slate-100">{t(en, ar)}</Link>)}
+    <nav aria-label={t("Admin sections", "أقسام الإدارة")} className="tabs mb-5 flex-wrap">
+      {TABS.map(([h, en, ar]) => <Link key={h} href={`/${locale}/admin${h}`} className="tab">{t(en, ar)}</Link>)}
     </nav>
   );
 }

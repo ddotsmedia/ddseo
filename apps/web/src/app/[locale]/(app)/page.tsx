@@ -30,7 +30,14 @@ export default async function Overview({ params }: { params: Promise<{ locale: s
   const ct = await getTranslations("common");
   const at = await getTranslations("ai");
   const { org, project } = await resolveCtx();
-  if (!org || !project) return <p className="text-[var(--muted)]">{t("body")}</p>;
+  if (!org || !project) return (
+    <section className="card max-w-xl text-center" data-testid="no-project">
+      <h1 className="text-2xl">{t("title")}</h1>
+      <p className="mt-2 text-[var(--muted)]">{t("body")}</p>
+      <p className="mt-1 text-sm text-[var(--muted)]">{t("createHint")}</p>
+      <Link href={`/${locale}/projects`} className="btn mt-4">{t("createFirst")}</Link>
+    </section>
+  );
   const q3res = await apiGet<Q3>(`/api/projects/${project}/three-questions`, org);
   const [res, acts, sugg] = await Promise.all([apiGet<Overview>(`/api/projects/${project}/overview`, org), apiGet<Action[]>(`/api/projects/${project}/actions`, org), apiGet<{ findingId: string; title: string; severity: string; affected: number }[]>(`/api/projects/${project}/action-suggestions`, org)]);
   if (!res.ok) return <p role="alert" className="text-red-600">{ct("apiUnavailable")}</p>;

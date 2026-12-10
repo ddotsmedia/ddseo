@@ -5,13 +5,13 @@ export default async function Welcome({ params }: { params: Promise<{ locale: st
   const { locale } = await params;
   return (
     <div className="grid gap-12">
-      <section>
-        <h1 className="max-w-3xl text-3xl font-semibold leading-tight md:text-4xl">{t2(HOME.title, locale)}</h1>
-        <p className="mt-4 max-w-2xl text-[var(--muted)]">{t2(HOME.sub, locale)}</p>
+      <section className="hero">
+        <h1 className="max-w-3xl text-3xl leading-tight md:text-5xl">{t2(HOME.title, locale)}</h1>
+        <p className="mt-4 max-w-2xl text-[var(--on-dark)]">{t2(HOME.sub, locale)}</p>
         <div className="mt-6 flex flex-wrap gap-3">
-          <Link href={`/${locale}/free-audit`} className="btn">{t2(HOME.ctaAudit, locale)}</Link>
-          <Link href={`/${locale}/free-ai-check`} className="btn btn-ghost">{t2(HOME.ctaAi, locale)}</Link>
-          <Link href={`/${locale}/request-licence`} className="btn btn-ghost">{t2(HOME.ctaLic, locale)}</Link>
+          <Link href={`/${locale}/free-audit`} className="btn btn-on-dark">{t2(HOME.ctaAudit, locale)}</Link>
+          <Link href={`/${locale}/free-ai-check`} className="btn btn-ghost" style={{ color: "#fff", borderColor: "rgba(255,255,255,.3)" }}>{t2(HOME.ctaAi, locale)}</Link>
+          <Link href={`/${locale}/request-licence`} className="btn btn-ghost" style={{ color: "#fff", borderColor: "rgba(255,255,255,.3)" }}>{t2(HOME.ctaLic, locale)}</Link>
         </div>
       </section>
       <section>

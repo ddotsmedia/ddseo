@@ -6,9 +6,9 @@ export const MODULES: Module[] = [
   { slug: "geo", key: "geo", sprint: "S5", href: "/geo" },
   { slug: "ai-readiness", key: "aiReadiness", sprint: "S3", href: "/" },
   { slug: "sxo", key: "sxo", sprint: "S3" },
-  { slug: "local-seo", key: "localSeo", sprint: "S9" },
-  { slug: "content", key: "content", sprint: "S7" },
+  { slug: "local-seo", key: "localSeo", sprint: "S9", href: "/local" },
+  { slug: "content", key: "content", sprint: "S7", href: "/content" },
   { slug: "technical-audit", key: "technicalAudit", sprint: "S2", href: "/site-health" },
   { slug: "competitor", key: "competitor", sprint: "S7" },
-  { slug: "analytics", key: "analytics", sprint: "S6" },
+  { slug: "analytics", key: "analytics", sprint: "S6", href: "/analytics" },
 ];

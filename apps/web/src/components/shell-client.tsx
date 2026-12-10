@@ -32,7 +32,7 @@ export function UserMenu({ locale, label, signOut }: { locale: string; label: st
       <summary className="btn btn-ghost cursor-pointer list-none">{email ?? label}</summary>
       <div className="absolute end-0 z-10 mt-1 w-56 rounded-lg border border-[var(--border)] bg-[var(--surface)] p-1 shadow">
         {email && <p className="break-all px-3 py-1 text-xs text-[var(--muted)]">{email}</p>}
-        <button onClick={out} className="w-full rounded px-3 py-2 text-start text-sm hover:bg-slate-100">{signOut}</button>
+        <button onClick={out} className="w-full rounded px-3 py-2 text-start text-sm hover:bg-[var(--accent-tint)]">{signOut}</button>
       </div>
     </details>
   );

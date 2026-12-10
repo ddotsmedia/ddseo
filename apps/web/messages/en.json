@@ -14,7 +14,7 @@
   },
   "overview": {
     "title": "Overview",
-    "body": "Choose a project to see its overview.",
+    "body": "Create your first project to see its overview.",
     "search": "Search (GSC, last 28 days)",
     "clicks": "Clicks",
     "impressions": "Impressions",
@@ -54,7 +54,9 @@
     "noBlockers": "No blocking indexability findings.",
     "noFindings": "No open findings. Run a crawl to check the site.",
     "viewAll": "View all",
-    "sampleNote": "Counts are observed from the crawl; no composite score is shown."
+    "sampleNote": "Counts are observed from the crawl; no composite score is shown.",
+    "createFirst": "Create your first project",
+    "createHint": "Add your website and DDSEO will start the first crawl."
   },
   "signIn": {
     "title": "Sign in",

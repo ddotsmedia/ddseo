@@ -79,6 +79,7 @@ async function walk(browser, locale, mode) {
   if (hrefs.length < 15) fail(tag, `only ${hrefs.length} sidebar links found (expected the full menu)`);
   events.length = 0;
   let okCount = 0;
+  const tabHrefs = new Set(); // module sub-pages shown as tabs (sidebar groups -> tabs, RUN.md 2W)
   for (const href of hrefs) {
     current = `${tag} ${href}`;
     if (!href.startsWith("/")) { rows.push({ check: `${tag} ${href}`, result: "skipped", detail: "external" }); continue; }
@@ -98,6 +99,7 @@ async function walk(browser, locale, mode) {
       await page.waitForLoadState("networkidle", { timeout: NAV_TIMEOUT }).catch(() => {});
       if (events.length) throw new Error(events.slice(0, 3).join(" | "));
       okCount++;
+      for (const h of await page.$$eval('nav[data-testid="module-tabs"] a', (as) => as.map((a) => a.getAttribute("href")).filter(Boolean)).catch(() => [])) tabHrefs.add(h);
       rows.push({ check: `${tag} ${href}`, result: "ok", detail: `${Date.now() - t0} ms` });
     } catch (e) {
       const msg = String(e.message ?? e).split("\n")[0].slice(0, 200);
@@ -107,6 +109,18 @@ async function walk(browser, locale, mode) {
       await page.goto(`/${locale}`, { waitUntil: "domcontentloaded", timeout: 30_000 }).catch(() => {});
       await page.waitForLoadState("networkidle", { timeout: 20_000 }).catch(() => {});
     }
+  }
+  // every module tab must load
+  if (mode === "desktop") for (const h of tabHrefs) {
+    current = `${tag} tab ${h}`; events.length = 0;
+    try {
+      await page.goto(h, { waitUntil: "domcontentloaded", timeout: 30_000 });
+      await page.locator("main").first().waitFor({ state: "visible", timeout: NAV_TIMEOUT });
+      await page.locator('nav[data-testid="module-tabs"]').first().waitFor({ state: "visible", timeout: NAV_TIMEOUT });
+      await page.waitForLoadState("networkidle", { timeout: NAV_TIMEOUT }).catch(() => {});
+      if (events.length) throw new Error(events.slice(0, 3).join(" | "));
+      rows.push({ check: current, result: "ok", detail: "tab" });
+    } catch (e) { const msg = String(e.message ?? e).split("\n")[0].slice(0, 200); rows.push({ check: current, result: "FAIL", detail: msg }); fail(current, msg); }
   }
   // project switcher + language toggle
   try {
