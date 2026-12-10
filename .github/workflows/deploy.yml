@@ -12,6 +12,10 @@ on:
         description: 'DRILL: deploy normally, then force postcheck to fail to exercise the automatic rollback (needs a live tag different from this SHA)'
         type: boolean
         default: false
+      drill_fail_smoke:
+        description: 'DRILL: deploy normally, then make the post-deploy navigation smoke fail on purpose to exercise the automatic rollback to the previous tag'
+        type: boolean
+        default: false
 permissions: { contents: read, packages: write }
 concurrency: { group: ddseo-deploy, cancel-in-progress: false }
 jobs:
@@ -62,6 +66,14 @@ jobs:
             ServerAliveInterval 30
             ServerAliveCountMax 20
           EOF
+      - name: Remember the live tag (rollback target if the navigation smoke fails)
+        id: prev
+        run: |
+          set -euo pipefail
+          ssh vps status > "$RUNNER_TEMP/status.txt" || true
+          prev=$(head -n1 "$RUNNER_TEMP/status.txt" | tr -dc '0-9a-f')
+          echo "tag=$prev" >> "$GITHUB_OUTPUT"
+          echo "live tag before deploy: ${prev:-none}"
       - name: Upload release files (DDSEO folder only)
         run: |
           set -euo pipefail
@@ -69,6 +81,35 @@ jobs:
       - name: Deploy (preflight, pull, up, migrate, postcheck, auto-rollback)
         env: { GH_ACTOR: "${{ github.actor }}", GH_TOKEN: "${{ secrets.GITHUB_TOKEN }}", TAG: "${{ steps.v.outputs.tag }}", DRILL: "${{ github.event_name == 'workflow_dispatch' && inputs.drill_fail_postcheck && 'drill' || '' }}" }
         run: printf '%s\n%s\n%s\n' "$GH_ACTOR" "$GH_TOKEN" "$DRILL" | ssh vps "deploy $TAG"
+      # Post-deploy navigation smoke: signs in as the internal Smoke user on the live site and clicks every sidebar link (en/ar, desktop/mobile).
+      # The deploy is only declared successful when this passes; on failure the previous tag is redeployed through the same forced command.
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: pnpm }
+      - name: Install Playwright for the smoke
+        run: |
+          pnpm install --frozen-lockfile --filter @ddseo/web...
+          pnpm --filter @ddseo/web exec playwright install --with-deps chromium
+      - name: Navigation smoke (live site)
+        id: smoke
+        env:
+          BASE: https://ddotsseo.com
+          SMOKE_EMAIL: ${{ secrets.SMOKE_EMAIL }}
+          SMOKE_PASSWORD: ${{ secrets.SMOKE_PASSWORD }}
+          SMOKE_FORCE_FAIL: ${{ github.event_name == 'workflow_dispatch' && inputs.drill_fail_smoke && '1' || '' }}
+        run: node infra/scripts/nav-smoke.mjs
+      - name: Rollback to the previous tag (smoke failed)
+        if: failure() && steps.smoke.outcome == 'failure'
+        env: { GH_ACTOR: "${{ github.actor }}", GH_TOKEN: "${{ secrets.GITHUB_TOKEN }}", PREV: "${{ steps.prev.outputs.tag }}", TAG: "${{ steps.v.outputs.tag }}" }
+        run: |
+          set -uo pipefail
+          echo "Navigation smoke FAILED on $TAG: rolling DDSEO back to ${PREV:-none}"
+          if [ -n "$PREV" ] && [ "$PREV" != "$TAG" ]; then
+            printf '%s\n%s\n\n' "$GH_ACTOR" "$GH_TOKEN" | ssh vps "deploy $PREV" && echo "RESULT: rolled back to $PREV; run FAILED (smoke)"
+          else
+            echo "no previous tag to return to; the live site stays on $TAG, fix forward"
+          fi
+          exit 1
       - name: Cleanup SSH key
         if: always()
         run: rm -f ~/.ssh/ddseo_deploy

@@ -1,0 +1,138 @@
+// Post-deploy navigation smoke. Runs on the GitHub runner (or locally) against BASE as the internal "Smoke" user.
+// For en and ar, desktop and mobile (hamburger menu): clicks every sidebar link and checks that the page really changed and rendered.
+// Exit code 1 on any dead link, console/page error, >=400 on /_next/ or ?_rsc= requests, covered link, or API call slower than 2 s.
+// Env: BASE (default https://ddotsseo.com), SMOKE_EMAIL, SMOKE_PASSWORD, SMOKE_FORCE_FAIL=1 (drill: fail on purpose after the real checks).
+// Never prints credentials. Needs Chromium (pnpm --filter @ddseo/web exec playwright install --with-deps chromium).
+import { createRequire } from "node:module";
+const require = createRequire(new URL("../../apps/web/package.json", import.meta.url));
+const { chromium } = require("playwright");
+
+const BASE = (process.env.BASE ?? "https://ddotsseo.com").replace(/\/$/, "");
+const EMAIL = process.env.SMOKE_EMAIL, PASSWORD = process.env.SMOKE_PASSWORD;
+if (!EMAIL || !PASSWORD) { console.error("nav-smoke: SMOKE_EMAIL and SMOKE_PASSWORD are required"); process.exit(2); }
+const NAV_TIMEOUT = 10_000, API_MAX_MS = 2_000;
+const failures = [], rows = [];
+const fail = (where, msg) => { failures.push(`${where}: ${msg}`); console.log(`FAIL ${where}: ${msg}`); };
+
+async function signedContext(browser, viewport) {
+  const ctx = await browser.newContext({ viewport, baseURL: BASE });
+  const res = await ctx.request.post(`${BASE}/api/auth/sign-in/email`, { data: { email: EMAIL, password: PASSWORD }, headers: { origin: BASE } });
+  if (!res.ok()) throw new Error(`sign-in failed (HTTP ${res.status()})`);
+  return ctx;
+}
+
+// 1) API timings through the public site (same path the browser uses)
+async function apiTimings(browser) {
+  const ctx = await signedContext(browser, { width: 1280, height: 900 });
+  const timed = async (name, path, headers = {}) => {
+    const t = Date.now(); const r = await ctx.request.get(`${BASE}${path}`, { headers, timeout: 15_000 }); const ms = Date.now() - t;
+    const ok = r.ok() && ms < API_MAX_MS;
+    rows.push({ check: `api ${name}`, result: ok ? "ok" : "FAIL", detail: `${r.status()} ${ms} ms` });
+    if (!ok) fail(`api ${name}`, `HTTP ${r.status()} in ${ms} ms (limit ${API_MAX_MS} ms)`);
+    return r.ok() ? await r.json() : null;
+  };
+  const orgs = await timed("/api/orgs", "/api/orgs");
+  const org = orgs?.[0]?.id;
+  if (!org) fail("setup", "the Smoke user has no workspace");
+  else await timed("/api/projects", "/api/projects", { "x-org-id": org });
+  await timed("/api/account/status", "/api/account/status");
+  // What the SERVER sees when it renders pages (a page can look empty while the browser-side API works).
+  const d = await timed("server-side view (/en/diag)", "/en/diag");
+  const bad = d && ["orgs", "projects", "accountStatus"].filter((k) => d[k]?.ok !== true);
+  if (!d || bad.length) fail("server-side view", d ? `server render cannot read: ${bad.join(", ")} (${JSON.stringify(d)})` : "no answer");
+  await ctx.close();
+}
+
+// 2) clicks
+async function walk(browser, locale, mode) {
+  const vp = mode === "mobile" ? { width: 390, height: 800 } : { width: 1280, height: 900 };
+  const tag = `${locale}/${mode}`;
+  const ctx = await signedContext(browser, vp);
+  const page = await ctx.newPage();
+  let current = "start";
+  const events = [];
+  page.on("pageerror", (e) => events.push(`pageerror: ${String(e).slice(0, 160)}`));
+  page.on("console", (m) => { if (m.type() === "error") events.push(`console.error: ${m.text().slice(0, 160)}`); });
+  page.on("response", (r) => { const u = r.url(); if (r.status() >= 400 && (u.includes("/_next/") || u.includes("?_rsc=") || u.includes("&_rsc="))) events.push(`HTTP ${r.status()} ${u.replace(BASE, "").slice(0, 120)}`); });
+
+  const linkSel = mode === "mobile" ? "header details:first-of-type nav a" : "aside nav a";
+  const openMenu = async () => {
+    if (mode !== "mobile") return;
+    if (!(await page.locator("header details").first().evaluate((d) => d.open))) await page.locator("header details > summary").first().click();
+  };
+  await page.goto(`/${locale}`, { waitUntil: "domcontentloaded", timeout: 30_000 });
+  await page.locator("main").first().waitFor({ state: "visible", timeout: NAV_TIMEOUT });
+  await page.waitForLoadState("networkidle", { timeout: 20_000 }).catch(() => {}); // let React hydrate before touching the menu
+  await openMenu();
+  const hrefs = await page.$$eval(linkSel, (as) => as.map((a) => a.getAttribute("href")).filter(Boolean));
+  if (hrefs.length < 15) fail(tag, `only ${hrefs.length} sidebar links found (expected the full menu)`);
+  events.length = 0;
+  let okCount = 0;
+  for (const href of hrefs) {
+    current = `${tag} ${href}`;
+    if (!href.startsWith("/")) { rows.push({ check: `${tag} ${href}`, result: "skipped", detail: "external" }); continue; }
+    events.length = 0;
+    const t0 = Date.now();
+    try {
+      await openMenu();
+      const link = page.locator(`${linkSel}[href="${href}"]`).first();
+      await link.scrollIntoViewIfNeeded({ timeout: 5000 });
+      const covered = await link.evaluate((a) => { const r = a.getBoundingClientRect(); const el = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return !(el === a || a.contains(el)); });
+      if (covered) throw new Error("another element covers the link centre");
+      await link.click({ timeout: 5000 });
+      const hpath = href.split("#")[0];
+      const want = hpath === `/${locale}` ? new RegExp(`^/${locale}/?$`) : new RegExp(hpath.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "/?$");
+      await page.waitForURL((u) => want.test(u.pathname), { timeout: NAV_TIMEOUT });
+      await page.locator("main").first().waitFor({ state: "visible", timeout: NAV_TIMEOUT });
+      await page.waitForLoadState("networkidle", { timeout: NAV_TIMEOUT }).catch(() => {});
+      if (events.length) throw new Error(events.slice(0, 3).join(" | "));
+      okCount++;
+      rows.push({ check: `${tag} ${href}`, result: "ok", detail: `${Date.now() - t0} ms` });
+    } catch (e) {
+      const msg = String(e.message ?? e).split("\n")[0].slice(0, 200);
+      rows.push({ check: `${tag} ${href}`, result: "FAIL", detail: msg });
+      fail(`${tag} ${href}`, msg);
+      // a dead link must not hide the rest: reload the app home and carry on
+      await page.goto(`/${locale}`, { waitUntil: "domcontentloaded", timeout: 30_000 }).catch(() => {});
+      await page.waitForLoadState("networkidle", { timeout: 20_000 }).catch(() => {});
+    }
+  }
+  // project switcher + language toggle
+  try {
+    current = `${tag} switcher`;
+    const sw = page.locator("header select").first();
+    await sw.waitFor({ state: "visible", timeout: NAV_TIMEOUT });
+    const n = await sw.locator("option").count();
+    if (n < 1) throw new Error("project switcher has no projects");
+    await sw.click({ timeout: 5000 });
+    const cur = await sw.inputValue();
+    if (n > 1) { const other = await sw.locator("option").evaluateAll((os, c) => os.map((o) => o.value).find((v) => v !== c), cur); await sw.selectOption(other); await page.waitForLoadState("networkidle", { timeout: NAV_TIMEOUT }).catch(() => {}); await sw.selectOption(cur); }
+    rows.push({ check: `${tag} project switcher`, result: "ok", detail: `${n} project(s)` });
+    current = `${tag} language toggle`;
+    const other = locale === "en" ? "ar" : "en";
+    await page.locator(`header a[href^="/${other}"]`).first().click({ timeout: 5000 });
+    await page.waitForURL((u) => u.pathname.startsWith(`/${other}`), { timeout: NAV_TIMEOUT });
+    await page.locator("main").first().waitFor({ state: "visible", timeout: NAV_TIMEOUT });
+    rows.push({ check: `${tag} language toggle`, result: "ok", detail: `-> ${other}` });
+  } catch (e) {
+    const msg = String(e.message ?? e).split("\n")[0].slice(0, 200);
+    rows.push({ check: current, result: "FAIL", detail: msg });
+    fail(current, msg);
+  }
+  console.log(`${tag}: ${okCount}/${hrefs.filter((h) => h.startsWith("/")).length} links ok`);
+  await ctx.close();
+}
+
+const browser = await chromium.launch();
+try {
+  await apiTimings(browser);
+  for (const locale of ["en", "ar"]) for (const mode of ["desktop", "mobile"]) if (!process.env.SMOKE_ONLY || process.env.SMOKE_ONLY === `${locale}/${mode}`) await walk(browser, locale, mode);
+} catch (e) {
+  fail("smoke", String(e.message ?? e).split("\n")[0]);
+} finally { await browser.close(); }
+
+if (process.env.SMOKE_FORCE_FAIL === "1") fail("drill", "SMOKE_FORCE_FAIL=1: failing on purpose to exercise the automatic rollback");
+console.log("\nresult | check | detail");
+for (const r of rows) console.log(`${r.result} | ${r.check} | ${r.detail}`);
+console.log(`\nnav-smoke: ${rows.filter((r) => r.result === "ok").length} ok, ${failures.length} failed`);
+process.exit(failures.length ? 1 : 0);
