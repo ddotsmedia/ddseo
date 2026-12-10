@@ -19,7 +19,9 @@ export async function sendMail(pool: pg.Pool, m: MailMessage, send: SendFn = res
   const id = ins.rows[0]?.id as string | undefined;
   if (!id) return "duplicate";
   if (!process.env.RESEND_API_KEY && send === resendSend) return (await pool.query("UPDATE email_outbox SET status = 'no_provider' WHERE id = $1", [id]), "no_provider");
-  const ok = await send(m).catch(() => false);
+  // Admin kill switch for the email provider: the message stays in the outbox as failed.
+  const off = (await pool.query("SELECT 1 FROM admin_settings WHERE key = 'provider_off:resend'")).rows[0];
+  const ok = off ? false : await send(m).catch(() => false);
   await pool.query("UPDATE email_outbox SET status = $2, sent_at = CASE WHEN $2 = 'sent' THEN now() END WHERE id = $1", [id, ok ? "sent" : "failed"]);
   return ok ? "sent" : "failed";
 }

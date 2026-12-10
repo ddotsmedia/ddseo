@@ -5,11 +5,28 @@ export class BudgetExceededError extends Error {
   constructor(public readonly remaining: number, public readonly requested: number) { super(`budget exceeded: ${remaining} remaining, ${requested} requested`); }
 }
 
+/** Raised when the platform admin switched a provider off or its monthly cap is reached. Callers treat it like an exhausted budget (provider data is "unavailable", never zero). */
+export class ProviderDisabledError extends BudgetExceededError {
+  constructor(public readonly provider: string, public readonly why: "off" | "cap") { super(0, 0); this.message = `provider ${provider} is ${why === "off" ? "switched off by the platform admin" : "at its monthly cap"}`; }
+}
+
+/** Admin kill switch and monthly USD cap per provider (admin_settings). No row = enabled and uncapped. */
+export async function assertProviderAllowed(provider: string, p: pg.Pool, now = new Date()): Promise<void> {
+  const rows = (await p.query("SELECT key, value FROM admin_settings WHERE key = ANY($1)", [[`provider_off:${provider}`, `provider_cap:${provider}`]])).rows as { key: string; value: unknown }[];
+  if (rows.find((r) => r.key === `provider_off:${provider}`)?.value === true) throw new ProviderDisabledError(provider, "off");
+  const cap = Number(rows.find((r) => r.key === `provider_cap:${provider}`)?.value);
+  if (Number.isFinite(cap) && cap > 0) {
+    const spent = Number((await p.query("SELECT coalesce(sum(cost_usd),0) AS s FROM provider_spend_daily WHERE provider = $1 AND day >= $2::date", [provider, monthStart(now)])).rows[0].s);
+    if (spent >= cap) throw new ProviderDisabledError(provider, "cap");
+  }
+}
+
 const monthStart = (d = new Date()) => `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}-01`;
 
 /** Units are USD of provider spend. The budgets row is locked FOR UPDATE, so parallel reservations can never oversell the cap. */
-export async function reserveBudget(orgId: string, units: number, o: { jobId?: string; now?: Date; pool?: pg.Pool } = {}): Promise<string> {
+export async function reserveBudget(orgId: string, units: number, o: { jobId?: string; now?: Date; pool?: pg.Pool; provider?: string } = {}): Promise<string> {
   if (!(units > 0)) throw new Error("units must be positive");
+  await assertProviderAllowed(o.provider ?? "dataforseo", o.pool ?? getPool(), o.now);
   return withTenant(orgId, async (db) => {
     const row = (await db.query("SELECT cap_units::float AS cap, reserved_units::float AS reserved, used_units::float AS used FROM budgets WHERE org_id = $1 AND month = $2 FOR UPDATE", [orgId, monthStart(o.now)])).rows[0];
     if (!row) throw new BudgetExceededError(0, units);                         // no budget set = nothing may be spent
@@ -30,6 +47,7 @@ export async function settleBudget(orgId: string, reservationId: string, a: { pr
     const ins = await db.query("INSERT INTO usage_ledger (org_id, reservation_id, provider, unit, quantity, cost_usd, provider_charge_ref) VALUES ($1,$2,$3,$4,$5,$6,$7) ON CONFLICT (provider, provider_charge_ref) DO NOTHING RETURNING id",
       [orgId, reservationId, a.provider, a.unit, a.quantity, a.costUsd, a.chargeRef ?? null]);
     const used = ins.rowCount ? Math.min(a.costUsd, r.units) : 0;
+    if (ins.rowCount) await db.query("INSERT INTO provider_spend_daily (day, provider, cost_usd, calls) VALUES (($1::timestamptz AT TIME ZONE 'UTC')::date, $2, $3, 1) ON CONFLICT (day, provider) DO UPDATE SET cost_usd = provider_spend_daily.cost_usd + EXCLUDED.cost_usd, calls = provider_spend_daily.calls + 1", [(a.now ?? new Date()).toISOString(), a.provider, a.costUsd]);
     await db.query("UPDATE budgets SET reserved_units = reserved_units - $3, used_units = used_units + $4 WHERE org_id = $1 AND month = $2", [orgId, monthStart(a.now), r.units, used]);
     await db.query("UPDATE usage_reservations SET status = 'settled' WHERE id = $1", [reservationId]);
   }, a.pool ?? getPool());

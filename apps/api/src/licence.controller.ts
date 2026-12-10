@@ -1,29 +1,16 @@
-import { BadRequestException, Body, CanActivate, Controller, ExecutionContext, ForbiddenException, Get, Inject, Injectable, NotFoundException, Param, ParseUUIDPipe, Post, Query, Res, UseGuards } from "@nestjs/common";
-import { fromNodeHeaders } from "better-auth/node";
+import { BadRequestException, Body, Controller, ForbiddenException, Get, Inject, NotFoundException, Param, ParseUUIDPipe, Post, Query, Req, UseGuards } from "@nestjs/common";
+import { AdminGuard } from "./admin.guard.js";
+import { audit, toCsv } from "./admin.service.js";
 import { withTenant } from "@ddseo/db";
 import { LICENCE_DAYS, LICENCE_LIMITS, generateLicenceKey, hashLicenceKey, licenceState, normalizeLicenceKey } from "@ddseo/shared";
-import type { Response } from "express";
 import type pg from "pg";
 import { sendDueReminders, sendRedeemedEmail } from "./reminders.js";
-import { activeLimits, orgUsage } from "./usage.js";
-import { AUTH, AuthGuard, PG_POOL, Tenant, TenantGuard, UserId, type TenantCtx } from "./tenant.js";
-import type { Auth } from "./auth.js";
+import { activeLimits, effectiveLimits, orgUsage } from "./usage.js";
+import { AuthGuard, PG_POOL, Tenant, TenantGuard, UserId, type TenantCtx } from "./tenant.js";
 
 const pepper = () => process.env.LICENCE_PEPPER ?? process.env.TOKEN_ENC_KEY ?? "dev-licence-pepper";
 
-/** Platform admin = signed-in user whose email is listed in ADMIN_EMAILS (comma separated). No list = no admins. */
-@Injectable()
-export class AdminGuard implements CanActivate {
-  constructor(@Inject(AUTH) private readonly auth: Auth) {}
-  async canActivate(ctx: ExecutionContext): Promise<boolean> {
-    const req = ctx.switchToHttp().getRequest();
-    const session = await this.auth.api.getSession({ headers: fromNodeHeaders(req.headers) });
-    const admins = (process.env.ADMIN_EMAILS ?? "").split(",").map((s) => s.trim().toLowerCase()).filter(Boolean);
-    if (!session || !admins.includes(session.user.email.toLowerCase())) throw new ForbiddenException();
-    req.userId = session.user.id;
-    return true;
-  }
-}
+export { AdminGuard } from "./admin.guard.js";
 
 const csvCell = (s: string) => `"${s.replace(/"/g, '""')}"`;
 
@@ -35,7 +22,7 @@ export class LicenceController {
   /** Creates a batch. Plaintext keys are returned once (JSON + CSV); only hashes are stored. */
   @Post("admin/licences")
   @UseGuards(AdminGuard)
-  async create(@Body() body: { count?: number; email?: string; domain?: string; batch?: string; days?: number }) {
+  async create(@Req() req: { admin: import("./admin.service.js").AdminCtx }, @Body() body: { count?: number; email?: string; domain?: string; batch?: string; days?: number }) {
     const count = Number(body?.count ?? 1);
     if (!Number.isInteger(count) || count < 1 || count > 500) throw new BadRequestException("count must be 1-500");
     const email = body?.email?.trim().toLowerCase() || null, domain = body?.domain?.trim().toLowerCase().replace(/^@/, "") || null;
@@ -48,6 +35,7 @@ export class LicenceController {
       await this.pool.query("INSERT INTO licences (key_hash, key_hint, batch, bound_email, bound_domain, duration_days) VALUES ($1,$2,$3,$4,$5,$6)", [hashLicenceKey(key, pepper()), key.slice(-4), batch, email, domain, days]);
       keys.push(key);
     }
+    await audit(this.pool, req.admin, "licence.create", batch, undefined, { count, email, domain, days });
     const csv = ["key,batch,bound_email,bound_domain,duration_days", ...keys.map((k) => [k, batch, email ?? "", domain ?? "", String(days)].map(csvCell).join(","))].join("\n");
     return { batch, keys, csv };
   }
@@ -55,7 +43,7 @@ export class LicenceController {
   /** Runs the reminder sweep now (also runs hourly in the API process). */
   @Post("admin/licence-reminders")
   @UseGuards(AdminGuard)
-  async reminders() { return { sent: await sendDueReminders(this.pool) }; }
+  async reminders(@Req() req: { admin: import("./admin.service.js").AdminCtx }) { const sent = await sendDueReminders(this.pool); await audit(this.pool, req.admin, "licence.reminders", null, undefined, { sent }); return { sent }; }
 
   @Get("admin/licences")
   @UseGuards(AdminGuard)
@@ -69,7 +57,7 @@ export class LicenceController {
 
   @Post("admin/licences/:id/:action")
   @UseGuards(AdminGuard)
-  async act(@Param("id", ParseUUIDPipe) id: string, @Param("action") action: string, @Body() body: { days?: number }) {
+  async act(@Req() req: { admin: import("./admin.service.js").AdminCtx }, @Param("id", ParseUUIDPipe) id: string, @Param("action") action: string, @Body() body: { days?: number }) {
     const sql: Record<string, [string, unknown[]]> = {
       revoke: ["UPDATE licences SET status = 'revoked', redeemed_org = NULL WHERE id = $1 RETURNING id", [id]],
       suspend: ["UPDATE licences SET suspended = true WHERE id = $1 AND status = 'redeemed' RETURNING id", [id]],
@@ -80,6 +68,7 @@ export class LicenceController {
     if (!q) throw new BadRequestException("action must be revoke, suspend, unsuspend or extend");
     const r = await this.pool.query(q[0], q[1]);
     if (!r.rows[0]) throw new NotFoundException("licence not found or action not applicable");
+    await audit(this.pool, req.admin, `licence.${action}`, id, undefined, action === "extend" ? { days: q[1][1] } : undefined);
     return { id, action };
   }
 
@@ -114,7 +103,7 @@ export class LicenceController {
   @UseGuards(AuthGuard, TenantGuard)
   async mine(@Tenant() t: TenantCtx) {
     const row = (await this.pool.query("SELECT status, suspended, redeemed_at, expires_at, renewal_requested_at FROM licences WHERE redeemed_org = $1 AND status = 'redeemed'", [t.orgId])).rows[0];
-    return { ...licenceState(row), expiresAt: row?.expires_at ?? null, renewalRequestedAt: row?.renewal_requested_at ?? null, limits: LICENCE_LIMITS, usage: await orgUsage(this.pool, t.orgId), enforced: (await activeLimits(this.pool, t.orgId)) !== null, required: process.env.REQUIRE_LICENCE === "1" };
+    return { ...licenceState(row), expiresAt: row?.expires_at ?? null, renewalRequestedAt: row?.renewal_requested_at ?? null, limits: await effectiveLimits(this.pool, t.orgId), usage: await orgUsage(this.pool, t.orgId), enforced: (await activeLimits(this.pool, t.orgId)) !== null, required: process.env.REQUIRE_LICENCE === "1" };
   }
 
   /** Notifies the platform owner (visible in admin as renewal_requested_at). Allowed while read-only. */

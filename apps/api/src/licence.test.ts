@@ -25,6 +25,7 @@ d("api: licence keys (admin, redeem, expiry = read-only)", () => {
 
   beforeAll(async () => {
     process.env.ADMIN_EMAILS = adminEmail;
+    await pool.query("INSERT INTO admins (email) VALUES ($1) ON CONFLICT DO NOTHING", [adminEmail]);
     app = await createApp(pool, { queue: { async enqueue() {} }, collectQueue: { async enqueue() {} }, rankQueue: { async enqueue() {} }, aiQueue: { async enqueue() {} } });
     await app.init();
     http = request(app.getHttpServer());
@@ -33,7 +34,7 @@ d("api: licence keys (admin, redeem, expiry = read-only)", () => {
     other = await mk(`lic2-${randomUUID()}@test.local`);
     org = (await http.post("/api/orgs").set(as(U)).send({ name: "Lic Org" })).body.id;
   });
-  afterAll(async () => { process.env.ADMIN_EMAILS = saved; await app.close(); await pool.end(); });
+  afterAll(async () => { await pool.query("DELETE FROM admins WHERE email = $1", [adminEmail]); process.env.ADMIN_EMAILS = saved; await app.close(); await pool.end(); });
 
   it("only listed admins can create or list licences", async () => {
     expect((await http.post("/api/admin/licences").set(as(U)).send({ count: 1 })).status).toBe(403);

@@ -24,11 +24,13 @@ d("api: account settings (email + password, current password required)", () => {
 
   beforeAll(async () => {
     process.env.ADMIN_EMAILS = `${adminEmail},${newAdminEmail}`;
+    // The admins table is authoritative once it has rows (other test files add some), so list these admins there too.
+    await pool.query("INSERT INTO admins (email) VALUES ($1),($2) ON CONFLICT DO NOTHING", [adminEmail, newAdminEmail]);
     app = await createApp(pool, { queue: { async enqueue() {} }, collectQueue: { async enqueue() {} }, rankQueue: { async enqueue() {} }, aiQueue: { async enqueue() {} } });
     await app.init();
     http = request(app.getHttpServer());
   });
-  afterAll(async () => { process.env.ADMIN_EMAILS = saved; await app.close(); await pool.end(); });
+  afterAll(async () => { await pool.query("DELETE FROM admins WHERE email = ANY($1)", [[adminEmail, newAdminEmail]]); process.env.ADMIN_EMAILS = saved; await app.close(); await pool.end(); });
 
   it("requires sign-in", async () => {
     expect((await http.post("/api/account/email").send({ currentPassword: PW, newEmail: "x@y.com" })).status).toBe(401);

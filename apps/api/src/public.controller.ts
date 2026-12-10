@@ -7,6 +7,7 @@ import type pg from "pg";
 import { sendMail, turnstileVerify, type SendFn, type TurnstileFn } from "./mail.js";
 import { RateLimiter, clientIp, enforce, hashIp } from "./ratelimit.js";
 import { PG_POOL } from "./tenant.js";
+import { getSetting } from "./admin.service.js";
 
 export const PUBLIC_DEPS = Symbol("PUBLIC_DEPS");
 export interface AnswerSample { prompt: string; mentioned: boolean; cited: boolean }
@@ -47,10 +48,14 @@ export class PublicController {
   private limiter: RateLimiter;
   constructor(@Inject(PG_POOL) private readonly pool: pg.Pool, @Inject(PUBLIC_DEPS) private readonly deps: PublicDeps) { this.limiter = deps.limiter ?? new RateLimiter(); }
 
+  /** Admin switch: free tools can be closed (e.g. during abuse). */
+  private async freeToolsOpen() { if (!(await getSetting(this.pool, "free_tools_open").catch(() => true))) throw new ServiceUnavailableException("The free tools are paused right now. Please try again later."); }
+
   // -------- free 50-page audit (async job)
   @Post("audit")
   @HttpCode(202)
   async startAudit(@Req() req: never, @Body() body: { url?: string }) {
+    await this.freeToolsOpen();
     enforce(this.limiter, "audit", clientIp(req), 3, DAY);
     const u = publicUrl(body?.url, this.deps.guard);
     if (this.running >= 2) throw new ServiceUnavailableException("The free audit is busy. Please try again in a minute.");
@@ -94,6 +99,7 @@ export class PublicController {
   @Post("ai-check")
   @HttpCode(200)
   async aiCheck(@Req() req: never, @Body() body: { url?: string; brand?: string }) {
+    await this.freeToolsOpen();
     enforce(this.limiter, "aicheck", clientIp(req), 10, DAY);
     const u = publicUrl(body?.url, this.deps.guard);
     const brand = body?.brand?.trim().slice(0, 80) || "";
@@ -123,7 +129,7 @@ export class PublicController {
   // -------- free licence request (verified email, Turnstile, one per email and company domain)
   @Post("licence-request")
   @HttpCode(201)
-  async request(@Req() req: never, @Body() body: { email?: string; company?: string; locale?: string; turnstileToken?: string }) {
+  async request(@Req() req: never, @Body() body: { email?: string; company?: string; site?: string; note?: string; locale?: string; turnstileToken?: string }) {
     const ip = clientIp(req);
     enforce(this.limiter, "licreq", ip, 5, DAY);
     if (!(await (this.deps.turnstile ?? turnstileVerify)(body?.turnstileToken, ip))) throw new BadRequestException("We could not verify you are human. Please try again.");
@@ -133,7 +139,7 @@ export class PublicController {
     const issued = (await this.pool.query("SELECT 1 FROM licence_requests WHERE licence_id IS NOT NULL AND (email_norm = $1 OR ($2::text IS NOT NULL AND company_domain = $2))", [e.norm, company])).rows[0];
     if (issued) throw new ConflictException("A free licence has already been issued for this email or company. Contact us if you need another.");
     const token = randomBytes(24).toString("hex");
-    await this.pool.query("INSERT INTO licence_requests (email, email_norm, company_domain, company, locale, token_hash, ip_hash) VALUES ($1,$2,$3,$4,$5,$6,$7)", [e.email, e.norm, company, body?.company?.trim().slice(0, 120) || null, body?.locale === "ar" ? "ar" : "en", sha(token), hashIp(ip)]);
+    await this.pool.query("INSERT INTO licence_requests (email, email_norm, company_domain, company, site, note, locale, token_hash, ip_hash) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)", [e.email, e.norm, company, body?.company?.trim().slice(0, 120) || null, body?.site?.trim().slice(0, 200) || null, body?.note?.trim().slice(0, 500) || null, body?.locale === "ar" ? "ar" : "en", sha(token), hashIp(ip)]);
     const link = `${process.env.WEB_URL ?? "http://localhost:3010"}/${body?.locale === "ar" ? "ar" : "en"}/request-licence/verify?token=${token}`;
     const delivered = await sendMail(this.pool, { to: e.email, kind: "verify", subject: "Confirm your email for your free DDSEO licence", body: `Confirm your email to receive your free DDSEO licence key (valid 48 hours):\n\n${link}\n\nIf you did not ask for this, ignore this email.` }, this.deps.send);
     // Without a mail provider the link is returned in development only, so the flow can be tested end to end.
@@ -154,6 +160,13 @@ export class PublicController {
       if (!r || r.licence_id || new Date(r.expires_at) < new Date()) { await c.query("ROLLBACK"); throw bad; }
       const dup = (await c.query("SELECT 1 FROM licence_requests WHERE licence_id IS NOT NULL AND (email_norm = $1 OR ($2::text IS NOT NULL AND company_domain = $2))", [r.email_norm, r.company_domain])).rows[0];
       if (dup) { await c.query("ROLLBACK"); throw new ConflictException("A free licence has already been issued for this email or company."); }
+      // Admin switch: with manual approval on, a verified email waits in the admin queue instead of receiving a key at once.
+      if ((await getSetting(c as unknown as pg.Pool, "licence_requests_manual").catch(() => false)) === true && !r.decided_at) {
+        await c.query("UPDATE licence_requests SET verified_at = coalesce(verified_at, now()) WHERE id = $1", [r.id]);
+        await c.query("COMMIT");
+        return { status: "pending_approval", email: r.email };
+      }
+      if (r.decided_at) { await c.query("ROLLBACK"); throw new ConflictException("This request was already decided."); }
       const key = generateLicenceKey();
       const lic = (await c.query("INSERT INTO licences (key_hash, key_hint, batch, bound_email, duration_days) VALUES ($1,$2,'public-signup',$3,$4) RETURNING id", [hashLicenceKey(key, pepper()), key.slice(-4), r.email, LICENCE_DAYS])).rows[0];
       await c.query("UPDATE licence_requests SET verified_at = now(), licence_id = $2 WHERE id = $1", [r.id, lic.id]);

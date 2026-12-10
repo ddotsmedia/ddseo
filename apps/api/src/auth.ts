@@ -1,7 +1,9 @@
 import { betterAuth } from "better-auth";
+import { APIError, createAuthMiddleware } from "better-auth/api";
 import { twoFactor } from "better-auth/plugins";
 import type pg from "pg";
 import { sendMail } from "./mail.js";
+import { getSetting } from "./admin.service.js";
 
 /** Email/password + TOTP 2FA. Identity only; tenancy lives in memberships (RLS). */
 export function createAuth(pool: pg.Pool) {
@@ -13,7 +15,21 @@ export function createAuth(pool: pg.Pool) {
     baseURL: process.env.BETTER_AUTH_URL ?? "http://localhost:3001",
     basePath: "/api/auth",
     trustedOrigins: (process.env.WEB_ORIGINS ?? "http://localhost:3010").split(","),
-    emailAndPassword: { enabled: true, minPasswordLength: 10, requireEmailVerification: process.env.REQUIRE_EMAIL_VERIFICATION === "1" },
+    emailAndPassword: { enabled: true, minPasswordLength: 10, requireEmailVerification: process.env.REQUIRE_EMAIL_VERIFICATION === "1",
+      // Reset links go through the outbox like every other email (also used by the admin "force password reset").
+      sendResetPassword: async ({ user, url }) => { await sendMail(pool, { to: user.email, kind: "password_reset", subject: "Reset your DDSEO password", body: `Open this link to choose a new password (valid 1 hour):
+
+${url}
+
+If you did not ask for this, ignore this email.` }); } },
+    // Admin switches: sign-up can be closed; disabled users cannot start a session.
+    hooks: { before: createAuthMiddleware(async (ctx) => {
+      if (ctx.path === "/sign-up/email" && !(await getSetting(pool, "signup_open").catch(() => true))) throw new APIError("FORBIDDEN", { message: "Sign-up is closed right now." });
+    }) },
+    databaseHooks: { session: { create: { before: async (session) => {
+      const u = (await pool.query("SELECT disabled_at FROM users WHERE id = $1", [session.userId])).rows[0];
+      return u?.disabled_at ? false : { data: session };
+    } } } },
     // Verification mail goes through the outbox (Resend when RESEND_API_KEY is set). Required only when REQUIRE_EMAIL_VERIFICATION=1.
     emailVerification: { sendOnSignUp: process.env.REQUIRE_EMAIL_VERIFICATION === "1", autoSignInAfterVerification: true,
       sendVerificationEmail: async ({ user, url }) => { await sendMail(pool, { to: user.email, kind: "verify_account", subject: "Confirm your DDSEO account", body: `Confirm your email to finish creating your account:

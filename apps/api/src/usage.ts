@@ -20,10 +20,18 @@ export async function orgUsage(pool: pg.Pool, orgId: string): Promise<Record<Lim
   }, pool);
 }
 
+/** Licence limits with the platform admin's per-workspace overrides applied (only known keys, non-negative integers). */
+export async function effectiveLimits(pool: pg.Pool, orgId: string): Promise<typeof LICENCE_LIMITS> {
+  const o = (await pool.query("SELECT limits FROM workspace_overrides WHERE org_id = $1", [orgId])).rows[0]?.limits as Record<string, unknown> | null | undefined;
+  const out: Record<string, number> = { ...LICENCE_LIMITS };
+  for (const k of Object.keys(LICENCE_LIMITS)) { const v = o?.[k]; if (typeof v === "number" && Number.isInteger(v) && v >= 0) out[k] = v; }
+  return out as typeof LICENCE_LIMITS;
+}
+
 /** Limits bind only while a licence is active; workspaces without one (dev/demo, REQUIRE_LICENCE unset) are unlimited. */
 export async function activeLimits(pool: pg.Pool, orgId: string): Promise<typeof LICENCE_LIMITS | null> {
   const lic = (await pool.query("SELECT status, suspended, redeemed_at, expires_at FROM licences WHERE redeemed_org = $1 AND status = 'redeemed'", [orgId])).rows[0];
-  return licenceState(lic).state === "active" ? LICENCE_LIMITS : null;
+  return licenceState(lic).state === "active" ? effectiveLimits(pool, orgId) : null;
 }
 
 /** Throws a friendly 403 {code:"limit_reached"} if adding `adding` of `kind` would exceed the licence. Returns the remaining allowance (Infinity when unlimited). */

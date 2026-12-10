@@ -16,11 +16,13 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 /** Valid Better Auth session required; sets req.userId. */
 @Injectable()
 export class AuthGuard implements CanActivate {
-  constructor(@Inject(AUTH) private readonly auth: Auth) {}
+  constructor(@Inject(AUTH) private readonly auth: Auth, @Inject(PG_POOL) private readonly pool: pg.Pool) {}
   async canActivate(ctx: ExecutionContext): Promise<boolean> {
     const req = ctx.switchToHttp().getRequest();
     const session = await this.auth.api.getSession({ headers: fromNodeHeaders(req.headers) });
     if (!session) throw new UnauthorizedException();
+    // A user disabled by the platform admin is signed out everywhere (sessions are also deleted when disabling).
+    if ((await this.pool.query("SELECT 1 FROM users WHERE id = $1 AND disabled_at IS NOT NULL", [session.user.id])).rows[0]) throw new UnauthorizedException("account disabled");
     req.userId = session.user.id;
     return true;
   }
@@ -40,7 +42,8 @@ export class TenantGuard implements CanActivate {
     // An expired, suspended or revoked licence makes the workspace read-only (renewal requests stay possible).
     if (!["GET", "HEAD", "OPTIONS"].includes(req.method) && !String(req.path).endsWith("/licence/request-renewal")) {
       const lic = (await this.pool.query("SELECT status, suspended, redeemed_at, expires_at FROM licences WHERE redeemed_org = $1 AND status = 'redeemed'", [orgId])).rows[0];
-      const s = licenceState(lic).state;
+      let s = licenceState(lic).state;
+      if ((await this.pool.query("SELECT 1 FROM workspace_overrides WHERE org_id = $1 AND suspended", [orgId])).rows[0]) s = "suspended";   // admin hard suspension (works without a licence)
       if (s === "expired" || s === "suspended" || (s === "none" && process.env.REQUIRE_LICENCE === "1")) throw new ForbiddenException({ statusCode: 403, message: s === "none" ? "A licence is required to make changes." : "Your licence is not active: the workspace is read-only.", code: "licence_inactive" });
     }
     const allowed = this.reflector.getAllAndOverride<Role[] | undefined>("roles", [ctx.getHandler(), ctx.getClass()]);

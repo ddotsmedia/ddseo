@@ -1,4 +1,5 @@
-import { BadRequestException, Body, Controller, ForbiddenException, Inject, Post, UseGuards, ConflictException } from "@nestjs/common";
+import { BadRequestException, Body, Controller, ForbiddenException, Get, Inject, Post, UseGuards, ConflictException } from "@nestjs/common";
+import { isAdminEmail } from "./admin.service.js";
 import type pg from "pg";
 import { AUTH, AuthGuard, PG_POOL, UserId } from "./tenant.js";
 import type { Auth } from "./auth.js";
@@ -18,6 +19,13 @@ export class AccountController {
     const ctx = await this.auth.$context;
     if (!row?.password || !(await ctx.password.verify({ hash: row.password, password: current }))) throw new ForbiddenException("current password is wrong");
     return { accountRowId: row.id, ctx };
+  }
+
+  /** Used by the app shell to show the Admin section and by Settings to nag about 2FA. Says nothing about other users. */
+  @Get("status")
+  async status(@UserId() userId: string) {
+    const u = (await this.pool.query(`SELECT email, "twoFactorEnabled" AS tf FROM users WHERE id = $1`, [userId])).rows[0];
+    return { admin: !!u && (await isAdminEmail(this.pool, u.email)), twoFactor: !!u?.tf, require2fa: process.env.ADMIN_REQUIRE_2FA !== "0" };
   }
 
   @Post("email")
