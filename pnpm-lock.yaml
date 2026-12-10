@@ -187,9 +187,15 @@ importers:
 
   packages/providers:
     dependencies:
+      '@ddseo/crawler':
+        specifier: workspace:*
+        version: link:../crawler
       '@ddseo/shared':
         specifier: workspace:*
         version: link:../shared
+      undici:
+        specifier: ^7.10.0
+        version: 7.30.2
       zod:
         specifier: ^3.25.0
         version: 3.25.76

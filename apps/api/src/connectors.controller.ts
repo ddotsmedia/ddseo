@@ -18,6 +18,7 @@ export const defaultGoogleDeps = (): GoogleDeps => ({ cfg: googleConfigFromEnv()
 
 const WRITE: Role[] = ["owner", "admin", "analyst"];
 const SERVICES = Object.keys(GOOGLE_SCOPES) as GoogleService[];
+const DEFAULT_SERVICES: GoogleService[] = ["gsc", "ga4"];     // Merchant and Business Profile are opt-in: they ask for more access
 const GSC_SITE = /^(sc-domain:[a-z0-9.-]+|https?:\/\/[^\s]+)$/i;
 const GA4_PROPERTY = /^\d{1,20}$/;
 
@@ -54,7 +55,7 @@ export class ConnectorsController {
   @Roles(...WRITE)
   async start(@Tenant() t: TenantCtx, @Param("projectId", ParseUUIDPipe) projectId: string, @Body() body: { services?: string[] }) {
     const cfg = this.cfg();
-    const services = (body?.services?.length ? body.services : SERVICES) as GoogleService[];
+    const services = (body?.services?.length ? body.services : DEFAULT_SERVICES) as GoogleService[];
     if (!services.every((s) => SERVICES.includes(s))) throw new BadRequestException("unknown service");
     await this.tx(t.orgId, async (db) => {
       if (!(await db.query("SELECT 1 FROM projects WHERE id = $1", [projectId])).rows[0]) throw new NotFoundException("project not found");

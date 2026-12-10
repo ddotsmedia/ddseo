@@ -53,3 +53,25 @@ describe("conversational query detection", () => {
     expect(conversationalReason("")).toBeNull();
   });
 });
+
+import { coverageMatrix, parseBrief, parseTitleMeta, parseUpgrades } from "./aiactions.js";
+describe("S7 content actions", () => {
+  it("brief: questions must come from People Also Ask and mustCover from the shared terms; empty outlines are rejected", () => {
+    const b = parseBrief(JSON.stringify({ title: "CRM pricing explained", audience: "Small teams", outline: [{ heading: "Plans", points: ["a", "b"] }, { heading: "" }], questions: ["How much is a CRM?", "Invented question?"], mustCover: ["pricing", "blockchain"] }), { paa: ["How much is a CRM?"], sharedTerms: ["pricing", "startups"] });
+    expect(b.questions).toEqual(["How much is a CRM?"]); expect(b.mustCover).toEqual(["pricing"]); expect(b.outline).toHaveLength(1);
+    expect(() => parseBrief(JSON.stringify({ title: "t", outline: [] }), { paa: [], sharedTerms: [] })).toThrow();
+  });
+  it("title/meta: five options max, lengths checked in code, duplicates and off-topic options dropped", () => {
+    const t = (n: number, c = "x") => `CRM pricing ${c.repeat(Math.max(0, n - 12))}`.slice(0, n);
+    const d = (n: number) => ("CRM pricing guide for small teams " + "y".repeat(100)).slice(0, n);
+    const opts = [{ title: t(45, "a"), description: d(120) }, { title: t(45, "a"), description: d(120) }, { title: t(10), description: d(120) }, { title: t(70), description: d(120) }, { title: t(50, "b"), description: d(60) }, { title: "Totally unrelated words about gardening here", description: "Gardening tips and tricks for the spring season, written for everyone who likes flowers a lot." }, { title: t(40, "c"), description: d(155) }];
+    const r = parseTitleMeta(JSON.stringify(opts), "crm pricing");
+    expect(r.map((x) => x.title.length)).toEqual([45, 40]);
+    expect(r.every((x) => x.title.length >= 30 && x.title.length <= 60 && x.description.length >= 70 && x.description.length <= 155)).toBe(true);
+  });
+  it("upgrades only add terms from the missing list; coverage matrix is computed from headings", () => {
+    expect(parseUpgrades(JSON.stringify([{ section: "Pricing table", reason: "Peers show one", addTerms: ["pricing", "crypto"] }, { section: "", reason: "x" }]), ["pricing", "startups"])).toEqual([{ section: "Pricing table", reason: "Peers show one", addTerms: ["pricing"] }]);
+    const m = coverageMatrix([{ url: "own", headings: ["Intro", "Plans overview"] }, { url: "a", headings: ["Pricing plans", "Reviews"] }, { url: "b", headings: ["Plans compared", "Reviews and ratings"] }]);
+    expect(m.rows.map((r) => [r.term, r.covered])).toEqual([["plans", [true, true, true]], ["reviews", [false, true, true]]]);
+  });
+});

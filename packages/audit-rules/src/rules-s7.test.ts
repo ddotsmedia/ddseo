@@ -54,4 +54,12 @@ describe("plan §2Q rules", () => {
       expect(f?.severity).toBe("low");                                                       // informational, no "AI agent score"
     }
   });
+
+  it("ecommerce: variant URLs without a main-product canonical and thin collection pages", () => {
+    const v1 = page("https://x.com/products/shirt?color=red"), v2 = page("https://x.com/products/shirt?color=blue", {}, { canonical: "https://x.com/products/shirt" }), v3 = page("https://x.com/products/shirt?utm=a");
+    expect(hits([v1, v2, v3], "variant-url-indexable-duplicate").map((x) => x.url)).toEqual(["https://x.com/products/shirt?color=red"]);
+    const thin = page("https://x.com/collections/shoes", { wordCount: 60 }, { outlinks: ["https://x.com/products/a", "https://x.com/products/b"] });
+    const full = page("https://x.com/collections/hats", { wordCount: 60 }, { outlinks: ["a", "b", "c", "d"].map((x) => "https://x.com/products/" + x) });
+    expect(hits([thin, full], "thin-collection-page").map((x) => x.url)).toEqual(["https://x.com/collections/shoes"]);
+  });
 });

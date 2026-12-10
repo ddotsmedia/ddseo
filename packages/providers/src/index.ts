@@ -40,3 +40,6 @@ export * from "./knowledge.js";
 export * from "./clarity.js";
 export * from "./dataforseo-ai-volume.js";
 export * from "./dataforseo-backlinks.js";
+export * from "./dataforseo-mentions.js";
+export * from "./merchant.js";
+export * from "./wordpress.js";

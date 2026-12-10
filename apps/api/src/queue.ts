@@ -81,3 +81,20 @@ export class BullAiQueue implements AiQueue, OnApplicationShutdown {
   async enqueue(data: AiJobData): Promise<void> { await this.q.add("ai", data, { jobId: `ai-${data.cohortId}-${new Date().toISOString().slice(0, 10)}` }); }
   async onApplicationShutdown(): Promise<void> { await this.q.close(); }
 }
+
+/** Generic background task (render checks, change deliveries, local grids). Same queue name as apps/worker/src/tasks.ts. */
+export interface TaskJobData { orgId: string; projectId: string; kind: string; params: Record<string, unknown>; dedupeKey: string }
+export interface TaskQueue { enqueue(data: TaskJobData): Promise<void> }
+export const TASK_QUEUE = Symbol("TASK_QUEUE");
+export class BullTaskQueue implements TaskQueue, OnApplicationShutdown {
+  private readonly q: Queue<TaskJobData>;
+  constructor(url = process.env.REDIS_URL ?? "redis://localhost:6379") {
+    const u = new URL(url);
+    this.q = new Queue<TaskJobData>("ddseo-task", {
+      connection: { host: u.hostname, port: Number(u.port || 6379), password: u.password || undefined, maxRetriesPerRequest: null },
+      defaultJobOptions: { attempts: 2, backoff: { type: "exponential", delay: 30_000 }, removeOnComplete: 1000, removeOnFail: 5000 },
+    });
+  }
+  async enqueue(data: TaskJobData): Promise<void> { await this.q.add(data.kind, data, { jobId: data.dedupeKey.replace(/:/g, "-") }); }
+  async onApplicationShutdown(): Promise<void> { await this.q.close(); }
+}

@@ -526,6 +526,18 @@ const groupsOf = (pages: PageRecord[]) => { const g = new Map<string, PageRecord
 
 const S7_RULES: Rule[] = [
   {
+    id: "variant-url-indexable-duplicate", version: 1, severity: "medium", confidence: 0.6, title: "Product variant URLs (colour, size, variant) that are indexable and do not point to the main product page",
+    recommendation: "Set the canonical of variant URLs to the main product URL, or noindex them, so one product is not split across many URLs. Looks for variant, colour, size or SKU parameters.",
+    check: (ctx) => [...ctx.pages.values()].filter((p) => indexableHtml(p) && /[?&](variant|color|colour|size|sku|attribute_[a-z_]+)=/i.test(p.url)
+      && (!p.canonical || p.canonical === p.url)).map((p) => ({ url: p.url })),
+  },
+  {
+    id: "thin-collection-page", version: 1, severity: "low", confidence: 0.55, title: "Collection or category pages that list few products and have little text",
+    recommendation: "Add products and a short helpful introduction, or merge the page into a stronger collection. Flags /collections, /category and /shop pages with under 4 product links and under 150 words.",
+    check: (ctx) => [...ctx.pages.values()].filter((p) => indexableHtml(p) && /^\/(collections?|category|categories|shop)\/[^/]+\/?$/.test(new URL(p.url).pathname) && !p.url.includes("?")
+      && p.outlinks.filter((o) => /\/products?\//.test(o)).length < 4 && p.signals.wordCount < 150).map((p) => ({ url: p.url, detail: { productLinks: p.outlinks.filter((o) => /\/products?\//.test(o)).length, words: p.signals.wordCount } })),
+  },
+  {
     id: "keyword-stuffing-suspected", version: 1, severity: "medium", confidence: 0.5, title: "Pages where one word makes up an unusually large share of the text",
     recommendation: "Reword the page so it reads naturally. This compares each page with other pages on the same template, needs at least 150 content words and 4 pages in the template, and is a heuristic: there is no keyword-density target to hit.",
     check: (ctx) => {

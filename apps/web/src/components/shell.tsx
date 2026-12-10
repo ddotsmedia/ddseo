@@ -21,6 +21,10 @@ export async function Shell({ locale, children }: { locale: string; children: Re
       <p className="mt-3 px-3 text-xs uppercase tracking-wide text-[var(--muted)]">&nbsp;</p>
       <Link className={item} href={L("/actions")}>{t("nav.actions")}</Link>
       <Link className={item} href={L("/kpis")}>{locale === "ar" ? "الأهداف والنتائج" : "Goals & outcomes"}</Link>
+      <Link className={item} href={L("/content")}>{locale === "ar" ? "ذكاء المحتوى" : "Content intelligence"}</Link>
+      <Link className={item} href={L("/reputation")}>{locale === "ar" ? "السمعة" : "Reputation"}</Link>
+      <Link className={item} href={L("/rendering")}>{locale === "ar" ? "العرض والتسوق" : "Rendering and shopping"}</Link>
+      <Link className={item} href={L("/logs")}>{locale === "ar" ? "سجلات الزواحف" : "Bot logs"}</Link>
       <Link className={item} href={L("/backlinks")}>{locale === "ar" ? "الروابط الخلفية" : "Backlinks"}</Link>
       <Link className={item} href={L("/prompt-research")}>{locale === "ar" ? "أبحاث الأسئلة" : "Prompt research"}</Link>
       <Link className={item} href={L("/ai-actions")}>{locale === "ar" ? "اقتراحات الذكاء الاصطناعي" : "AI suggestions"}</Link>

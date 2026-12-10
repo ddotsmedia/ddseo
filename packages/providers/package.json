@@ -17,7 +17,9 @@
     "test": "vitest run --passWithNoTests"
   },
   "dependencies": {
+    "@ddseo/crawler": "workspace:*",
     "@ddseo/shared": "workspace:*",
+    "undici": "^7.10.0",
     "zod": "^3.25.0"
   },
   "files": [

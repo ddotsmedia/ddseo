@@ -1,5 +1,6 @@
 import { BadRequestException, Body, Controller, Get, HttpException, Inject, NotFoundException, Param, ParseUUIDPipe, Post, Query, UseGuards } from "@nestjs/common";
 import { withTenant, type Db } from "@ddseo/db";
+import { briefPrompt, parseBrief, parseTitleMeta, parseUpgrades, titleMetaPrompt, topicCoverage, upgradePrompt } from "@ddseo/shared";
 import { AI_ACTIONS_VERSION, PERCEPTION_VERSION, aggregatePerception, parsePerception, perceptionPrompt, type Perception, longTailPrompt, parseAngles, parseLongTail, serpPrompt, type SerpItemIn } from "@ddseo/shared";
 import type pg from "pg";
 import { SUMMARY_LLM, type SummaryLlm } from "./llm.js";
@@ -101,9 +102,80 @@ export class AiActionsController {
     });
   }
 
+  private async storedSerp(db: Db, projectId: string, keyword: string) {
+    const row = (await db.query<{ value: { rank: number | null; url: string | null; items?: { type: string; rank: number; url: string; title?: string }[] } }>(
+      "SELECT value FROM observations WHERE project_id = $1 AND subject_type = 'keyword_rank' AND subject_id = $2 AND status = 'ok' ORDER BY observed_at DESC LIMIT 1", [projectId, keyword])).rows[0];
+    const items = (row?.value?.items ?? []).filter((i) => i.type === "organic" && i.rank <= 10);
+    if (items.length < 3) throw new BadRequestException("There are no stored search results for this keyword yet. Run rank tracking for it first.");
+    return { items, ownUrl: row!.value.url };
+  }
+  private async ownPage(db: Db, projectId: string, url: string | null) {
+    if (!url) return null;
+    const r = (await db.query<{ title: string | null; h1: string[]; sig: { wordCount?: number } | null }>("SELECT p.title, p.h1, p.page_signals AS sig FROM crawl_pages p JOIN crawl_runs r ON r.id = p.crawl_run_id WHERE r.project_id = $1 AND p.url = $2 ORDER BY r.finished_at DESC NULLS LAST LIMIT 1", [projectId, url])).rows[0];
+    return r ? { title: r.title, headings: r.h1, words: Number(r.sig?.wordCount ?? 0) } : null;
+  }
+  private async run<T>(db: Db, t: TenantCtx, userId: string, projectId: string, kind: string, subject: string, input: unknown, call: () => Promise<T>) {
+    let out: T;
+    try { out = await call(); } catch (e) { if (e instanceof BadRequestException) throw e; throw new HttpException({ code: "ai_unavailable", message: "The AI service did not give a usable answer. Please try again." }, 502); }
+    const saved = await this.save(db, t, userId, projectId, kind, subject, input, out);
+    return { id: saved.id, infoClass: "generated", model: this.llm.model, subject, evidence: input, result: out };
+  }
+
+  /** Content brief v2: built from the stored top results, their People Also Ask questions and the terms most titles share. */
+  @Post("projects/:projectId/ai/brief")
+  @Roles(...WRITE)
+  brief(@Tenant() t: TenantCtx, @UserId() userId: string, @Param("projectId", ParseUUIDPipe) projectId: string, @Body() body: { keyword?: string }) {
+    const keyword = body?.keyword?.trim();
+    if (!keyword || keyword.length > 200) throw new BadRequestException("keyword required");
+    return this.tx(t, async (db) => {
+      await this.guard(db, projectId);
+      const { items, ownUrl } = await this.storedSerp(db, projectId, keyword);
+      const all = (await db.query<{ items: { type: string; title?: string }[] | null }>("SELECT value->'items' AS items FROM observations WHERE project_id = $1 AND subject_type = 'keyword_rank' AND subject_id = $2 AND status = 'ok' ORDER BY observed_at DESC LIMIT 1", [projectId, keyword])).rows[0]?.items ?? [];
+      const paa = [...new Set(all.filter((i) => i.type === "people_also_ask" && i.title).map((i) => i.title!.trim()))].slice(0, 12);
+      const titles = items.map((i) => i.title ?? "").filter(Boolean);
+      const sharedTerms = topicCoverage(keyword, titles, "").terms.map((x) => x.term);
+      const own = await this.ownPage(db, projectId, ownUrl);
+      const input = { titles, paa, sharedTerms, ownPage: own ? { title: own.title, headings: own.headings } : null };
+      return this.run(db, t, userId, projectId, "brief", keyword, input, async () => parseBrief(await this.llm.call!(briefPrompt(keyword, input)), input));
+    });
+  }
+
+  /** Five title and meta description options for one of your pages. Lengths are checked in code; the model's own length claims are ignored. */
+  @Post("projects/:projectId/ai/title-meta")
+  @Roles(...WRITE)
+  titleMeta(@Tenant() t: TenantCtx, @UserId() userId: string, @Param("projectId", ParseUUIDPipe) projectId: string, @Body() body: { keyword?: string; url?: string }) {
+    const keyword = body?.keyword?.trim(), url = body?.url?.trim();
+    if (!keyword || keyword.length > 200 || !url) throw new BadRequestException("keyword and page address required");
+    return this.tx(t, async (db) => {
+      await this.guard(db, projectId);
+      const pg = (await db.query<{ title: string | null; h1: string[]; meta: string | null }>("SELECT p.title, p.h1, p.meta_description AS meta FROM crawl_pages p JOIN crawl_runs r ON r.id = p.crawl_run_id WHERE r.project_id = $1 AND p.url = $2 ORDER BY r.finished_at DESC NULLS LAST LIMIT 1", [projectId, url])).rows[0];
+      if (!pg) throw new BadRequestException("That page was not found in your last crawl. Run a crawl first.");
+      const page = { title: pg.title, h1: pg.h1, description: pg.meta };
+      return this.run(db, t, userId, projectId, "title_meta", url, { keyword, page }, async () => { const r = parseTitleMeta(await this.llm.call!(titleMetaPrompt(keyword, page)), keyword); if (!r.length) throw new Error("no valid option"); return r; });
+    });
+  }
+
+  /** Where one of your pages falls short of the terms most top titles share, with AI-written section ideas that may only use those missing terms. */
+  @Post("projects/:projectId/ai/content-upgrade")
+  @Roles(...WRITE)
+  upgrade(@Tenant() t: TenantCtx, @UserId() userId: string, @Param("projectId", ParseUUIDPipe) projectId: string, @Body() body: { keyword?: string }) {
+    const keyword = body?.keyword?.trim();
+    if (!keyword || keyword.length > 200) throw new BadRequestException("keyword required");
+    return this.tx(t, async (db) => {
+      await this.guard(db, projectId);
+      const { items, ownUrl } = await this.storedSerp(db, projectId, keyword);
+      const own = await this.ownPage(db, projectId, ownUrl);
+      if (!own) throw new BadRequestException("Your page for this keyword was not found in the last crawl. Run a crawl first.");
+      const cov = topicCoverage(keyword, items.map((i) => i.title ?? "").filter(Boolean), `${own.title ?? ""} ${own.headings.join(" ")}`);
+      const missing = cov.terms.filter((x) => !x.covered).map((x) => x.term);
+      if (!missing.length) throw new BadRequestException("Your page already covers the terms most top results share.");
+      return this.run(db, t, userId, projectId, "content_upgrade", ownUrl!, { keyword, page: own, missingTerms: missing }, async () => parseUpgrades(await this.llm.call!(upgradePrompt(keyword, own, missing)), missing));
+    });
+  }
+
   @Get("projects/:projectId/ai/outputs")
   list(@Tenant() t: TenantCtx, @Param("projectId", ParseUUIDPipe) projectId: string, @Query("kind") kind?: string) {
-    if (kind !== undefined && kind !== "long_tail" && kind !== "serp_angles") throw new BadRequestException("invalid kind");
+    if (kind !== undefined && !["long_tail", "serp_angles", "brief", "title_meta", "content_upgrade"].includes(kind)) throw new BadRequestException("invalid kind");
     return this.tx(t, async (db) => {
       if (!(await db.query("SELECT 1 FROM projects WHERE id = $1", [projectId])).rows[0]) throw new NotFoundException("project not found");
       return (await db.query("SELECT id, kind, subject, input, output, model, version, created_at FROM ai_outputs WHERE project_id = $1 AND ($2::text IS NULL OR kind = $2) ORDER BY created_at DESC LIMIT 20", [projectId, kind ?? null])).rows;

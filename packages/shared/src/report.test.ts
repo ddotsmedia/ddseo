@@ -1,8 +1,27 @@
 import { describe, it, expect } from "vitest";
 import { buildJourney, buildReport, templateSummary, claimIsGrounded, llmSummary, allMetrics, type MonthInput } from "./report.js";
 
-const empty: MonthInput = { month: "2026-11", technical: { pagesCrawled: null, criticalPages: null, highPages: null, mediumPages: null, indexabilityBlockers: null }, search: { clicks: null, clicksPrev: null, impressions: null, impressionsPrev: null, keywordsTop10: null, keywordsTracked: null }, ai: { mentionRate: null, mentionRatePrev: null, answers: null, aiReadinessFailing: null, citationRate: null, promptsTracked: null, conversationalQueries: null }, content: { mainTextMissing: null, summaryMissing: null, questionHeadingsMissing: null, schemaInvalid: null, authorMissing: null, orgSchemaMissing: null, brandFacts: null }, traffic: { sessions: null, aiSessions: null, keyEvents: null, aiKeyEvents: null, revenue: null, aiRevenue: null }, delivery: { actionsCreated: null, actionsVerified: null, actionsOpen: null } };
-const full: MonthInput = { ...empty, technical: { pagesCrawled: 200, criticalPages: 0, highPages: 12, mediumPages: 77, indexabilityBlockers: 3 }, search: { clicks: 1200, clicksPrev: 1000, impressions: 40000, impressionsPrev: 40000, keywordsTop10: 8, keywordsTracked: 20 }, ai: { mentionRate: 0.25, mentionRatePrev: 0.2, answers: 40, aiReadinessFailing: 2, citationRate: 0.1, promptsTracked: 12, conversationalQueries: 30 }, content: { mainTextMissing: 14, summaryMissing: 6, questionHeadingsMissing: 6, schemaInvalid: 0, authorMissing: 6, orgSchemaMissing: 1, brandFacts: 8 }, traffic: { sessions: 5000, aiSessions: 90, keyEvents: 30, aiKeyEvents: 4, revenue: 1500.5, aiRevenue: 120 }, delivery: { actionsCreated: 6, actionsVerified: 3, actionsOpen: 9 } };
+const N = null;
+const empty: MonthInput = {
+  month: "2026-11",
+  search: { clicks: N, clicksPrev: N, impressions: N, impressionsPrev: N, avgPosition: N, avgPositionPrev: N, keywordsTracked: N, keywordsTop3: N, keywordsTop10: N, bofuGaps: N, alternativesGaps: N },
+  prompts: { tracked: N, conversationalQueries: N, journeyCells: N, aiVolume: N },
+  answer: { questionHeadingsMissing: N, answerTooLong: N, summaryMissing: N, tableImages: N, dateMismatch: N, schemaInvalid: N, aeoQuestions: N, paaOwn: N, snippetOwn: N, aioCitesOwn: N },
+  expertise: { authorMissing: N, policyPagesMissing: N, orgSchemaMissing: N, dataPages: N, examplePages: N, factFlags: N },
+  mentions: { answers: N, mentionRate: N, mentionRatePrev: N, citationRate: N, bySurface: [], ownCitationShare: N, newDomains: N, lostDomains: N, unlinkedMentions: N },
+  context: { sessions: N, aiSessions: N, keyEvents: N, aiKeyEvents: N, revenue: N, aiRevenue: N },
+  delivery: { actionsCreated: N, actionsVerified: N, actionsOpen: N },
+};
+const full: MonthInput = {
+  ...empty,
+  search: { clicks: 1200, clicksPrev: 1000, impressions: 40000, impressionsPrev: 40000, avgPosition: 8.4, avgPositionPrev: 9.1, keywordsTracked: 20, keywordsTop3: 3, keywordsTop10: 8, bofuGaps: 4, alternativesGaps: 1 },
+  prompts: { tracked: 12, conversationalQueries: 30, journeyCells: 2, aiVolume: 5400 },
+  answer: { questionHeadingsMissing: 6, answerTooLong: 2, summaryMissing: 6, tableImages: 0, dateMismatch: 1, schemaInvalid: 0, aeoQuestions: 10, paaOwn: 2, snippetOwn: 1, aioCitesOwn: 0 },
+  expertise: { authorMissing: 6, policyPagesMissing: 1, orgSchemaMissing: 1, dataPages: 3, examplePages: 4, factFlags: 2 },
+  mentions: { answers: 40, mentionRate: 0.25, mentionRatePrev: 0.2, citationRate: 0.1, bySurface: [{ surface: "chatgpt", mentionRate: 0.3, citationRate: 0.15, answers: 20 }, { surface: "gemini", mentionRate: 0.2, citationRate: 0.05, answers: 20 }], ownCitationShare: 0.08, newDomains: 5, lostDomains: 2, unlinkedMentions: 7 },
+  context: { sessions: 5000, aiSessions: 90, keyEvents: 30, aiKeyEvents: 4, revenue: 1500.5, aiRevenue: 120 },
+  delivery: { actionsCreated: 6, actionsVerified: 3, actionsOpen: 9 },
+};
 
 describe("five-pillar report", () => {
   it("has the five plan §2G pillars in order, with work delivered as a separate section; no data stays null (a real zero stays zero)", () => {
@@ -11,9 +30,11 @@ describe("five-pillar report", () => {
     expect(e.pillars.map((p) => p.title)).toEqual(["Win search", "Map prompts", "Answer clearly", "Prove expertise", "Earn mentions"]);
     expect(e.delivery.key).toBe("delivery");
     expect(allMetrics(e).filter((m) => !m.id.startsWith("delivery.")).every((m) => m.value === null)).toBe(true);
+    expect(e.context.key).toBe("context");
     expect(new Set(allMetrics(f).map((m) => m.id)).size).toBe(allMetrics(f).length);       // metric ids are unique
-    expect(allMetrics(f).find((m) => m.id === "tech.critical_pages")!.value).toBe(0);
     expect(allMetrics(f).find((m) => m.id === "answer.schema_invalid")!.value).toBe(0);
+    expect(allMetrics(f).find((m) => m.id === "ai.mention_rate.gemini")!.value).toBe(0.2);        // per-surface series, never merged
+    expect(allMetrics(f).find((m) => m.id === "search.avg_position")).toMatchObject({ value: 8.4, previous: 9.1 });
   });
   it("template summary compares with last month, states missing data as unknown, and every claim names metrics", () => {
     const s = templateSummary(buildReport(full));

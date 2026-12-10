@@ -4,15 +4,16 @@ import { GenerateButton } from "./generate-button";
 
 type Metric = { id: string; label: string; value: number | null; previous: number | null; unit: "count" | "ratio"; infoClass: string; source: string; denominator?: number | null };
 type Pillar = { key: string; title: string; metrics: Metric[] };
-type Res = { month: string; stored: boolean; report: { version: string; pillars: Pillar[]; delivery?: Pillar } | null; summary: { generatedBy: "template" | "llm"; model: string | null; claims: { text: string; metricIds: string[] }[]; dropped: number } | null };
+type Res = { month: string; stored: boolean; report: { version: string; pillars: Pillar[]; context?: Pillar; delivery?: Pillar } | null; summary: { generatedBy: "template" | "llm"; model: string | null; claims: { text: string; metricIds: string[] }[]; dropped: number } | null };
 
-const AR: Record<string, string> = { win_search: "اكسب البحث", map_prompts: "ارسم خريطة الأسئلة", answer_clearly: "أجب بوضوح", prove_expertise: "أثبت خبرتك", earn_mentions: "اكسب الإشارات", delivery: "العمل المنجز" };
+const AR: Record<string, string> = { win_search: "اكسب البحث", map_prompts: "ارسم خريطة الأسئلة", answer_clearly: "أجب بوضوح", prove_expertise: "أثبت خبرتك", earn_mentions: "اكسب الإشارات", context: "الزيارات والتحويلات (سياق)", delivery: "العمل المنجز" };
 const HELP: Record<string, [string, string]> = {
-  win_search: ["Rank, get found and turn visits into leads.", "تصدّر البحث وسهّل العثور عليك وحوّل الزيارات إلى عملاء."],
-  map_prompts: ["Know which questions people ask and track the ones that matter.", "اعرف الأسئلة التي يطرحها الناس وتتبّع المهم منها."],
-  answer_clearly: ["Make pages easy for people and AI to read and quote.", "اجعل صفحاتك سهلة القراءة والاقتباس للناس وللذكاء الاصطناعي."],
-  prove_expertise: ["Show who is behind the content and confirm your facts.", "أظهر من يقف وراء المحتوى وأكّد حقائق علامتك."],
-  earn_mentions: ["Be named and cited in AI answers, and win visits from them.", "احصل على ذكر واقتباس في إجابات الذكاء الاصطناعي وزيارات منها."],
+  win_search: ["Clicks, impressions, average position, top-3 and top-10 keywords, and bottom-of-funnel page gaps.", "النقرات والظهور ومتوسط المركز وكلمات المراكز 3 و10 وفجوات صفحات أسفل القمع."],
+  map_prompts: ["Prompts you track versus research candidates, buyer-journey coverage and AI search volume (estimate).", "الأسئلة التي تتتبعها مقابل المرشحة وتغطية رحلة المشتري وحجم البحث بالذكاء الاصطناعي (تقدير)."],
+  answer_clearly: ["Question headings, short answers, summaries, HTML tables, visible dates, valid schema and answer-box visibility.", "عناوين الأسئلة والإجابات القصيرة والملخصات والجداول والتواريخ والبيانات المنظّمة وظهور صناديق الإجابة."],
+  prove_expertise: ["Authors, about/contact pages, organisation markup, original data, case studies and brand-fact accuracy.", "المؤلفون وصفحات من نحن واتصل بنا وبيانات المنظمة والبيانات الأصلية ودراسات الحالة ودقة حقائق العلامة."],
+  earn_mentions: ["Mentions and citations per AI surface, your share of cited sources, new and lost referring domains, unlinked mentions.", "الذكر والاقتباس لكل واجهة وحصتك من المصادر والمواقع المُحيلة الجديدة والمفقودة والإشارات غير المرتبطة."],
+  context: ["Context for the journey view. Not one of the five pillars.", "سياق لعرض الرحلة. ليس من المحاور الخمسة."],
 };
 const lastMonth = () => { const d = new Date(); d.setUTCDate(1); d.setUTCMonth(d.getUTCMonth() - 1); return d.toISOString().slice(0, 7); };
 
@@ -44,9 +45,9 @@ export default async function MonthlyReport({ params, searchParams }: { params: 
             <li key={i}>{c.text} <span className="text-xs text-[var(--muted)]">{c.metricIds.map((id) => <a key={id} href={`#m-${id}`} className="ms-1 underline">{id}</a>)}</span></li>
           ))}</ul>
         </div>
-        {!r.report.delivery && <p role="note" className="rounded border border-amber-400 bg-amber-50 px-3 py-2 text-sm text-amber-900">{ar ? "أُنشئ هذا التقرير بصيغة قديمة. اضغط «إنشاء / تحديث التقرير» لعرضه بالمحاور الخمسة." : "This report was made in an older format. Click “Generate / refresh report” to see it in the five pillars."}</p>}
-        {[...r.report.pillars, ...(r.report.delivery ? [r.report.delivery] : [])].map((p) => (
-          <div key={p.key} className={"card" + (p.key === "delivery" ? " border-dashed" : "")}>
+        {!r.report.context && <p role="note" className="rounded border border-amber-400 bg-amber-50 px-3 py-2 text-sm text-amber-900">{ar ? "أُنشئ هذا التقرير بصيغة قديمة. اضغط «إنشاء / تحديث التقرير» لعرضه بالمحاور الخمسة." : "This report was made in an older format. Click “Generate / refresh report” to see it in the five pillars."}</p>}
+        {[...r.report.pillars, ...(r.report.context ? [r.report.context] : []), ...(r.report.delivery ? [r.report.delivery] : [])].map((p) => (
+          <div key={p.key} className={"card" + (p.key === "delivery" || p.key === "context" ? " border-dashed" : "")}>
             <h2 className="font-medium">{ar ? AR[p.key] ?? p.title : p.title}</h2>
             {HELP[p.key] && <p className="mb-2 text-xs text-[var(--muted)]">{HELP[p.key]![ar ? 1 : 0]}</p>}
             <table className="w-full text-sm"><thead><tr className="border-b border-[var(--border)] text-[var(--muted)]"><th className="py-1 text-start">{ar ? "المقياس" : "Metric"}</th><th className="py-1 text-start">{ar ? "هذا الشهر" : "This month"}</th><th className="py-1 text-start">{ar ? "الشهر السابق" : "Last month"}</th><th className="py-1 text-start">{ar ? "المصدر" : "Source"}</th></tr></thead>

@@ -15,3 +15,7 @@ export * from "./refresh.js";
 export * from "./report.js";
 export * from "./aiactions.js";
 export * from "./backlinks.js";
+export * from "./content.js";
+export * from "./reputation.js";
+export * from "./logs.js";
+export * from "./render.js";

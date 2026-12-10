@@ -49,3 +49,7 @@ Haiku: features, rules, tests, migrations, UI. Sonnet: architecture, security/au
 
 ## Owner testing guide
 - Keep docs/TESTING.md current: after each task that adds a visible feature, append a numbered manual test (page URL on http://localhost:3010, what to click, what the owner should see, which key it needs or "works without keys"). Mark features that run on stubs as "stub data until <KEY> is added".
+
+## Build-all mode (owner, 2026-12-10)
+- Build every remaining RUN.md task through S9 (incl. plan §2Q, docs/PILLARS.md) without pausing for owner review; owner tests manually after deploy using docs/TESTING.md.
+- Keep automated tests per package; run the full pnpm test once at the end of each sprint and fix failures before moving on.

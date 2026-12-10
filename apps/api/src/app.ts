@@ -22,6 +22,14 @@ import { RefreshController } from "./refresh.controller.js";
 import { ReportController } from "./report.controller.js";
 import { AiActionsController } from "./aiactions.controller.js";
 import { BACKLINKS, BacklinksController, backlinksFromEnv, type BacklinksFn } from "./backlinks.controller.js";
+import { BullTaskQueue, TASK_QUEUE, type TaskQueue } from "./queue.js";
+import { RenderController } from "./render.controller.js";
+import { MerchantController } from "./merchant.controller.js";
+import { WP_DEPS, WordPressController, type WpDeps } from "./wordpress.controller.js";
+import { LOG_RESOLVER, LogsController, systemResolver } from "./logs.controller.js";
+import type { Resolver } from "@ddseo/shared";
+import { MENTIONS, MentionsController, mentionsFromEnv, type MentionsFn } from "./mentions.controller.js";
+import { IntelController, PROFILE_GUARD, type ProfileDeps } from "./intel.controller.js";
 import { AI_VOLUME, ResearchController, aiVolumeFromEnv, type AiVolumeFn } from "./research.controller.js";
 import { SUMMARY_LLM, anthropicLlm, type SummaryLlm } from "./llm.js";
 import { AdminGuard, LicenceController } from "./licence.controller.js";
@@ -31,20 +39,21 @@ import { BullRankQueue, RANK_QUEUE, type RankQueue } from "./queue.js";
 
 @Module({})
 class AppModule {
-  static forPool(pool: pg.Pool, auth: Auth, queue: CrawlQueue, google: GoogleDeps, collectQueue: CollectQueue, rankQueue: RankQueue, aiQueue: AiQueue, publicDeps: PublicDeps, summaryLlm: SummaryLlm, aiVolume: AiVolumeFn, backlinks: BacklinksFn): DynamicModule {
+  static forPool(pool: pg.Pool, auth: Auth, queue: CrawlQueue, google: GoogleDeps, collectQueue: CollectQueue, rankQueue: RankQueue, aiQueue: AiQueue, publicDeps: PublicDeps, summaryLlm: SummaryLlm, aiVolume: AiVolumeFn, backlinks: BacklinksFn, profile: ProfileDeps, mentions: MentionsFn, resolver: Resolver, tasks: TaskQueue, wp: WpDeps): DynamicModule {
     return {
       module: AppModule,
-      controllers: [HealthController, OrgsController, ProjectsController, WorkController, ConnectorsController, OverviewController, SetupController, KeywordsController, InsightsController, GeoController, BrandController, LicenceController, PublicController, KpiController, RefreshController, ReportController, AiActionsController, ResearchController, BacklinksController],
-      providers: [{ provide: BACKLINKS, useValue: backlinks }, { provide: AI_VOLUME, useValue: aiVolume }, { provide: SUMMARY_LLM, useValue: summaryLlm }, { provide: PG_POOL, useValue: pool }, { provide: AUTH, useValue: auth }, { provide: CRAWL_QUEUE, useValue: queue }, { provide: GOOGLE, useValue: google }, { provide: COLLECT_QUEUE, useValue: collectQueue }, { provide: RANK_QUEUE, useValue: rankQueue }, { provide: AI_QUEUE, useValue: aiQueue }, { provide: PUBLIC_DEPS, useValue: publicDeps }, AuthGuard, TenantGuard, AdminGuard],
+      controllers: [HealthController, OrgsController, ProjectsController, WorkController, ConnectorsController, OverviewController, SetupController, KeywordsController, InsightsController, GeoController, BrandController, LicenceController, PublicController, KpiController, RefreshController, ReportController, AiActionsController, ResearchController, BacklinksController, IntelController, MentionsController, LogsController, RenderController, MerchantController, WordPressController],
+      providers: [{ provide: WP_DEPS, useValue: wp }, { provide: TASK_QUEUE, useValue: tasks }, { provide: LOG_RESOLVER, useValue: resolver }, { provide: MENTIONS, useValue: mentions }, { provide: PROFILE_GUARD, useValue: profile }, { provide: BACKLINKS, useValue: backlinks }, { provide: AI_VOLUME, useValue: aiVolume }, { provide: SUMMARY_LLM, useValue: summaryLlm }, { provide: PG_POOL, useValue: pool }, { provide: AUTH, useValue: auth }, { provide: CRAWL_QUEUE, useValue: queue }, { provide: GOOGLE, useValue: google }, { provide: COLLECT_QUEUE, useValue: collectQueue }, { provide: RANK_QUEUE, useValue: rankQueue }, { provide: AI_QUEUE, useValue: aiQueue }, { provide: PUBLIC_DEPS, useValue: publicDeps }, AuthGuard, TenantGuard, AdminGuard],
     };
   }
 }
 
 /** Better Auth owns /api/auth/*; it must see the raw body, so mount it before express.json(). */
-export async function createApp(pool: pg.Pool, opts: { queue?: CrawlQueue; google?: GoogleDeps; collectQueue?: CollectQueue; rankQueue?: RankQueue; aiQueue?: AiQueue; publicDeps?: PublicDeps; summaryLlm?: SummaryLlm; aiVolume?: AiVolumeFn; backlinks?: BacklinksFn } = {}): Promise<NestExpressApplication> {
+export async function createApp(pool: pg.Pool, opts: { queue?: CrawlQueue; google?: GoogleDeps; collectQueue?: CollectQueue; rankQueue?: RankQueue; aiQueue?: AiQueue; publicDeps?: PublicDeps; summaryLlm?: SummaryLlm; aiVolume?: AiVolumeFn; backlinks?: BacklinksFn; profile?: ProfileDeps; mentions?: MentionsFn; resolver?: Resolver; taskQueue?: TaskQueue; wp?: WpDeps } = {}): Promise<NestExpressApplication> {
   const auth = createAuth(pool);
-  const app = await NestFactory.create<NestExpressApplication>(AppModule.forPool(pool, auth, opts.queue ?? new BullCrawlQueue(), opts.google ?? defaultGoogleDeps(), opts.collectQueue ?? new BullCollectQueue(), opts.rankQueue ?? new BullRankQueue(), opts.aiQueue ?? new BullAiQueue(), opts.publicDeps ?? {}, opts.summaryLlm ?? anthropicLlm(), opts.aiVolume === undefined ? aiVolumeFromEnv() : opts.aiVolume, opts.backlinks === undefined ? backlinksFromEnv() : opts.backlinks), { bodyParser: false, logger: ["error", "warn"] });
+  const app = await NestFactory.create<NestExpressApplication>(AppModule.forPool(pool, auth, opts.queue ?? new BullCrawlQueue(), opts.google ?? defaultGoogleDeps(), opts.collectQueue ?? new BullCollectQueue(), opts.rankQueue ?? new BullRankQueue(), opts.aiQueue ?? new BullAiQueue(), opts.publicDeps ?? {}, opts.summaryLlm ?? anthropicLlm(), opts.aiVolume === undefined ? aiVolumeFromEnv() : opts.aiVolume, opts.backlinks === undefined ? backlinksFromEnv() : opts.backlinks, opts.profile ?? {}, opts.mentions === undefined ? mentionsFromEnv() : opts.mentions, opts.resolver ?? systemResolver, opts.taskQueue ?? new BullTaskQueue(), opts.wp ?? {}), { bodyParser: false, logger: ["error", "warn"] });
   app.use("/api/auth", toNodeHandler(auth));
+  app.use("/api/projects/:projectId/logs", express.text({ type: "text/*", limit: "8mb" }));   // access logs are plain text
   app.use(express.json({ limit: "256kb" }));
   return app;
 }

@@ -85,3 +85,60 @@ export function conversationalReason(q: string): "question_word" | "long_query" 
   if (EN_START.test(t) || AR_START.test(t) || /[?؟]$/.test(t)) return "question_word";
   return t.split(/\s+/).length >= 6 ? "long_query" : null;
 }
+
+// ---------- S7 content actions: brief v2, title/meta options, content upgrade (all `generated`, validated against the stored inputs) ----------
+export interface Brief { title: string; audience: string; outline: { heading: string; points: string[] }[]; questions: string[]; mustCover: string[] }
+export const BRIEF_SYSTEM = "You write a content brief for one search keyword. You are given the stored top search results (titles), the People Also Ask questions, the terms most top titles share, and our current page. Reply with JSON only: {\"title\": string, \"audience\": string, \"outline\": [{\"heading\": string, \"points\": string[]}], \"questions\": string[], \"mustCover\": string[]}. outline has at most 8 sections of at most 4 points each. questions must be copied from the People Also Ask list. mustCover must come from the shared terms list. Do not state facts, numbers or statistics about the topic.";
+export const briefPrompt = (keyword: string, i: { titles: string[]; paa: string[]; sharedTerms: string[]; ownPage: { title: string | null; headings: string[] } | null }) => ({ system: BRIEF_SYSTEM, user: JSON.stringify({ keyword, ...i }) });
+export function parseBrief(raw: string, i: { paa: string[]; sharedTerms: string[] }): Brief {
+  const o = json(raw);
+  if (!o || Array.isArray(o) || typeof o.title !== "string") throw new Error("bad brief");
+  const paa = new Set(i.paa.map(norm)), terms = new Set(i.sharedTerms.map(norm));
+  const outline = (Array.isArray(o.outline) ? o.outline : []).slice(0, 8).map((s: any) => ({ heading: clean(s?.heading, 100), points: (Array.isArray(s?.points) ? s.points : []).slice(0, 4).map((p: unknown) => clean(p, 160)).filter(Boolean) })).filter((s: { heading: string }) => s.heading);
+  if (!outline.length) throw new Error("empty outline");
+  return { title: clean(o.title, 120), audience: clean(o.audience, 160), outline,
+    questions: (Array.isArray(o.questions) ? o.questions : []).map((q: unknown) => clean(q, 200)).filter((q: string) => paa.has(norm(q))),
+    mustCover: (Array.isArray(o.mustCover) ? o.mustCover : []).map((t: unknown) => clean(t, 40)).filter((t: string) => terms.has(norm(t))) };
+}
+
+export interface TitleMeta { title: string; description: string }
+export const TITLE_META_LIMITS = { title: [30, 60], description: [70, 155] } as const;
+export const TITLE_META_SYSTEM = "You write title tag and meta description options for one page. Reply with JSON only: an array of exactly 5 objects {\"title\": string, \"description\": string}. title is 30 to 60 characters, description is 70 to 155 characters, both in the page's language, both naturally mention the topic. Do not promise results and do not invent facts.";
+export const titleMetaPrompt = (keyword: string, page: { title: string | null; h1: string[]; description: string | null }) => ({ system: TITLE_META_SYSTEM, user: JSON.stringify({ keyword, page }) });
+/** Length-checked in code, never trusted from the model: options outside the limits, duplicates, or not mentioning a keyword term are dropped. */
+export function parseTitleMeta(raw: string, keyword: string): TitleMeta[] {
+  const arr = json(raw);
+  if (!Array.isArray(arr)) throw new Error("not an array");
+  const kw = keyword.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter((w) => w.length >= 3);
+  const seen = new Set<string>(), out: TitleMeta[] = [];
+  for (const x of arr.slice(0, 10)) {
+    const title = clean(x?.title, 200), description = clean(x?.description, 400);
+    const [t0, t1] = TITLE_META_LIMITS.title, [d0, d1] = TITLE_META_LIMITS.description;
+    if (title.length < t0 || title.length > t1 || description.length < d0 || description.length > d1) continue;
+    if (kw.length && !kw.some((w) => (title + " " + description).toLowerCase().includes(w))) continue;
+    if (seen.has(norm(title))) continue;
+    seen.add(norm(title)); out.push({ title, description });
+    if (out.length === 5) break;
+  }
+  return out;
+}
+
+export interface Upgrade { section: string; reason: string; addTerms: string[] }
+export const UPGRADE_SYSTEM = "You suggest how to upgrade one existing page so it covers its topic better. You are given the page's headings and the terms that most top-ranking titles share but the page does not cover. Reply with JSON only: an array of at most 6 objects {\"section\": string, \"reason\": string, \"addTerms\": string[]}. addTerms must come from the missing terms list. Do not state facts or statistics.";
+export const upgradePrompt = (keyword: string, page: { title: string | null; headings: string[]; words: number }, missingTerms: string[]) => ({ system: UPGRADE_SYSTEM, user: JSON.stringify({ keyword, page, missingTerms }) });
+export function parseUpgrades(raw: string, missingTerms: string[]): Upgrade[] {
+  const arr = json(raw);
+  if (!Array.isArray(arr)) throw new Error("not an array");
+  const ok = new Set(missingTerms.map(norm));
+  return arr.slice(0, 6).map((u: any) => ({ section: clean(u?.section, 100), reason: clean(u?.reason, 240), addTerms: (Array.isArray(u?.addTerms) ? u.addTerms : []).map((t: unknown) => clean(t, 40)).filter((t: string) => ok.has(norm(t))) })).filter((u) => u.section && u.reason);
+}
+
+/** Deterministic competitor coverage matrix (no AI): which pages have a heading about each topic term. Columns are the pages, rows the terms at least two pages' headings use. */
+export function coverageMatrix(pages: { url: string; headings: string[] }[]) {
+  const words = (h: string) => new Set(h.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter((w) => w.length >= 4));
+  const per = pages.map((p) => new Set(p.headings.flatMap((h) => [...words(h)])));
+  const count = new Map<string, number>();
+  for (const s of per) for (const w of s) count.set(w, (count.get(w) ?? 0) + 1);
+  const terms = [...count].filter(([, n]) => n >= 2).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, 25).map(([t]) => t);
+  return { pages: pages.map((p) => p.url), rows: terms.map((term) => ({ term, covered: per.map((s) => s.has(term)) })) };
+}

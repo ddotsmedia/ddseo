@@ -4,6 +4,8 @@ export type FetchFn = typeof fetch;
 export const GOOGLE_SCOPES = {
   gsc: "https://www.googleapis.com/auth/webmasters.readonly",
   ga4: "https://www.googleapis.com/auth/analytics.readonly",
+  merchant: "https://www.googleapis.com/auth/content",          // Merchant API product feed status (opt-in)
+  business: "https://www.googleapis.com/auth/business.manage",  // Google Business Profile (opt-in; needs Google API access approval)
 } as const;
 export type GoogleService = keyof typeof GOOGLE_SCOPES;
 
