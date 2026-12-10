@@ -1,13 +1,14 @@
 import { BadRequestException, Body, ConflictException, Controller, Get, HttpCode, Inject, NotFoundException, Param, Post, Req, ServiceUnavailableException } from "@nestjs/common";
 import { AI_BOTS, checkAiBots, crawl, guardedFetch, llmsTxtPresence, type GuardOptions, type PageRecord } from "@ddseo/crawler";
 import { RULES, runAudit } from "@ddseo/audit-rules";
-import { LICENCE_DAYS, generateLicenceKey, hashLicenceKey } from "@ddseo/shared";
+import { FREE_LIMITS, GROWTH_LIMITS, LICENCE_DAYS, VERIFIED_FREE_CRAWL_PAGES, generateLicenceKey, hashLicenceKey } from "@ddseo/shared";
 import { createHash, randomBytes } from "node:crypto";
 import type pg from "pg";
 import { sendMail, turnstileVerify, type SendFn, type TurnstileFn } from "./mail.js";
 import { RateLimiter, clientIp, enforce, hashIp } from "./ratelimit.js";
 import { PG_POOL } from "./tenant.js";
-import { getSetting } from "./admin.service.js";
+import { getSetting, notifyOwner } from "./admin.service.js";
+import { analyseInstant } from "./instant-check.js";
 
 export const PUBLIC_DEPS = Symbol("PUBLIC_DEPS");
 export interface AnswerSample { prompt: string; mentioned: boolean; cited: boolean }
@@ -28,6 +29,7 @@ export interface PublicDeps {
 const DAY = 86_400_000;
 const FREE_MAIL = new Set(["gmail.com", "googlemail.com", "outlook.com", "hotmail.com", "live.com", "yahoo.com", "icloud.com", "me.com", "proton.me", "protonmail.com", "aol.com", "gmx.com", "mail.com", "yandex.com"]);
 const pepper = () => process.env.LICENCE_PEPPER ?? process.env.TOKEN_ENC_KEY ?? "dev-licence-pepper";
+const PHONE_RE = /^\+?[0-9 ()-]{6,30}$/, TOKEN_RE = /^[0-9a-f]{48}$/;
 const sha = (s: string) => createHash("sha256").update(s).digest("hex");
 
 export function normalizeEmail(raw: string): { email: string; norm: string; domain: string } | null {
@@ -131,10 +133,29 @@ export class PublicController {
     };
   }
 
+  /** The plan numbers shown on the public pricing card; one source of truth (shared/plan.ts), so the site never drifts from what the server enforces. */
+  @Get("plans")
+  plans() { return { free: { ...FREE_LIMITS, verifiedCrawlPages: VERIFIED_FREE_CRAWL_PAGES }, growth: { ...GROWTH_LIMITS, days: LICENCE_DAYS } }; }
+
+  // -------- instant check on the home page: one field, five plain results, no sign-up, nothing stored
+  @Post("instant-check")
+  @HttpCode(200)
+  async instantCheck(@Req() req: never, @Body() body: { url?: string }) {
+    await this.freeToolsOpen();
+    enforce(this.limiter, "instant", clientIp(req), 12, DAY);
+    const u = publicUrl(body?.url, this.deps.guard);
+    const f = { guard: this.deps.guard, timeoutMs: 12_000, userAgent: "DDSEOBot-instant-check" };
+    const t0 = Date.now();
+    const [home, robots] = await Promise.all([guardedFetch(u.origin + "/", f).then((r) => ({ r, ms: Date.now() - t0 })), guardedFetch(u.origin + "/robots.txt", f)]);
+    if (!home.r.ok || home.r.status === null || !home.r.body) throw new BadRequestException("We could not read that website's home page. Check the address and that it is public.");
+    const checks = analyseInstant({ status: home.r.status, headers: home.r.headers, html: home.r.body, ms: home.ms, robotsStatus: robots.ok ? robots.status : null, robotsTxt: robots.ok && robots.status === 200 ? robots.body : null });
+    return { host: u.hostname, checks, note: "Read from your public home page. These are readiness signals, not a ranking.", cta: { text: "Start free", href: "/sign-up" } };
+  }
+
   // -------- free licence request (verified email, Turnstile, one per email and company domain)
   @Post("licence-request")
   @HttpCode(201)
-  async request(@Req() req: never, @Body() body: { email?: string; company?: string; site?: string; note?: string; locale?: string; turnstileToken?: string }) {
+  async request(@Req() req: never, @Body() body: { email?: string; company?: string; site?: string; note?: string; phone?: string; locale?: string; turnstileToken?: string }) {
     const ip = clientIp(req);
     enforce(this.limiter, "licreq", ip, 5, DAY);
     if (!(await (this.deps.turnstile ?? turnstileVerify)(body?.turnstileToken, ip))) throw new BadRequestException("We could not verify you are human. Please try again.");
@@ -143,12 +164,40 @@ export class PublicController {
     const company = FREE_MAIL.has(e.domain) ? null : e.domain;
     const issued = (await this.pool.query("SELECT 1 FROM licence_requests WHERE licence_id IS NOT NULL AND (email_norm = $1 OR ($2::text IS NOT NULL AND company_domain = $2))", [e.norm, company])).rows[0];
     if (issued) throw new ConflictException("A free licence has already been issued for this email or company. Contact us if you need another.");
-    const token = randomBytes(24).toString("hex");
-    await this.pool.query("INSERT INTO licence_requests (email, email_norm, company_domain, company, site, note, locale, token_hash, ip_hash) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)", [e.email, e.norm, company, body?.company?.trim().slice(0, 120) || null, body?.site?.trim().slice(0, 200) || null, body?.note?.trim().slice(0, 500) || null, body?.locale === "ar" ? "ar" : "en", sha(token), hashIp(ip)]);
-    const link = `${process.env.WEB_URL ?? "http://localhost:3010"}/${body?.locale === "ar" ? "ar" : "en"}/request-licence/verify?token=${token}`;
-    const delivered = await sendMail(this.pool, { to: e.email, kind: "verify", subject: "Confirm your email for your free DDSEO licence", body: `Confirm your email to receive your free DDSEO licence key (valid 48 hours):\n\n${link}\n\nIf you did not ask for this, ignore this email.` }, this.deps.send);
+    const token = randomBytes(24).toString("hex"), statusToken = randomBytes(24).toString("hex");
+    const phone = body?.phone?.trim().slice(0, 30) || null;
+    if (phone && !PHONE_RE.test(phone)) throw new BadRequestException("Enter a phone number with digits only, or leave it empty.");
+    await this.pool.query("INSERT INTO licence_requests (email, email_norm, company_domain, company, site, note, phone, locale, token_hash, status_token_hash, ip_hash) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)", [e.email, e.norm, company, body?.company?.trim().slice(0, 120) || null, body?.site?.trim().slice(0, 200) || null, body?.note?.trim().slice(0, 500) || null, phone, body?.locale === "ar" ? "ar" : "en", sha(token), sha(statusToken), hashIp(ip)]);
+    await notifyOwner(this.pool, { subject: "New licence request", body: `A new licence request arrived from ${e.email}. Open the admin Today page to review it.`, dedupeKey: `licreq:${sha(token)}` }, { send: this.deps.send });
+    const web = `${process.env.WEB_URL ?? "http://localhost:3010"}/${body?.locale === "ar" ? "ar" : "en"}/request-licence`;
+    const link = `${web}/verify?token=${token}`, statusLink = `${web}/status?token=${statusToken}`;
+    const delivered = await sendMail(this.pool, { to: e.email, kind: "verify", subject: "Confirm your email for your free DDSEO licence", body: `Confirm your email to receive your free DDSEO licence key (valid 48 hours):\n\n${link}\n\nFollow your request here:\n${statusLink}\n\nIf you did not ask for this, ignore this email.` }, this.deps.send);
     // Without a mail provider the link is returned in development only, so the flow can be tested end to end.
-    return { status: "verification_sent", ...(delivered === "no_provider" && process.env.NODE_ENV !== "production" ? { devVerifyUrl: link } : {}) };
+    return { status: "verification_sent", statusToken, ...(delivered === "no_provider" && process.env.NODE_ENV !== "production" ? { devVerifyUrl: link } : {}) };
+  }
+
+  /** Step 2 (optional): company, phone, what for. The status token is the capability; it cannot verify the email or release a key. */
+  @Post("licence-request/details")
+  @HttpCode(200)
+  async details(@Req() req: never, @Body() body: { statusToken?: string; company?: string; phone?: string; note?: string }) {
+    enforce(this.limiter, "licdetails", clientIp(req), 20, DAY);
+    if (!body?.statusToken || !TOKEN_RE.test(body.statusToken)) throw new BadRequestException("This link is invalid or has expired.");
+    const phone = body.phone?.trim().slice(0, 30) || null;
+    if (phone && !PHONE_RE.test(phone)) throw new BadRequestException("Enter a phone number with digits only, or leave it empty.");
+    const r = await this.pool.query("UPDATE licence_requests SET company = coalesce($2, company), phone = coalesce($3, phone), note = coalesce($4, note), details_at = now() WHERE status_token_hash = $1 AND licence_id IS NULL RETURNING id", [sha(body.statusToken), body.company?.trim().slice(0, 120) || null, phone, body.note?.trim().slice(0, 500) || null]);
+    if (!r.rows[0]) throw new NotFoundException("This request was not found or is already approved.");
+    return { saved: true };
+  }
+
+  /** Public status page data: pending / approved, never the key and never the email address. */
+  @Get("licence-request/status/:token")
+  async status(@Req() req: never, @Param("token") token: string) {
+    enforce(this.limiter, "licstatus", clientIp(req), 120, DAY);
+    if (!TOKEN_RE.test(token)) throw new NotFoundException("This link is invalid or has expired.");
+    const r = (await this.pool.query("SELECT created_at, verified_at, licence_id, decided_at, reject_reason FROM licence_requests WHERE status_token_hash = $1", [sha(token)])).rows[0];
+    if (!r) throw new NotFoundException("This link is invalid or has expired.");
+    const state = r.licence_id ? "approved" : r.decided_at ? "rejected" : r.verified_at ? "pending" : "unverified";
+    return { state, requestedAt: r.created_at, ...(state === "rejected" ? { reason: r.reject_reason } : {}) };
   }
 
   /** The emailed token proves email ownership; the key is shown once here and emailed. */
@@ -176,7 +225,7 @@ export class PublicController {
       const lic = (await c.query("INSERT INTO licences (key_hash, key_hint, batch, bound_email, duration_days) VALUES ($1,$2,'public-signup',$3,$4) RETURNING id", [hashLicenceKey(key, pepper()), key.slice(-4), r.email, LICENCE_DAYS])).rows[0];
       await c.query("UPDATE licence_requests SET verified_at = now(), licence_id = $2 WHERE id = $1", [r.id, lic.id]);
       await c.query("COMMIT");
-      await sendMail(this.pool, { to: r.email, kind: "licence", subject: "Your free DDSEO licence key", body: `Your licence key: ${key}\n\nSign in, open Licence and enter it. It gives you ${LICENCE_DAYS} days.`, dedupeKey: `licence:${lic.id}` }, this.deps.send);
+      await sendMail(this.pool, { to: r.email, kind: "licence", subject: "Your free DDSEO licence key", body: `Your licence key: ${key}\n\nSign in, open Settings, then Plan, and enter it. It gives you ${LICENCE_DAYS} days.`, dedupeKey: `licence:${lic.id}` }, this.deps.send);
       return { key, email: r.email, days: LICENCE_DAYS };
     } catch (e) { await c.query("ROLLBACK").catch(() => {}); throw e; } finally { c.release(); }
   }

@@ -118,7 +118,16 @@ export class AdminController {
       workspaces: (await this.pool.query("SELECT o.org_id, o.name, m.role FROM admin_member_index m JOIN admin_org_index o ON o.org_id = m.org_id WHERE m.user_id = $1 ORDER BY o.created_at", [id])).rows,
       sessions: (await this.pool.query(`SELECT id, "createdAt" AS created_at, "expiresAt" AS expires_at, "ipAddress" AS ip, "userAgent" AS agent FROM session WHERE "userId" = $1 ORDER BY "createdAt" DESC LIMIT 20`, [id])).rows,   // never the session token
       lastSignIn: (await this.pool.query(`SELECT max("createdAt") AS t FROM session WHERE "userId" = $1`, [id])).rows[0].t,
+      licences: (await this.pool.query("SELECT id, key_hint, batch, status, suspended, redeemed_at, expires_at, org_name, redeemed_org FROM licences WHERE redeemed_by = $1 OR lower(bound_email) = lower($2) ORDER BY created_at DESC LIMIT 20", [id, u.email])).rows,
+      emails: (await this.pool.query("SELECT id, kind, subject, status, created_at FROM email_outbox WHERE lower(to_email) = lower($1) ORDER BY created_at DESC LIMIT 30", [u.email])).rows,
+      projects: await this.userProjects(id),
     };
+  }
+
+  /** Projects of the workspaces this user belongs to (newest first, at most 5 workspaces x 20 projects). */
+  private async userProjects(userId: string) {
+    const orgs = (await this.pool.query("SELECT o.org_id, o.name FROM admin_member_index m JOIN admin_org_index o ON o.org_id = m.org_id WHERE m.user_id = $1 ORDER BY o.created_at DESC LIMIT 5", [userId])).rows as { org_id: string; name: string }[];
+    return (await eachOrg(this.pool, async (db) => (await db.query("SELECT p.id, p.name, p.domain, p.archived_at, (SELECT status FROM crawl_runs c WHERE c.project_id = p.id ORDER BY created_at DESC LIMIT 1) AS last_crawl_status FROM projects p ORDER BY p.created_at DESC LIMIT 20")).rows, orgs)).flatMap((o) => o.data.map((p: Record<string, unknown>) => ({ ...p, orgId: o.org_id, workspace: o.name })));
   }
 
   private async userRow(id: string) {
@@ -206,7 +215,9 @@ export class AdminController {
       recentCrawls: (await db.query("SELECT id, status, pages_crawled, created_at, finished_at, failure_reason FROM crawl_runs ORDER BY created_at DESC LIMIT 10")).rows,
       providerSpend: (await db.query("SELECT provider, coalesce(sum(cost_usd),0)::float AS usd FROM usage_ledger WHERE created_at >= date_trunc('month', now()) GROUP BY 1 ORDER BY 2 DESC")).rows,
     }), this.pool);
-    return { ...w, members, ...inner };
+    const licences = (await this.pool.query("SELECT id, key_hint, batch, status, suspended, redeemed_at, expires_at FROM licences WHERE redeemed_org = $1 ORDER BY created_at DESC LIMIT 20", [id])).rows;
+    const emails = members.length ? (await this.pool.query("SELECT id, to_email, kind, subject, status, created_at FROM email_outbox WHERE lower(to_email) = ANY($1) ORDER BY created_at DESC LIMIT 30", [members.map((m) => String(m.email).toLowerCase())])).rows : [];
+    return { ...w, members, ...inner, licences, emails };
   }
 
   /** Read-only "view as": what the workspace owner sees, produced by SELECTs in a READ ONLY transaction. Logged on every open. Connector tokens are never read. */
@@ -322,7 +333,7 @@ export class AdminController {
       await c.query("UPDATE licence_requests SET verified_at = coalesce(verified_at, now()), licence_id = $2, decided_at = now(), decided_by = $3, reject_reason = NULL WHERE id = $1", [id, lic.id, a.email]);
       await audit(c, a, "licence_request.approve", r.email, { state: r.decided_at ? "rejected" : "pending" }, { licenceId: lic.id });
       await c.query("COMMIT");
-      const sent = await sendMail(this.pool, { to: r.email, kind: "licence", subject: "Your free DDSEO licence key", body: `Your licence key: ${key}\n\nSign in, open Licence and enter it. It gives you ${LICENCE_DAYS} days.`, dedupeKey: `licence:${lic.id}` });
+      const sent = await sendMail(this.pool, { to: r.email, kind: "licence", subject: "Your free DDSEO licence key", body: `Your licence key: ${key}\n\nSign in, open Settings, then Plan, and enter it. It gives you ${LICENCE_DAYS} days.`, dedupeKey: `licence:${lic.id}` });
       // The key comes back here only when the email could not be delivered, so the admin can pass it on by hand. It is not stored in plain text.
       return { id, approved: true, emailed: sent === "sent", ...(sent === "sent" ? {} : { key }) };
     } catch (e) { await c.query("ROLLBACK").catch(() => {}); throw e; } finally { c.release(); }
@@ -477,7 +488,7 @@ export class AdminController {
     const s = { name: "Example Co", date: "2027-01-15", key: "DDSEO-XXXX-XXXX-XXXX", link: "https://ddotsseo.com/en/..." };
     return [
       { kind: "verify", subject: "Confirm your email for your free DDSEO licence", body: `Confirm your email to receive your free DDSEO licence key (valid 48 hours):\n\n${s.link}` },
-      { kind: "licence", subject: "Your free DDSEO licence key", body: `Your licence key: ${s.key}\n\nSign in, open Licence and enter it. It gives you ${LICENCE_DAYS} days.` },
+      { kind: "licence", subject: "Your free DDSEO licence key", body: `Your licence key: ${s.key}\n\nSign in, open Settings, then Plan, and enter it. It gives you ${LICENCE_DAYS} days.` },
       { kind: "licence_rejected", subject: "About your DDSEO licence request", body: "We could not approve your free licence request.\n\nReason: (the reason you enter)" },
       { kind: "redeemed", subject: "Your DDSEO licence is active", body: `The licence for ${s.name} is active for ${LICENCE_DAYS} days, until ${s.date}.` },
       { kind: "reminder_75", subject: "Your DDSEO licence ends in about 15 days", body: `Your licence for ${s.name} ends in about 15 days. Open Licence in DDSEO and request a renewal to keep full access.` },
@@ -507,6 +518,7 @@ export class AdminController {
     const def = SETTING_DEFAULTS[key];
     if (typeof body.value !== typeof def) throw new BadRequestException(`${key} must be a ${typeof def}`);
     if (typeof body.value === "string" && (body.value.length > 400 || /<\s*script/i.test(body.value))) throw new BadRequestException("text too long or not allowed");
+    if (key === "notify_email" && body.value && !EMAIL_RE.test(body.value as string)) throw new BadRequestException("enter one valid email address, or leave it empty");
     if (key === "whatsapp_number" && body.value && !/^\+?[0-9]{7,15}$/.test(body.value as string)) throw new BadRequestException("enter digits only, with an optional leading +");
     const before = (await getSettings(this.pool))[key];
     await this.pool.query("INSERT INTO admin_settings (key, value, updated_by) VALUES ($1,$2,$3) ON CONFLICT (key) DO UPDATE SET value = $2, updated_by = $3, updated_at = now()", [key, JSON.stringify(body.value), a.email]);

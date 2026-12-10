@@ -37,3 +37,25 @@ export const turnstileVerify: TurnstileFn = async (token, ip) => {
     return ((await r.json()) as { success?: boolean }).success === true;
   } catch { return false; }
 };
+
+export interface WhatsappMessage { to: string; text: string; dedupeKey?: string }
+export type WhatsappFn = (m: WhatsappMessage) => Promise<boolean>;
+/** WhatsApp Cloud API text message. Needs WHATSAPP_TOKEN + WHATSAPP_PHONE_ID (owner provides later); tests inject a fake. */
+export const whatsappCloudSend: WhatsappFn = async (m) => {
+  const token = process.env.WHATSAPP_TOKEN, id = process.env.WHATSAPP_PHONE_ID;
+  if (!token || !id) return false;
+  try {
+    const r = await fetch(`https://graph.facebook.com/v20.0/${encodeURIComponent(id)}/messages`, { method: "POST", headers: { authorization: `Bearer ${token}`, "content-type": "application/json" }, body: JSON.stringify({ messaging_product: "whatsapp", to: m.to.replace(/[^0-9]/g, ""), type: "text", text: { body: m.text } }) });
+    return r.ok;
+  } catch { return false; }
+};
+/** Same outbox as email (kind "whatsapp", to_email holds the number): audit trail, dedupe, and "no_provider" until keys exist. */
+export async function sendWhatsapp(pool: pg.Pool, m: WhatsappMessage, send: WhatsappFn = whatsappCloudSend): Promise<"sent" | "failed" | "no_provider" | "duplicate"> {
+  const ins = await pool.query("INSERT INTO email_outbox (to_email, kind, subject, body, dedupe_key) VALUES ($1,'whatsapp','WhatsApp',$2,$3) ON CONFLICT (dedupe_key) DO NOTHING RETURNING id", [m.to, m.text, m.dedupeKey ?? null]);
+  const id = ins.rows[0]?.id as string | undefined;
+  if (!id) return "duplicate";
+  if ((!process.env.WHATSAPP_TOKEN || !process.env.WHATSAPP_PHONE_ID) && send === whatsappCloudSend) return (await pool.query("UPDATE email_outbox SET status = 'no_provider' WHERE id = $1", [id]), "no_provider");
+  const ok = await send(m).catch(() => false);
+  await pool.query("UPDATE email_outbox SET status = $2, sent_at = CASE WHEN $2 = 'sent' THEN now() END WHERE id = $1", [id, ok ? "sent" : "failed"]);
+  return ok ? "sent" : "failed";
+}

@@ -1,6 +1,7 @@
 import { withTenant } from "@ddseo/db";
 import type pg from "pg";
 import { RateLimiter } from "./ratelimit.js";
+import { sendMail, sendWhatsapp, type SendFn, type WhatsappFn } from "./mail.js";
 
 /** Anything with query(): a pool or a client (tests run rules inside a rolled-back transaction). */
 export type Q = Pick<pg.Pool, "query">;
@@ -45,7 +46,7 @@ export async function removeAdmin(pool: Q, ctx: AdminCtx, email: string): Promis
 
 export const SETTING_DEFAULTS = {
   signup_open: true, free_tools_open: true, schedulers_on: true, whatsapp_alerts: false, maintenance: false, licence_requests_manual: false,
-  banner_en: "", banner_ar: "", whatsapp_number: "",
+  banner_en: "", banner_ar: "", whatsapp_number: "", notify_email: "", notify_whatsapp: false,
 } as const;
 export type SettingKey = keyof typeof SETTING_DEFAULTS;
 
@@ -99,3 +100,13 @@ export const PROVIDERS = [
   { id: "turnstile", env: ["TURNSTILE_SECRET"], label: "Cloudflare Turnstile" },
   { id: "stripe", env: ["STRIPE_SECRET_KEY"], label: "Stripe" },
 ] as const;
+
+/** Optional owner alerts (admin Settings: notify_email, notify_whatsapp). Never throws; deduped through the outbox. WhatsApp stays in the outbox as no_provider until the Cloud API keys exist. */
+export async function notifyOwner(pool: pg.Pool, m: { subject: string; body: string; dedupeKey: string }, deps: { send?: SendFn; whatsapp?: WhatsappFn } = {}): Promise<void> {
+  try {
+    const s = await getSettings(pool);
+    const to = String(s.notify_email ?? "").trim();
+    if (to) await sendMail(pool, { to, kind: "owner_alert", subject: m.subject, body: m.body, dedupeKey: `owner:${m.dedupeKey}` }, deps.send);
+    if (s.notify_whatsapp === true && s.whatsapp_number) await sendWhatsapp(pool, { to: String(s.whatsapp_number), text: `${m.subject}\n${m.body}`.slice(0, 900), dedupeKey: `owner-wa:${m.dedupeKey}` }, deps.whatsapp);
+  } catch { /* an alert must never break the action that caused it */ }
+}
