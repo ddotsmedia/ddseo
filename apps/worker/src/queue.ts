@@ -1,6 +1,8 @@
 import { Queue, Worker, type ConnectionOptions } from "bullmq";
 import { runCrawlJob, type RunOptions } from "./pipeline.js";
 import { collectGoogle, type CollectDeps } from "./collect.js";
+import { collectClarity } from "./clarity.js";
+import { withTenant } from "@ddseo/db";
 import { trackRanks, type RankDeps } from "./rank.js";
 import { collectAiAnswers, type AiCollectDeps } from "./ai.js";
 
@@ -37,7 +39,10 @@ export interface CollectJobData { orgId: string; connectorId: string }
 
 /** Collects GSC/GA4 data for one connector per job. Idempotent: duplicate rows are skipped by collectGoogle. */
 export function startCollectWorker(deps: CollectDeps, connection = redisConnection()) {
-  return new Worker<CollectJobData>(COLLECT_QUEUE, async (job) => collectGoogle(job.data.orgId, job.data.connectorId, deps), {
+  return new Worker<CollectJobData>(COLLECT_QUEUE, async (job) => {
+    const provider = (await withTenant(job.data.orgId, (db) => db.query<{ provider: string }>("SELECT provider FROM connectors WHERE id = $1", [job.data.connectorId]), deps.pool)).rows[0]?.provider;
+    return provider === "clarity" ? collectClarity(job.data.orgId, job.data.connectorId, { key: deps.key, fetchFn: deps.fetchFn, pool: deps.pool, now: deps.now }) : collectGoogle(job.data.orgId, job.data.connectorId, deps);
+  }, {
     connection,
     concurrency: Number(process.env.COLLECT_JOBS_CONCURRENCY ?? 1),
     lockDuration: 120_000,

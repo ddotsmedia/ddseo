@@ -37,3 +37,4 @@ export * from "./dataforseo.js";
 export * from "./dataforseo-labs.js";
 export * from "./dataforseo-ai.js";
 export * from "./knowledge.js";
+export * from "./clarity.js";

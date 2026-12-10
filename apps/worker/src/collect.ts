@@ -17,10 +17,10 @@ const addDays = (d: Date, n: number) => new Date(d.getTime() + n * 86_400_000);
 interface Prop { kind: "gsc" | "ga4"; external_id: string }
 interface Conn { id: string; project_id: string; status: string; token_ciphertext: Buffer | null; properties: Prop[] }
 
-type NewObs = Omit<ObservationInput, "isDemo" | "evidenceId" | "methodology" | "geo" | "lang" | "deviceOrSurface" | "sourceVersion"> & { sourceVersion: string };
+export type NewObs = Omit<ObservationInput, "isDemo" | "evidenceId" | "methodology" | "geo" | "lang" | "deviceOrSurface" | "sourceVersion"> & { sourceVersion: string };
 
 /** Append-only and idempotent: the same subject/time/status from the same source is never inserted twice. */
-async function insertObservations(db: Db, orgId: string, rows: NewObs[]): Promise<{ inserted: number; skipped: number }> {
+export async function insertObservations(db: Db, orgId: string, rows: NewObs[]): Promise<{ inserted: number; skipped: number }> {
   let inserted = 0;
   for (const raw of rows) {
     const o = ObservationInput.parse(raw);       // enforces: non-ok carries no value, class/method pairing

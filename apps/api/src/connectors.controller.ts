@@ -99,6 +99,38 @@ export class ConnectorsController {
     return { id, status, scopes: tokens.scopes };
   }
 
+  /** Microsoft Clarity: the customer pastes a project API token (Clarity > Settings > Data export). Stored encrypted, never returned. */
+  @Post("projects/:projectId/connectors/clarity")
+  @UseGuards(AuthGuard, TenantGuard)
+  @Roles(...WRITE)
+  async connectClarity(@Tenant() t: TenantCtx, @Param("projectId", ParseUUIDPipe) projectId: string, @Body() body: { token?: string }) {
+    const token = body?.token?.trim();
+    if (!token || token.length < 16 || token.length > 4000 || /s/.test(token)) throw new BadRequestException("Paste the Clarity API token (no spaces).");
+    return this.tx(t.orgId, async (db) => {
+      if (!(await db.query("SELECT 1 FROM projects WHERE id = $1", [projectId])).rows[0]) throw new NotFoundException("project not found");
+      await db.query("UPDATE connectors SET token_ciphertext = NULL, status = 'revoked', revoked_at = now() WHERE project_id = $1 AND provider = 'clarity' AND status <> 'revoked'", [projectId]);
+      const id = (await db.query("INSERT INTO connectors (org_id, project_id, provider, status) VALUES ($1,$2,'clarity','connected') RETURNING id", [t.orgId, projectId])).rows[0].id as string;
+      const sealed = sealTokens({ accessToken: token, refreshToken: null, expiresAt: "2999-01-01T00:00:00.000Z", scopes: [] }, this.google.key(), id);
+      await db.query("UPDATE connectors SET token_ciphertext = $2 WHERE id = $1", [id, sealed]);
+      return { id, provider: "clarity", status: "connected" };
+    });
+  }
+
+  /** Latest Clarity behaviour per page. null when nothing was collected (missing is not zero); never exposes raw provider rows beyond the allowed display fields. */
+  @Get("projects/:projectId/behaviour")
+  @UseGuards(AuthGuard, TenantGuard)
+  async behaviour(@Tenant() t: TenantCtx, @Param("projectId", ParseUUIDPipe) projectId: string) {
+    return this.tx(t.orgId, async (db) => {
+      if (!(await db.query("SELECT 1 FROM projects WHERE id = $1", [projectId])).rows[0]) throw new NotFoundException("project not found");
+      const c = (await db.query("SELECT id, status, last_ok_at, last_error FROM connectors WHERE project_id = $1 AND provider = 'clarity' AND status <> 'revoked' ORDER BY created_at DESC LIMIT 1", [projectId])).rows[0] ?? null;
+      const rows = (await db.query<{ value: Record<string, unknown>; observed_at: Date }>(
+        "SELECT DISTINCT ON (subject_id) value, observed_at FROM observations WHERE project_id = $1 AND subject_type = 'clarity_page' AND status = 'ok' ORDER BY subject_id, observed_at DESC", [projectId])).rows;
+      const pages = rows.map((r) => ({ ...r.value, observedAt: r.observed_at })) as { url: string; rageClickPct: number | null; deadClickPct: number | null; sessions: number | null }[];
+      pages.sort((a, b) => (b.rageClickPct ?? -1) - (a.rageClickPct ?? -1) || (b.deadClickPct ?? -1) - (a.deadClickPct ?? -1));
+      return { info_class: "connected", connector: c && { id: c.id, status: c.status, lastOkAt: c.last_ok_at, lastError: c.last_error }, pages: pages.length ? pages.slice(0, 50) : null };
+    });
+  }
+
   /** Choose which GSC site / GA4 property this connector reads. */
   @Post("connectors/:id/properties")
   @UseGuards(AuthGuard, TenantGuard)
@@ -126,11 +158,12 @@ export class ConnectorsController {
   @Roles(...WRITE)
   @HttpCode(202)
   async collect(@Tenant() t: TenantCtx, @Param("id", ParseUUIDPipe) id: string) {
-    const c = await this.tx(t.orgId, async (db) => (await db.query<{ status: string; props: number }>(
-      "SELECT c.status, (SELECT count(*)::int FROM properties p WHERE p.connector_id = c.id) AS props FROM connectors c WHERE c.id = $1", [id])).rows[0]);
+    const c = await this.tx(t.orgId, async (db) => (await db.query<{ status: string; props: number; provider: string; last_ok_at: Date | null }>(
+      "SELECT c.status, c.provider, c.last_ok_at, (SELECT count(*)::int FROM properties p WHERE p.connector_id = c.id) AS props FROM connectors c WHERE c.id = $1", [id])).rows[0]);
     if (!c) throw new NotFoundException("connector not found");
-    if (c.status !== "connected" && c.status !== "partial") throw new BadRequestException(`connector is ${c.status}; reconnect Google first`);
-    if (c.props === 0) throw new BadRequestException("select a Search Console site or GA4 property first");
+    if (c.status !== "connected" && c.status !== "partial") throw new BadRequestException(`connector is ${c.status}; reconnect it first`);
+    if (c.provider === "clarity" && c.last_ok_at && Date.now() - new Date(c.last_ok_at).getTime() < 20 * 3_600_000) throw new BadRequestException("Clarity data was refreshed recently. Clarity allows only a few requests a day, so try again tomorrow.");
+    if (c.provider !== "clarity" && c.props === 0) throw new BadRequestException("select a Search Console site or GA4 property first");
     try {
       await this.collectQueue.enqueue({ orgId: t.orgId, connectorId: id });
     } catch {
@@ -144,11 +177,12 @@ export class ConnectorsController {
   @UseGuards(AuthGuard, TenantGuard)
   @Roles(...WRITE)
   async revoke(@Tenant() t: TenantCtx, @Param("id", ParseUUIDPipe) id: string) {
-    const row = await this.tx(t.orgId, async (db) => (await db.query<{ token_ciphertext: Buffer | null; status: string }>("SELECT token_ciphertext, status FROM connectors WHERE id = $1", [id])).rows[0]);
+    const row = await this.tx(t.orgId, async (db) => (await db.query<{ token_ciphertext: Buffer | null; status: string; provider: string }>("SELECT token_ciphertext, status, provider FROM connectors WHERE id = $1", [id])).rows[0]);
     if (!row) throw new NotFoundException("connector not found");
     if (row.status === "revoked") return { status: "revoked", remoteRevoked: true };
     let remoteRevoked = false;
-    if (row.token_ciphertext) {
+    if (row.provider === "clarity") remoteRevoked = true;       // Clarity has no revoke API and its token must never be sent to Google; the customer rotates it in Clarity
+    else if (row.token_ciphertext) {
       try {
         const tokens = openTokens(row.token_ciphertext, this.google.key(), id);
         remoteRevoked = await revokeToken(tokens.refreshToken ?? tokens.accessToken, this.google.fetchFn);
