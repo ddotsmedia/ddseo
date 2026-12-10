@@ -47,6 +47,7 @@ export function RowActions({ id, status, suspended }: { id: string; status: stri
   const act = async (a: string, body?: unknown) => { await post(`/api/admin/licences/${id}/${a}`, "", body); router.refresh(); };
   return (
     <span className="flex flex-wrap gap-1">
+      {status === "unused" && <button className="btn btn-ghost" onClick={() => { const e = window.prompt("Bind to email (empty = none)"); if (e !== null) act("bind", { email: e || undefined }); }}>Bind</button>}
       {status === "redeemed" && <button className="btn btn-ghost" onClick={() => act("extend", { days: 30 })}>{t("extend")}</button>}
       {status === "redeemed" && <button className="btn btn-ghost" onClick={() => act(suspended ? "unsuspend" : "suspend")}>{suspended ? t("unsuspend") : t("suspend")}</button>}
       {status !== "revoked" && <button className="btn btn-ghost text-red-700" onClick={() => { if (confirm(t("confirmRevoke"))) act("revoke"); }}>{t("revoke")}</button>}

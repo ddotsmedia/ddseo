@@ -2,13 +2,16 @@ import type { ReactNode } from "react";
 import Link from "next/link";
 import { getTranslations } from "next-intl/server";
 import { MODULES } from "@/lib/modules";
-import { getProjects, resolveCtx } from "@/lib/api";
+import { apiGet, getProjects, resolveCtx } from "@/lib/api";
+import { SiteBanner } from "./site-banner";
 import { LocaleToggle, ProjectSwitcher, UserMenu } from "./shell-client";
 
 export async function Shell({ locale, children }: { locale: string; children: ReactNode }) {
   const t = await getTranslations();
   const { org, project } = await resolveCtx();
   const projects = org ? await getProjects(org) : null;
+  const adminStatus = await apiGet<{ admin: boolean }>("/api/account/status");
+  const isAdmin = adminStatus.ok && adminStatus.data.admin;
   const L = (p: string) => `/${locale}${p === "/" ? "" : p}`;
   const item = "block rounded-lg px-3 py-2 text-sm hover:bg-slate-100";
   const nav = (
@@ -39,6 +42,7 @@ export async function Shell({ locale, children }: { locale: string; children: Re
       <Link className={item} href={L("/reports")}>{t("shell.reports")}</Link>
       <Link className={item} href={L("/licence")}>{t("shell.licence")}</Link>
       <Link className={item} href={L("/settings")}>{t("shell.settings")}</Link>
+      {isAdmin && <><p className="mt-3 px-3 text-xs uppercase tracking-wide text-[var(--muted)]">{locale === "ar" ? "الإدارة" : "Admin"}</p><Link className={item} href={L("/admin")}>{locale === "ar" ? "لوحة الإدارة" : "Admin panel"}</Link></>}
     </nav>
   );
   return (
@@ -49,6 +53,7 @@ export async function Shell({ locale, children }: { locale: string; children: Re
         {nav}
       </aside>
       <div className="min-w-0 flex-1">
+        <SiteBanner locale={locale} />
         <header className="sticky top-0 z-20 flex items-center gap-3 border-b border-[var(--border)] bg-[var(--surface)] px-4 py-2.5 md:px-6">
           <details className="relative md:hidden">
             <summary className="btn btn-ghost cursor-pointer list-none" aria-label={t("shell.menu")}>☰</summary>

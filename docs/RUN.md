@@ -164,7 +164,7 @@ Owner saw only "Choose a project to see its overview." Make the local app a usab
 - Observed time-to-impact per action type: days from "fix verified" to first observed change in the linked metric (rank, AI citation, snippet, clicks), shown per project and as a median across projects of the same market. Labelled observed, never a promise; no fixed "1–3 months" claims anywhere in UI or marketing.
 
 ## Admin panel (owner request 2026-12-10, plan §2U) — build BEFORE Post-launch P1
-- ADDENDUM (owner, 2026-12-10): admin list moves from ADMIN_EMAILS to a DB table (migration, additive) managed in /admin → "Admins": add/remove admin by email, cannot remove the last admin, every change audit-logged; the AdminGuard checks the table at runtime by the account's current email. ADMIN_EMAILS stays only as bootstrap fallback (used when the table is empty). After deploy: add the owner's real admin email (given in chat, never committed) via the Admins page/API on the server DB, and KEEP demo@ddseo.local as admin until the owner confirms sign-in with the new address; then report so the owner can remove it.
+- ADDENDUM (owner, 2026-12-10): admin list moves from ADMIN_EMAILS to a DB table (migration, additive) managed in /admin → "Admins": add/remove admin by email, cannot remove the last admin, every change audit-logged; the AdminGuard checks the table at runtime by the account's current email. ADMIN_EMAILS stays only as bootstrap fallback (used when the table is empty). After deploy: add the owner's real admin email (admin@ddotsseo.com — owner-confirmed in chat 2026-12-10; the account must be created/signed up on production, set an initial password out-of-band and report it once) via the Admins page/API on the server DB, and KEEP demo@ddseo.local as admin until the owner confirms sign-in with the new address; then report so the owner can remove it.
 Security: /admin only for ADMIN_EMAILS with 2FA enforced; separate admin API module using a dedicated admin DB role (never weaken tenant RLS for normal routes); every admin action written to admin_audit_log (who, what, target, before/after, IP); rate-limited; no customer secrets shown (tokens masked).
 - Dashboard: KPI cards (signups today/7d/30d, active licences, expiring in 14 days, licence requests pending, active workspaces, crawls today, pages crawled, rank/AI checks, provider spend today/month vs budget, error rate); charts: signups and redemptions per day, crawls per day, provider spend per day by provider; tables: latest signups, failed jobs, top workspaces by spend.
 - Users: search/filter, detail (orgs, roles, last sign-in, 2FA on/off), disable/enable, force password reset, resend verification, revoke sessions.
@@ -181,6 +181,9 @@ Security: /admin only for ADMIN_EMAILS with 2FA enforced; separate admin API mod
 - UI: same design system, sidebar section "Admin", en/ar, responsive tables with search, sort, pagination; empty states.
 - Tests: admin-only access (403 for non-admin, 2FA required), audit row for each mutating action, no tenant data via normal routes; Playwright smoke for dashboard, users, licences, requests, queues.
 
+## UI theme rollout (owner request 2026-12-10, plan §2W) — do FIRST within Post-launch P1
+- Apply docs/DESIGN.md to every page: Tailwind theme tokens (colors, fonts, radius) in one place; public pages, app shell (navy sidebar, top bar), Overview, Site Health, Actions, Keywords, GEO, Reports, Settings, Admin; English + Arabic (RTL); match the three mockups in the design canvas. Re-run Playwright smoke + screenshots; contrast check AA.
+
 ## Post-launch P1 (owner request 2026-12-10, plan §2S) — build locally, deploy with light-mode process
 - Public site accuracy: module cards show "Live" for built modules (SXO, Local SEO, Content, Competitor were built in S7/S9); "Needs connection" where a key is missing; never "Coming soon" for built features.
 - Getting-started wizard after licence redemption: 1) add site 2) first crawl 3) connect Google (optional) 4) add 10 keywords 5) add 5 AI prompts 6) invite a teammate — progress bar, skippable, resumes.
@@ -190,6 +193,20 @@ Security: /admin only for ADMIN_EMAILS with 2FA enforced; separate admin API mod
 - Agency: multiple client workspaces under one licence holder, workspace switcher, white-label PDF report (agency logo/name/colours), client read-only share link (expiring).
 - Alerts: weekly email digest (wins, drops, new critical findings, AI mention change) + instant alerts for new critical findings and big rank/AI drops; per-user settings.
 - Optional WhatsApp alerts via WhatsApp Cloud API (owner provides keys later; fixtures until then).
+
+## Public site upgrade (owner request 2026-12-10, plan §2V) — build with Post-launch P1, en/ar, draft banner where claims need owner review
+- Home: hero with real product screenshot (demo workspace), "How it works" (add site → crawl → fix → verify), "Why DDSEO" (evidence for every finding, no made-up scores, Arabic-first, verified fixes, AI + Google in one place), module grid with Live/Needs connection status, licence CTA.
+- Module pages: one per module with screenshot, what it measures, data source + information class, sample finding, CTA.
+- Free mini-tools (no sign-up, rate-limited, each ends with "Request a free licence key"): AI-crawler robots.txt checker, schema/JSON-LD validator, hreflang checker, title/meta preview (Google + AI answer style), llms.txt viewer (no ranking claim), page speed snapshot (PSI when key set).
+- Sample report page: anonymised PDF/HTML from the demo workspace.
+- For agencies page: multi-client workspaces, white-label reports, client share links, team roles.
+- UAE/GCC page: Arabic + English tracking, local SEO, UAE PDPL-aware data handling.
+- Pricing/licence page: free 90-day licence now, what's included, limits, "paid plans coming" (no prices shown until owner approves).
+- Data sources & methodology: provider list (DataForSEO, Google APIs, Bing, Clarity, Anthropic), information classes, what DDSEO never claims.
+- Resources: guides (SEO vs AEO vs GEO, AI crawler access, Arabic SEO basics, Old vs new SEO), each en/ar, marked draft for owner review; changelog page from release notes; status page (uptime of ddotsseo.com + API).
+- FAQ page with real questions (FAQPage schema for machine readability only).
+- Contact: form (to admin@ddotsseo.com via Resend), WhatsApp click-to-chat button (owner number set in admin settings), newsletter opt-in (double opt-in).
+- Own SEO: per-page title/meta, Open Graph images, sitemap.xml, robots.txt, hreflang en/ar, Organization + SoftwareApplication JSON-LD, fast Core Web Vitals; no fake testimonials, ratings or logos.
 
 ## Post-launch P2 (owner request 2026-12-10, plan §2T) — after P1, same Actions pipeline
 - Site change monitor: daily light check of key pages; alert on changed title/meta/robots/canonical/noindex, status code, schema removed, SSL/domain expiry; uptime ping every 5 min (own host only, rate-limited).

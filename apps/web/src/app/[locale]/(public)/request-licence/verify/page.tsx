@@ -9,7 +9,7 @@ import { t2 } from "@/lib/public-content";
 function Verify() {
   const locale = useLocale();
   const token = useSearchParams().get("token") ?? "";
-  const [res, setRes] = useState<{ key: string; days: number } | null>(null);
+  const [res, setRes] = useState<{ key?: string; days?: number; status?: string } | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const done = useRef(false);
   useEffect(() => {
@@ -22,7 +22,8 @@ function Verify() {
       <h1 className="text-3xl font-semibold">{t2({ en: "Your free licence key", ar: "مفتاح ترخيصك المجاني" }, locale)}</h1>
       {!res && !err && <p className="mt-3 text-[var(--muted)]">…</p>}
       {err && <p role="alert" className="mt-3 text-red-600">{err}</p>}
-      {res && (
+      {res?.status === "pending_approval" && <div className="card mt-4 p-4" role="status"><p className="font-medium">{t2({ en: "Email confirmed", ar: "تم تأكيد البريد" }, locale)}</p><p className="mt-1 text-sm">{t2({ en: "Your request is being reviewed. We will email your licence key when it is approved.", ar: "طلبك قيد المراجعة. سنرسل مفتاح الترخيص إلى بريدك عند الموافقة." }, locale)}</p></div>}
+      {res?.key && (
         <div className="card mt-4 p-4" role="status">
           <p className="text-sm">{t2({ en: "Copy this key now. We also emailed it to you.", ar: "انسخ هذا المفتاح الآن. أرسلناه أيضًا إلى بريدك." }, locale)}</p>
           <p className="mt-2 select-all break-all font-mono text-lg" data-testid="licence-key">{res.key}</p>

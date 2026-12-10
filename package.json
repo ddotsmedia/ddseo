@@ -9,7 +9,7 @@
     "build": "turbo run build",
     "typecheck": "turbo run typecheck",
     "test": "node scripts/test.mjs",
-    "test:raw": "turbo run test",
+    "test:raw": "turbo run test --concurrency=1",
     "db:migrate": "pnpm --filter @ddseo/db migrate",
     "crawl": "pnpm --filter @ddseo/worker crawl",
     "local": "node scripts/local.mjs"

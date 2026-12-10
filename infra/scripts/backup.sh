@@ -18,3 +18,4 @@ prune() { # prefix keep
 }
 prune daily 14; prune weekly 8
 echo "BACKUP OK $today"
+bash "$(dirname "$0")/record-status.sh" backup "{\"result\":\"ok\",\"day\":\"$today\"}" || true

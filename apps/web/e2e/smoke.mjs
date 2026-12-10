@@ -192,9 +192,39 @@ await page.goto(`${BASE}/ar`);
 await page.waitForSelector("text=النقرات, text=الملاحظات المفتوحة", { timeout: 15000 }).catch(() => {});
 ok((await page.getAttribute("html", "dir")) === "rtl", "/ar is RTL");
 await page.screenshot({ path: OUT + "6-overview-ar.png", fullPage: true });
-{ // cleanup: revoke the licence issued by the public flow
-  const admin = await page.request.get(`${BASE}/api/admin/licences?batch=public-signup`);
-  for (const l of admin.ok() ? await admin.json() : []) if (l.bound_email === lemail) await page.request.post(`${BASE}/api/admin/licences/${l.id}/revoke`, { data: {} });
+// Admin panel (plan §2U): the local demo account is a platform admin. Dashboard, users, licences, requests, queues and the rest render and are not blank.
+{
+  const actx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+  const ap = await actx.newPage();
+  await ap.goto(`${BASE}/en/sign-in`);
+  await ap.fill('input[name="email"]', "demo@ddseo.local");
+  await ap.fill('input[name="password"]', "Demo12345!");
+  await ap.click('button[type="submit"]');
+  await ap.waitForURL((u) => u.pathname === "/en", { timeout: 20000 });
+  ok(await ap.locator('a:has-text("Admin panel")').first().isVisible().catch(() => false) || (await ap.locator('nav a[href="/en/admin"]').count()) > 0, "admin sees the Admin section in the sidebar");
+  await ap.goto(`${BASE}/en/admin`);
+  await ap.waitForSelector("text=Admin dashboard");
+  ok((await ap.innerText("main")).includes("Signups today") && (await ap.locator("figure svg").count()) >= 3, "admin dashboard shows KPI cards and charts");
+  await ap.screenshot({ path: OUT + "7-admin-dashboard.png", fullPage: true });
+  for (const [path, text] of [["users", "Users"], ["workspaces", "Workspaces"], ["licences", "Licence admin"], ["requests", "Licence requests"], ["projects", "Projects"], ["queues", "Jobs and queues"], ["providers", "Providers"], ["system", "System health"], ["emails", "Emails"], ["settings", "Feature flags and settings"], ["admins", "Admins"], ["audit", "Audit log"]]) {
+    const r = await ap.goto(`${BASE}/en/admin/${path}`);
+    ok(r.status() === 200 && (await ap.innerText("main")).includes(text), `/en/admin/${path} renders`);
+  }
+  await ap.goto(`${BASE}/en/admin/users`);
+  await ap.fill('input[aria-label="Search…"]', "smoke@");
+  ok((await ap.locator("tbody tr").count()) >= 1 && (await ap.innerText("tbody")).includes("smoke@ddseo.local"), "admin users table searches by email");
+  await ap.screenshot({ path: OUT + "8-admin-users.png", fullPage: true });
+  await ap.goto(`${BASE}/ar/admin`);
+  await ap.waitForSelector("text=لوحة الإدارة");
+  ok((await ap.getAttribute("html", "dir")) === "rtl", "admin dashboard is Arabic and RTL");
+  for (const w of [390, 768]) { await ap.setViewportSize({ width: w, height: 800 }); await ap.goto(`${BASE}/en/admin/queues`); ok(await ap.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), `admin queues has no horizontal page scroll at ${w}px`); }
+  // signed-in non-admin sees no admin data
+  const denied = await page.goto(`${BASE}/en/admin`);
+  ok(denied.status() === 200 && (await page.innerText("main")).includes("platform admins only"), "a non-admin user only sees the admin-only notice");
+  // cleanup: revoke the licence issued by the public flow (the admin session does it)
+  const lic = await actx.request.get(`${BASE}/api/admin/licences?batch=public-signup`);
+  for (const l of lic.ok() ? await lic.json() : []) if (l.bound_email === lemail) await actx.request.post(`${BASE}/api/admin/licences/${l.id}/revoke`, { data: {} });
+  await actx.close();
 }
 await browser.close();
 console.log("SMOKE OK");

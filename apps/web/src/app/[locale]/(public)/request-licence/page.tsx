@@ -9,7 +9,7 @@ declare global { interface Window { turnstile?: { render: (el: HTMLElement, o: {
 
 export default function RequestLicence() {
   const locale = useLocale();
-  const [email, setEmail] = useState(""); const [company, setCompany] = useState("");
+  const [email, setEmail] = useState(""); const [company, setCompany] = useState(""); const [site, setSite] = useState(""); const [note, setNote] = useState("");
   const [token, setToken] = useState<string | undefined>();
   const [busy, setBusy] = useState(false); const [err, setErr] = useState<string | null>(null);
   const [sent, setSent] = useState<{ devVerifyUrl?: string } | null>(null);
@@ -24,7 +24,7 @@ export default function RequestLicence() {
     e.preventDefault();
     if (lock.current) return;
     lock.current = true; setBusy(true); setErr(null);
-    const r = await pub("/api/public/licence-request", { email, company, locale, turnstileToken: token });
+    const r = await pub("/api/public/licence-request", { email, company, site, note, locale, turnstileToken: token });
     if (r.ok) setSent(r.data); else setErr(r.error ?? null);
     lock.current = false; setBusy(false);
   }
@@ -42,6 +42,8 @@ export default function RequestLicence() {
         <form onSubmit={go} className="mt-5 grid gap-3">
           <label className="grid gap-1 text-sm">{t2({ en: "Work email", ar: "البريد الإلكتروني" }, locale)}<input name="email" type="email" required value={email} onChange={(e) => setEmail(e.target.value)} className="input" autoComplete="email" /></label>
           <label className="grid gap-1 text-sm">{t2({ en: "Company (optional)", ar: "الشركة (اختياري)" }, locale)}<input name="company" value={company} onChange={(e) => setCompany(e.target.value)} className="input" autoComplete="organization" /></label>
+          <label className="grid gap-1 text-sm">{t2({ en: "Website (optional)", ar: "الموقع (اختياري)" }, locale)}<input name="site" value={site} onChange={(e) => setSite(e.target.value)} className="input" autoComplete="url" /></label>
+          <label className="grid gap-1 text-sm">{t2({ en: "What will you use DDSEO for? (optional)", ar: "ما استخدامك لـ DDSEO؟ (اختياري)" }, locale)}<textarea name="note" value={note} onChange={(e) => setNote(e.target.value)} maxLength={500} className="input" rows={3} /></label>
           {SITE_KEY && <div ref={box} />}
           <button type="submit" disabled={busy} className="btn justify-center">{t2({ en: "Send confirmation email", ar: "أرسل رسالة التأكيد" }, locale)}</button>
           {err && <p role="alert" className="text-sm text-red-600">{err}</p>}

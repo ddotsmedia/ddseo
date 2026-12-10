@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import Link from "next/link";
 import { LocaleToggle } from "./shell-client";
 import { t2 } from "@/lib/public-content";
+import { SiteBanner } from "./site-banner";
 
 export function PublicShell({ locale, children }: { locale: string; children: ReactNode }) {
   const L = (p: string) => `/${locale}${p}`;
@@ -14,6 +15,7 @@ export function PublicShell({ locale, children }: { locale: string; children: Re
   ];
   return (
     <div className="flex min-h-screen flex-col">
+      <SiteBanner locale={locale} />
       <header className="border-b border-[var(--border)] bg-[var(--surface)]">
         <div className="mx-auto flex max-w-5xl flex-wrap items-center gap-x-5 gap-y-2 px-4 py-3">
           <Link href={L("/welcome")} className="text-lg font-semibold">DDSEO</Link>

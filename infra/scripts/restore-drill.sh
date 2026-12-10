@@ -9,4 +9,4 @@ docker exec -i "$c" pg_restore -U postgres -d "$db" --no-owner < "$dump" >/dev/n
 a=$(q ddseo "$SQL"); b=$(q "$db" "$SQL")
 docker exec "$c" psql -U postgres -d postgres -c "DROP DATABASE $db" >/dev/null
 echo "source:   $a"; echo "restored: $b"
-[ -n "$a" ] && [ "$a" = "$b" ] && echo "DRILL OK" || { echo "DRILL FAIL"; exit 1; }
+if [ -n "$a" ] && [ "$a" = "$b" ]; then echo "DRILL OK"; bash "$(dirname "$0")/record-status.sh" restoreDrill "{\"result\":\"ok\",\"at\":\"$(date -u +%FT%TZ)\"}"; else echo "DRILL FAIL"; bash "$(dirname "$0")/record-status.sh" restoreDrill "{\"result\":\"failed\",\"at\":\"$(date -u +%FT%TZ)\"}"; exit 1; fi

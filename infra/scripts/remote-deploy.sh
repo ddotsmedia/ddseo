@@ -81,5 +81,7 @@ say "== postcheck";  bash release/infra/scripts/postcheck.sh || rollback "postch
 public_ok || rollback "public https check"
 compare_sites "$D/logs/pre-sites-$TS.txt" || rollback "other sites changed"
 echo "$TAG" > RELEASE.new && mv RELEASE.new RELEASE; echo "${PREV:-}" > RELEASE.prev
+bash release/infra/scripts/record-status.sh deploy "{\"result\":\"ok\",\"tag\":\"$TAG\",\"at\":\"$(date -u +%FT%TZ)\"}" || true
+bash release/infra/scripts/record-status.sh containers || true
 finish_logout
 say "RESULT: DEPLOYED $TAG (load15 before=$PRE_LOAD15, load5 now=$(cut -d' ' -f2 /proc/loadavg))"
