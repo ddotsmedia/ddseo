@@ -74,3 +74,22 @@ export const LEGAL: Record<string, { title: { en: string; ar: string }; draft: {
     { h: { en: "Deletion requests", ar: "طلبات الحذف" }, p: { en: "You can ask us to delete your account and data at any time. [Owner: process and timeline.]", ar: "يمكنك طلب حذف حسابك وبياناتك في أي وقت. [المالك: الإجراء والمدة.]" } },
   ] },
 };
+
+/** Tool comparison: the questions worth asking ANY SEO / AI-visibility tool, with DDSEO's answer. No claims about named competitors (owner can add verified ones). */
+export const COMPARE = {
+  title: { en: "How to compare SEO and AI-visibility tools", ar: "كيف تقارن أدوات السيو وأدوات الظهور في الذكاء الاصطناعي" },
+  intro: { en: "Ten questions to put to any tool before you trust its numbers, and how DDSEO answers each. Ask the same of every vendor, including us.", ar: "عشرة أسئلة اطرحها على أي أداة قبل أن تثق بأرقامها، وكيف يجيب عنها DDSEO. اطرحها على كل مورّد، ونحن منهم." },
+  draft: { en: "Draft — owner review. Statements about DDSEO must be checked by the owner before publishing.", ar: "مسودة — بانتظار مراجعة المالك. يجب أن يراجع المالك العبارات عن DDSEO قبل النشر." },
+  rows: [
+    { q: { en: "Does a missing number show as zero?", ar: "هل يظهر الرقم الناقص كصفر؟" }, a: { en: "No. If a source fails or has no data, DDSEO shows a dash and the reason. Zero only ever means zero.", ar: "لا. إذا فشل المصدر أو لم تتوفر بيانات يعرض DDSEO شرطة وسبب ذلك. الصفر يعني صفرًا فقط." } },
+    { q: { en: "Is every number labelled observed, estimated or connected?", ar: "هل كل رقم موسوم بأنه مرصود أو مقدَّر أو متصل؟" }, a: { en: "Yes, and estimates carry the provider's method. See the methodology page.", ar: "نعم، وتحمل التقديرات طريقة المزوّد. راجع صفحة المنهجية." } },
+    { q: { en: "How is a fix proven?", ar: "كيف يثبت أن الإصلاح تم؟" }, a: { en: "A finding is resolved only after every affected page, and every page its evidence depends on, is re-crawled and passes.", ar: "لا يُغلق الاكتشاف إلا بعد إعادة زحف كل صفحة متأثرة وكل صفحة يعتمد عليها دليله ونجاحها." } },
+    { q: { en: "Are AI answers sampled the same way every time?", ar: "هل تُؤخذ إجابات الذكاء الاصطناعي بالطريقة نفسها كل مرة؟" }, a: { en: "A fixed, versioned prompt set per market. Chat-interface results and model-API results are never merged.", ar: "مجموعة أسئلة ثابتة ومُرقَّمة لكل سوق. نتائج واجهة الدردشة ونتائج واجهة النموذج لا تُدمج أبدًا." } },
+    { q: { en: "Is there one big score?", ar: "هل هناك درجة واحدة كبيرة؟" }, a: { en: "No composite score. Each stage of the journey (found, cited, visited, chosen) shows its own metric and source.", ar: "لا توجد درجة مركّبة. كل مرحلة (يُعثر عليك، تُذكر، تُزار، تُختار) تعرض مقياسها ومصدرها." } },
+    { q: { en: "Does it claim an action caused a result?", ar: "هل يدّعي أن إجراءً سبّب نتيجة؟" }, a: { en: "No. Outcomes are labelled association over time, not proven cause.", ar: "لا. النتائج موسومة بأنها ارتباط عبر الزمن لا سببية مثبتة." } },
+    { q: { en: "Where does AI-written text appear, and how is it checked?", ar: "أين يظهر النص المكتوب بالذكاء الاصطناعي وكيف يُتحقق منه؟" }, a: { en: "It is always labelled AI-written. In reports, every sentence cites the metrics behind it and is dropped if a number cannot be traced.", ar: "يوسم دائمًا بأنه مكتوب بالذكاء الاصطناعي. في التقارير تذكر كل جملة مقاييسها وتُحذف إن تعذّر تتبّع رقم فيها." } },
+    { q: { en: "Does it make changes to your site on its own?", ar: "هل يعدّل موقعك من تلقاء نفسه؟" }, a: { en: "No. DDSEO reports and suggests. It does not publish or change your site automatically.", ar: "لا. يقدّم DDSEO تقارير واقتراحات، ولا ينشر ولا يغيّر موقعك تلقائيًا." } },
+    { q: { en: "Can it handle Arabic and right-to-left?", ar: "هل يدعم العربية والكتابة من اليمين لليسار؟" }, a: { en: "Yes: the app, this site and AI-answer extraction (including Arabic brand names with attached prefixes) work in Arabic and English.", ar: "نعم: التطبيق وهذا الموقع واستخراج إجابات الذكاء الاصطناعي (بما فيها الأسماء العربية ببادئاتها) تعمل بالعربية والإنجليزية." } },
+    { q: { en: "What does it cost to start?", ar: "كم تكلفة البدء؟" }, a: { en: "A free licence key gives 90 days with usage limits. No payment details are collected.", ar: "مفتاح ترخيص مجاني يمنحك 90 يومًا بحدود استخدام. لا نجمع بيانات دفع." } },
+  ],
+};

@@ -6,7 +6,7 @@ import { t2 } from "@/lib/public-content";
 export function PublicShell({ locale, children }: { locale: string; children: ReactNode }) {
   const L = (p: string) => `/${locale}${p}`;
   const nav: [string, { en: string; ar: string }][] = [
-    ["/welcome", { en: "Home", ar: "الرئيسية" }], ["/methodology", { en: "Methodology", ar: "المنهجية" }],
+    ["/welcome", { en: "Home", ar: "الرئيسية" }], ["/methodology", { en: "Methodology", ar: "المنهجية" }], ["/compare", { en: "Compare tools", ar: "قارن الأدوات" }],
     ["/free-audit", { en: "Free audit", ar: "فحص مجاني" }], ["/free-ai-check", { en: "AI check", ar: "فحص الذكاء" }],
   ];
   const legal: [string, { en: string; ar: string }][] = [

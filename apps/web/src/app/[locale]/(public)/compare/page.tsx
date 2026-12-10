@@ -1,0 +1,19 @@
+import Link from "next/link";
+import { COMPARE, t2 } from "@/lib/public-content";
+
+export default async function Compare({ params }: { params: Promise<{ locale: string }> }) {
+  const { locale } = await params;
+  return (
+    <article className="max-w-3xl">
+      <p role="note" className="mb-4 rounded border border-amber-400 bg-amber-50 px-3 py-2 text-sm text-amber-900">{t2(COMPARE.draft, locale)}</p>
+      <h1 className="text-3xl font-semibold">{t2(COMPARE.title, locale)}</h1>
+      <p className="mt-2 text-[var(--muted)]">{t2(COMPARE.intro, locale)}</p>
+      <ol className="mt-6 grid gap-4">
+        {COMPARE.rows.map((r, i) => (
+          <li key={i} className="card"><h2 className="font-medium">{i + 1}. {t2(r.q, locale)}</h2><p className="mt-1 text-sm">{t2(r.a, locale)}</p></li>
+        ))}
+      </ol>
+      <p className="mt-6"><Link className="btn" href={`/${locale}/request-licence`}>{locale === "ar" ? "اطلب مفتاح ترخيص مجاني" : "Request a free licence key"}</Link></p>
+    </article>
+  );
+}

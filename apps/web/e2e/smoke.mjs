@@ -179,7 +179,7 @@ try {
 // Layout: no horizontal overflow and the sidebar stays in view.
 for (const w of [1280, 1024, 900, 800, 768, 760, 390]) {
   await page.setViewportSize({ width: w, height: 800 });
-  for (const p of ["", "/projects", "/site-health", "/keywords", "/geo", "/actions", "/welcome", "/methodology", "/free-audit", "/request-licence", "/product/geo"]) {
+  for (const p of ["", "/projects", "/site-health", "/keywords", "/geo", "/actions", "/welcome", "/methodology", "/compare", "/free-audit", "/request-licence", "/product/geo"]) {
     await page.goto(`${BASE}/en${p}`);
     const over = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
     ok(over <= 0, `no horizontal overflow at ${w}px on /en${p || ""}`);

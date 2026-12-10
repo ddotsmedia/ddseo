@@ -5,7 +5,7 @@ import { routing } from "./i18n/routing";
 const intl = createMiddleware(routing);
 const SESSION = ["better-auth.session_token", "__Secure-better-auth.session_token"];
 /** Pages anyone can open without signing in (public site, free tools, licence request). */
-const PUBLIC = /^\/(welcome|product\/[a-z-]+|methodology|legal\/[a-z-]+|free-audit|free-ai-check|request-licence(\/verify)?|sign-in)\/?$/;
+const PUBLIC = /^\/(welcome|product\/[a-z-]+|methodology|compare|legal\/[a-z-]+|free-audit|free-ai-check|request-licence(\/verify)?|sign-in)\/?$/;
 
 /** Signed-out visitors may open the public site and sign-in; any other page sends them to the public home (which links to sign-in). The API validates the session itself. */
 export default function middleware(req: NextRequest) {

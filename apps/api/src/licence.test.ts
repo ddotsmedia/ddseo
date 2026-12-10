@@ -127,4 +127,24 @@ d("api: licence keys (admin, redeem, expiry = read-only)", () => {
     expect((await http.post("/api/projects").set(as(U, org2)).send({ name: "x", rootUrl: "https://x-req.test/" })).status).toBe(201);
     void withTenant;
   });
+  it("monthly crawled-pages limit: a crawl is capped to the remaining allowance and refused once the month is used up; other orgs are unaffected", async () => {
+    const key = (await http.post("/api/admin/licences").set(as(admin)).send({ count: 1 })).body.keys[0];
+    const o = (await http.post("/api/orgs").set(as(U)).send({ name: "Pages Org" })).body.id;
+    expect((await http.post("/api/licences/redeem").set(as(U)).send({ key, orgId: o })).status).toBe(201);
+    const proj = (await http.post("/api/projects").set(as(U, o)).send({ name: "pg", rootUrl: "https://pages-lim.test/" })).body.id;
+    const fill = (n: number) => withTenant(o, (db) => db.query("INSERT INTO crawl_runs (org_id, project_id, rule_version, max_pages, max_depth, status, pages_crawled) VALUES ($1,$2,'r',10,1,'completed',$3)", [o, proj, n]), pool);
+    await fill(1990);
+    const capped = await http.post(`/api/projects/${proj}/crawl-runs`).set(as(U, o)).send({ maxPages: 200 });
+    expect(capped.status).toBe(201);
+    const maxPages = (await withTenant(o, (db) => db.query("SELECT max_pages FROM crawl_runs WHERE id = $1", [capped.body.id]), pool)).rows[0].max_pages;
+    expect(maxPages).toBe(10);                                    // 2000 - 1990 remaining
+    expect((await http.get("/api/licence").set(as(U, o))).body.usage.crawledPagesPerMonth).toBe(1990);
+    await fill(10);
+    const over = await http.post(`/api/projects/${proj}/crawl-runs`).set(as(U, o)).send({});
+    expect(over.status).toBe(403);
+    expect(over.body).toMatchObject({ code: "limit_reached", kind: "crawledPagesPerMonth", limit: 2000, used: 2000 });
+    expect(over.body.message).not.toMatch(/403/);
+    const other = (await http.post("/api/projects").set(as(U, org)).send({ name: "ok2", rootUrl: "https://pages-other.test/" }));
+    expect(other.status).toBeLessThan(500);
+  });
 });
