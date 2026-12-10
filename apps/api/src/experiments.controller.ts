@@ -60,7 +60,8 @@ export class ExperimentsController {
       const exps = (await db.query("SELECT id, name, kind, metric, hypothesis, template_key, started_on, min_days, status, array_length(test_items,1) AS n_test, array_length(control_items,1) AS n_control, test_items, control_items FROM experiments WHERE project_id = $1 ORDER BY created_at DESC LIMIT 50", [projectId])).rows;
       const out = [];
       for (const e of exps) {
-        const elapsed = Math.floor((Date.now() - new Date(e.started_on).getTime()) / 86_400_000);
+        const sd = new Date(e.started_on); // pg date -> local midnight; compare calendar days in UTC so the server time zone cannot shift the count
+        const elapsed = Math.floor((Date.now() - Date.UTC(sd.getFullYear(), sd.getMonth(), sd.getDate())) / 86_400_000);
         const result = analyseExperiment(await this.units(db, projectId, e, e.test_items), await this.units(db, projectId, e, e.control_items), { elapsedDays: elapsed, minDays: e.min_days });
         const { test_items, control_items, ...rest } = e; void test_items; void control_items;
         out.push({ ...rest, info_class: "derived", version: EXPERIMENT_VERSION, elapsedDays: elapsed, result });

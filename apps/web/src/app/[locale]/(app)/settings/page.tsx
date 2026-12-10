@@ -2,6 +2,7 @@ import { getTranslations, setRequestLocale } from "next-intl/server";
 import { StatusChip } from "@/components/chips";
 import { AccountForms } from "./account-forms";
 import { TwoFactor } from "./two-factor";
+import { PrefsForm } from "./prefs-form";
 import { DeleteAccount } from "@/components/no-workspace";
 
 const ITEMS = [
@@ -27,6 +28,7 @@ export default async function Settings({ params }: { params: Promise<{ locale: s
           </li>
         ))}
       </ul>
+      <PrefsForm />
       <AccountForms />
       <TwoFactor />
       <DeleteAccount locale={locale} />

@@ -31,3 +31,9 @@ export async function put(path: string, orgId: string, body?: unknown): Promise<
     return { ok: res.ok, status: res.status, data, error: res.ok ? undefined : describeError(res.status, data) };
   } catch { return { ok: false, status: 0, error: "Could not reach the server. Try again shortly." }; }
 }
+export async function del(path: string, orgId: string): Promise<{ ok: boolean; status: number; data?: any }> {
+  try {
+    const res = await fetch(path, { method: "DELETE", credentials: "include", headers: { "x-org-id": orgId } });
+    return { ok: res.ok, status: res.status, data: await res.json().catch(() => undefined) };
+  } catch { return { ok: false, status: 0 }; }
+}

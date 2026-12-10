@@ -80,3 +80,31 @@ a:focus-visible, button:focus-visible, summary:focus-visible, select:focus-visib
 .chip { display: inline-block; white-space: nowrap; border-radius: 999px; padding: .1rem .6rem; font-size: .75rem; font-weight: 600; }
 .chip-critical { background: #fef2f2; color: #b91c1c; } .chip-high { background: #ffedd5; color: #9a3412; } .chip-medium { background: #fefce8; color: #a16207; }
 .chip-pass { background: #d1fae5; color: #065f46; } .chip-fail { background: #fee2e2; color: #991b1b; } .chip-needs { background: #fef3c7; color: #92400e; } .chip-neutral { background: #f1f5f9; color: #475569; }
+
+/* Easy mode (plan 2X): skeletons, tooltips, toasts, command palette, tour, progress */
+@keyframes sk { 0% { background-position: 100% 0; } 100% { background-position: -100% 0; } }
+.skeleton { border-radius: 12px; background: linear-gradient(90deg, #e2e8f0 25%, #f1f5f9 50%, #e2e8f0 75%); background-size: 200% 100%; animation: sk 1.4s linear infinite; }
+@media (prefers-reduced-motion: reduce) { .skeleton { animation: none; } }
+.info-tip { position: relative; display: inline-flex; align-items: center; margin-inline-start: .3rem; color: var(--muted); cursor: help; font-size: .85em; }
+.info-tip:focus-visible { outline: 2px solid var(--accent); border-radius: 4px; }
+.info-tip-body { position: absolute; z-index: 40; inset-inline-start: 0; top: 130%; width: max-content; max-width: 16rem; padding: .45rem .65rem; border-radius: 10px; background: var(--ink); color: #fff; font-size: .75rem; font-weight: 400; line-height: 1.4; text-align: start; box-shadow: 0 6px 20px rgba(11, 27, 63, .25); opacity: 0; visibility: hidden; transition: opacity .12s; pointer-events: none; }
+.info-tip:hover .info-tip-body, .info-tip:focus .info-tip-body, .info-tip:focus-within .info-tip-body { opacity: 1; visibility: visible; }
+.toaster { position: fixed; z-index: 90; bottom: 1rem; inset-inline-end: 1rem; display: grid; gap: .5rem; max-width: min(24rem, calc(100vw - 2rem)); }
+.toast { padding: .65rem .9rem; border-radius: 12px; font-size: .875rem; color: #fff; box-shadow: 0 8px 24px rgba(11, 27, 63, .25); }
+.toast-ok { background: #0f766e; } .toast-error { background: #991b1b; }
+.palette-backdrop { position: fixed; inset: 0; z-index: 80; background: rgba(11, 27, 63, .5); display: flex; justify-content: center; align-items: flex-start; padding: 12vh 1rem 1rem; }
+.palette { width: min(36rem, 100%); max-height: 70vh; display: grid; grid-template-rows: auto 1fr auto; background: var(--surface); border-radius: 16px; overflow: hidden; box-shadow: 0 20px 60px rgba(11, 27, 63, .35); }
+.palette-input { width: 100%; padding: .9rem 1rem; border: 0; border-bottom: 1px solid var(--border); font-size: 1rem; background: transparent; color: var(--ink); outline: none; }
+.palette-list { overflow-y: auto; padding: .35rem; }
+.palette-group { padding: .5rem .65rem .2rem; font-size: .7rem; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); }
+.palette-item { display: flex; align-items: center; justify-content: space-between; gap: .75rem; width: 100%; padding: .55rem .65rem; border-radius: 10px; font-size: .9rem; text-align: start; color: var(--ink); }
+.palette-item[aria-selected="true"], .palette-item:hover { background: var(--accent-tint); }
+.tour-card { position: fixed; z-index: 85; bottom: 1rem; inset-inline-start: 1rem; width: min(22rem, calc(100vw - 2rem)); padding: 1rem; border-radius: 16px; background: var(--ink); color: #fff; box-shadow: 0 16px 48px rgba(11, 27, 63, .4); }
+.tour-card a { color: var(--accent-bright); text-decoration: underline; }
+.mode-toggle { display: inline-flex; border: 1px solid var(--border); border-radius: 10px; overflow: hidden; }
+.mode-toggle button { padding: .4rem .7rem; font-size: .8rem; font-weight: 600; color: var(--muted); min-height: 36px; }
+.mode-toggle button[aria-pressed="true"] { background: var(--accent); color: #fff; }
+.guide-code { position: relative; direction: ltr; text-align: left; background: #0b1b3f; color: #e2e8f0; border-radius: 12px; padding: .8rem 1rem; font-size: .8rem; white-space: pre-wrap; overflow-x: auto; }
+.progress-bar { height: 10px; border-radius: 999px; background: #e2e8f0; overflow: hidden; }
+.progress-bar > span { display: block; height: 100%; background: var(--accent); }
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }

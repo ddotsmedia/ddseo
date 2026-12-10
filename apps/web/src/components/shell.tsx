@@ -8,9 +8,15 @@ import { SiteBanner } from "./site-banner";
 import { LocaleToggle, ProjectSwitcher, UserMenu } from "./shell-client";
 import { ModuleTabs, SideNav, type NavGroup } from "./nav";
 import { tabGroups } from "@/lib/nav-config";
+import { getMode } from "@/lib/mode";
+import { ModeToggle } from "./mode-toggle";
+import { CommandPalette, PaletteButton } from "./command-palette";
+import { Toaster } from "./toast";
+import { Tour } from "./tour";
 
 export async function Shell({ locale, children }: { locale: string; children: ReactNode }) {
   const t = await getTranslations();
+  const mode = await getMode();
   // Independent calls run together; each has an 8 s cap (apiGet), so a hung API degrades instead of freezing the page.
   const [ctx, adminStatus] = await Promise.all([resolveCtx(), apiGet<{ admin: boolean }>("/api/account/status")]);
   const { org, project, noWorkspace } = ctx;
@@ -32,6 +38,10 @@ export async function Shell({ locale, children }: { locale: string; children: Re
     ...(isAdmin ? [{ title: x("Admin", "الإدارة"), items: [{ href: process.env.ADMIN_HOST ? `https://${process.env.ADMIN_HOST}/${locale}/admin` : L("/admin"), label: x("Admin panel", "لوحة الإدارة"), external: true }] }] : []),
   ];
   const nav = <SideNav groups={groups} locale={locale} />;
+  const tabs = tabGroups(locale);
+  const seen = new Set<string>();
+  const palettePages = [...groups.flatMap((g) => g.items.filter((i) => !i.external)), ...tabs.flatMap((g) => g.tabs.map((x) => ({ href: L(x.href), label: x.label }))), { href: L("/guide"), label: t("easy.guideTitle") }]
+    .filter((p) => (seen.has(p.href) ? false : (seen.add(p.href), true))).map((p) => ({ href: p.href, label: p.label }));
   return (
     <div className="flex min-h-screen">
       {/* Sticky, full-height, scrolls on its own: page content can never push it out of view. */}
@@ -41,7 +51,7 @@ export async function Shell({ locale, children }: { locale: string; children: Re
       </aside>
       <div className="min-w-0 flex-1">
         <Suspense fallback={null}><SiteBanner locale={locale} /></Suspense>
-        <header className="app-topbar sticky top-0 z-20 flex items-center gap-3 px-4 py-2.5 md:px-6">
+        <header className="app-topbar sticky top-0 z-20 flex flex-wrap items-center gap-2 px-4 py-2.5 md:gap-3 md:px-6">
           <details className="relative md:hidden">
             <summary className="btn btn-ghost cursor-pointer list-none" aria-label={t("shell.menu")}>☰</summary>
             <div className="app-sidebar absolute start-0 top-full z-30 mt-1 max-h-[80vh] w-64 overflow-y-auto rounded-xl p-2 shadow-lg">{nav}</div>
@@ -50,11 +60,17 @@ export async function Shell({ locale, children }: { locale: string; children: Re
             ? <ProjectSwitcher org={org} current={project} projects={projects.data} label={t("shell.project")} />
             : <select aria-label={t("shell.project")} className="input max-w-[16rem]" disabled><option>{degraded ? t("stateUi.apiSlow") : t("shell.noProjects")}</option></select>}
           <div className="ms-auto flex items-center gap-2">
+            <PaletteButton label={t("easy.searchButton")} />
+            <ModeToggle mode={mode} />
+            <Link href={L("/guide")} className="btn btn-ghost" aria-label={t("easy.helpLink")}>?</Link>
             <LocaleToggle locale={locale} label={t("shell.language")} />
             <UserMenu locale={locale} label={t("shell.user")} signOut={t("shell.signOut")} />
           </div>
         </header>
-        <main className="w-full min-w-0 max-w-[1280px] px-4 py-6 md:px-6"><ModuleTabs groups={tabGroups(locale)} locale={locale} />{children}</main>
+        <main className="w-full min-w-0 max-w-[1280px] px-4 py-6 md:px-6"><ModuleTabs groups={tabs} locale={locale} hidden={mode === "simple"} />{children}</main>
+        <CommandPalette locale={locale} pages={palettePages} projects={projects?.ok ? projects.data.map((p) => ({ id: p.id, name: p.name })) : []} org={org} project={project} />
+        <Tour locale={locale} />
+        <Toaster />
       </div>
     </div>
   );

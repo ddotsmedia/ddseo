@@ -1,4 +1,4 @@
-import { withTenant } from "@ddseo/db";
+import { withTenant, recordProgress } from "@ddseo/db";
 import { crawl, checkAiBots, checkExternalLinks, externalOutlinks, checkHttpToHttps, tlsDaysLeft, type GuardOptions, type CrawlCheckpoint, type SiteProbeFns } from "@ddseo/crawler";
 import { putEvidence, type EvidenceRef, type StorageProvider } from "@ddseo/shared";
 import { runAudit, templateKey, RULESET_VERSION, freezeSnapshot, type Finding, type AuditContext } from "@ddseo/audit-rules";
@@ -82,6 +82,7 @@ export async function runCrawlJob(orgId: string, runId: string, o: RunOptions = 
     verifiedUrls = await persistFindings(db, orgId, run.project_id, runId, findings, new Set(pages.filter((p) => p.fetchStatus === "ok").map((p) => p.url)), summary.sitemapUrls.length > 0);
     await db.query("UPDATE crawl_runs SET status = 'completed', finished_at = now(), pages_crawled = $2, sitemap_urls = $3 WHERE id = $1",
       [runId, pages.length, summary.sitemapUrls]);
+    await recordProgress(db, orgId, run.project_id, "crawl");
     await db.query("INSERT INTO audit_events (org_id, actor, action, target, detail) VALUES ($1,'worker','crawl.completed',$2,$3)",
       [orgId, runId, JSON.stringify({ pages: pages.length, findings: findings.length, ruleset: RULESET_VERSION })]);
   });
@@ -146,7 +147,7 @@ async function persistFindings(db: pg.PoolClient, orgId: string, projectId: stri
     const unverified = [...urls, ...deps].filter((u) => !crawledOk.has(u));
     // Insufficient evidence: keep state, never claim a fix the run could not observe.
     if (unverified.length || (SITEMAP_RULES.has(s.rule_id) && !sitemapRead)) continue;
-    await db.query("UPDATE findings SET state = 'resolved', last_seen_run = $2 WHERE id = $1", [s.id, runId]);
+    await db.query("UPDATE findings SET state = 'resolved', resolved_at = now(), last_seen_run = $2 WHERE id = $1", [s.id, runId]);
     const acts = await db.query("SELECT id FROM actions WHERE finding_id = $1 AND technical_status IN ('in_progress','awaiting_verification')", [s.id]);
     for (const a of acts.rows) {
       await db.query("INSERT INTO validations (org_id, action_id, crawl_run_id, passed, evidence) VALUES ($1,$2,$3,true,$4)",

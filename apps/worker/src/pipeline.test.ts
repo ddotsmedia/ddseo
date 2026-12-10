@@ -60,8 +60,11 @@ d("thin slice: crawl → finding → action → verified fix (blueprint §13)", 
     expect(pinged[0]!.urls).toEqual([`${site.origin}/no-title`]);
     const [act] = await q("SELECT technical_status FROM actions WHERE id = $1", [a.id]);
     expect(act.technical_status).toBe("verified");
-    const [fd] = await q("SELECT state FROM findings WHERE id = $1", [f.id]);
+    const [fd] = await q("SELECT state, resolved_at FROM findings WHERE id = $1", [f.id]);
     expect(fd.state).toBe("resolved");
+    expect(fd.resolved_at).toBeTruthy();   // drives "wins this week" and the progress tracker
+    const snaps = await q("SELECT resolved_count FROM progress_snapshots WHERE project_id = $1 AND source = 'crawl' ORDER BY created_at DESC LIMIT 1", [projectId]);
+    expect(snaps[0].resolved_count).toBeGreaterThanOrEqual(1);
     const [v] = await q("SELECT passed, evidence FROM validations WHERE action_id = $1", [a.id]);
     expect(v.passed).toBe(true);
     expect(v.evidence.rechecked_urls).toContain(`${site.origin}/no-title`);

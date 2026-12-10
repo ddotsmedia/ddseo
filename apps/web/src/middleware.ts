@@ -6,7 +6,7 @@ import { adminGate } from "./lib/admin-host";
 const intl = createMiddleware(routing);
 const SESSION = ["better-auth.session_token", "__Secure-better-auth.session_token"];
 /** Pages anyone can open without signing in (public site, free tools, licence request). */
-const PUBLIC = /^\/(welcome|product\/[a-z-]+|methodology|compare|old-vs-new-seo|legal\/[a-z-]+|free-audit|free-ai-check|request-licence(\/verify)?|sign-in|forgot-password|reset-password)\/?$/;
+const PUBLIC = /^\/(welcome|product\/[a-z-]+|methodology|compare|old-vs-new-seo|legal\/[a-z-]+|free-audit|free-ai-check|request-licence(\/verify)?|shared\/[A-Za-z0-9_-]{20,64}|sign-in|forgot-password|reset-password)\/?$/;
 
 /** Signed-out visitors may open the public site and sign-in; any other page sends them to the public home (which links to sign-in). The API validates the session itself. */
 export default function middleware(req: NextRequest) {

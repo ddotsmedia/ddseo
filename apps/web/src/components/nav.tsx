@@ -30,8 +30,9 @@ export function SideNav({ groups, locale }: { groups: NavGroup[]; locale: string
 export type TabGroup = { match: string[]; tabs: { href: string; label: string }[] };
 
 /** Sub-pages of a module as tabs: shown on every page that belongs to the module (path without locale). */
-export function ModuleTabs({ groups, locale }: { groups: TabGroup[]; locale: string }) {
+export function ModuleTabs({ groups, locale, hidden }: { groups: TabGroup[]; locale: string; hidden?: boolean }) {
   const path = strip(usePathname() ?? "/");
+  if (hidden) return null;
   const g = groups.find((x) => x.match.some((m) => path === m || path.startsWith(`${m}/`)));
   if (!g) return null;
   return (

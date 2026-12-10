@@ -5,6 +5,11 @@ import { SampleBadge } from "@/components/sample-badge";
 import { SeverityChip, StatusChip } from "@/components/chips";
 import { CrawlButton } from "./crawl-button";
 import { Suggestions } from "./suggestions";
+import { DoNextCard, ProgressCard, type DoNextItem, type Progress } from "./easy-cards";
+import { OneBox } from "@/components/one-box";
+import { ShareDownload } from "@/components/share-download";
+import { InfoTip } from "@/components/info-tip";
+import { getMode } from "@/lib/mode";
 
 type Q3 = { citedByAi: { citationRate: number | null; answers: number | null }; contentMatchesIntent: { ctaMissingPages: number | null; contactRouteMissingPages: number | null; bofuGaps: number | null }; proofWeShow: { pages: number | null; data: number | null; examples: number | null; authors: number | null } };
 
@@ -30,6 +35,10 @@ export default async function Overview({ params }: { params: Promise<{ locale: s
   const ct = await getTranslations("common");
   const at = await getTranslations("ai");
   const { org, project } = await resolveCtx();
+  const mode = await getMode();
+  const expert = mode === "expert";
+  const et = await getTranslations("easy");
+  if (org && !project) return <OneBox org={org} />;
   if (!org || !project) return (
     <section className="card max-w-xl text-center" data-testid="no-project">
       <h1 className="text-2xl">{t("title")}</h1>
@@ -38,7 +47,8 @@ export default async function Overview({ params }: { params: Promise<{ locale: s
       <Link href={`/${locale}/projects`} className="btn mt-4">{t("createFirst")}</Link>
     </section>
   );
-  const q3res = await apiGet<Q3>(`/api/projects/${project}/three-questions`, org);
+  const q3res = expert ? await apiGet<Q3>(`/api/projects/${project}/three-questions`, org) : null;
+  const easy = await apiGet<{ hasCrawl: boolean; doNext: DoNextItem[]; progress: Progress }>(`/api/projects/${project}/easy?lang=${locale}`, org);
   const [res, acts, sugg] = await Promise.all([apiGet<Overview>(`/api/projects/${project}/overview`, org), apiGet<Action[]>(`/api/projects/${project}/actions`, org), apiGet<{ findingId: string; title: string; severity: string; affected: number }[]>(`/api/projects/${project}/action-suggestions`, org)]);
   if (!res.ok) return <p role="alert" className="text-red-600">{ct("apiUnavailable")}</p>;
   const o = res.data;
@@ -58,15 +68,28 @@ export default async function Overview({ params }: { params: Promise<{ locale: s
           <dl className="mt-2 grid grid-cols-[max-content_1fr] gap-x-4 gap-y-1 text-sm">
             <dt className="text-[var(--muted)]">{t("domain")}</dt><dd className="break-all">{o.project.root_url}</dd>
             <dt className="text-[var(--muted)]">{t("lastCrawlAt")}</dt><dd>{when}{o.lastCrawl ? ` · ${o.lastCrawl.pages_crawled} ${t("pagesCrawled")}` : ""}</dd>
-            <dt className="text-[var(--muted)]">{t("status")}</dt><dd>{o.latestRun?.status ?? "—"}</dd>
+            {expert && <><dt className="text-[var(--muted)]">{t("status")}</dt><dd>{o.latestRun?.status ?? "—"}</dd></>}
           </dl>
           {o.crawlInProgress && o.lastCrawl && <p role="status" className="mt-2 text-sm text-[var(--muted)]">{ar ? "زحف جديد قيد التنفيذ. الأرقام أدناه من آخر زحف مكتمل." : "New crawl in progress. The numbers below are from the last completed crawl."}</p>}
           {o.latestRun?.status === "failed" && o.latestRun.failure_reason && <p role="alert" className="mt-2 text-sm text-red-600">{o.latestRun.failure_reason}</p>}
         </div>
+        <div className="grid gap-2 justify-items-end">
         <CrawlButton org={org} project={project} activeRun={o.latestRun?.id} activeStatus={o.latestRun?.status} disabledReason={o.crawlable ? undefined : at("sampleProject")} />
+        {!o.isDemo && <ShareDownload org={org} project={project} />}
+        </div>
       </div>
 
-      {q3res.ok && (() => { const q = q3res.data; const n = (v: number | null) => (v === null ? "—" : v.toLocaleString(locale)); const pct = (v: number | null) => (v === null ? "—" : `${Math.round(v * 1000) / 10}%`); return (
+      {easy.ok && (
+        <div className="grid gap-6 lg:grid-cols-2">
+          <DoNextCard locale={locale} items={easy.data.doNext} hasCrawl={easy.data.hasCrawl} />
+          <ProgressCard locale={locale} progress={easy.data.progress} />
+        </div>
+      )}
+      {easy.ok && easy.data.hasCrawl && easy.data.doNext.length === 0 && open === 0 && (
+        <div className="card text-center" data-testid="empty-clean"><p>{et("noIssues")}</p></div>
+      )}
+
+      {q3res?.ok && (() => { const q = q3res.data; const n = (v: number | null) => (v === null ? "—" : v.toLocaleString(locale)); const pct = (v: number | null) => (v === null ? "—" : `${Math.round(v * 1000) / 10}%`); return (
         <div className="grid gap-3 md:grid-cols-3" aria-label={ar ? "ثلاثة أسئلة" : "Three questions"}>
           <Link href={L("/geo")} className="card block hover:border-[var(--accent)]">
             <div className="text-xs text-[var(--muted)]">{ar ? "هل يستشهد بنا الذكاء الاصطناعي؟" : "Are we cited by AI?"}</div>
@@ -86,7 +109,7 @@ export default async function Overview({ params }: { params: Promise<{ locale: s
         </div>); })()}
 
       <div>
-        <h2 className="mb-2 font-medium">{t("bySeverity")}</h2>
+        <h2 className="mb-2 font-medium">{t("bySeverity")}<InfoTip text={et("tipSeverity")} label={et("helpMetric")} /></h2>
         {open === 0 ? <p className="text-[var(--muted)]">{t("noFindings")}</p> : (
           <div className="grid gap-3 sm:grid-cols-3">
             {sev.map((s) => (
@@ -94,7 +117,7 @@ export default async function Overview({ params }: { params: Promise<{ locale: s
                 <SeverityChip severity={s} />
                 <div className="mt-2 text-3xl font-semibold">{(o.findings.bySeverity[s] ?? 0).toLocaleString(locale)}</div>
                 <div className="text-xs text-[var(--muted)]">{ar ? "صفحات متأثرة" : "pages affected"} · {t(s)}</div>
-                <div className="text-xs text-[var(--muted)]">{(o.findings.rulesBySeverity[s] ?? 0).toLocaleString(locale)} {ar ? "قواعد" : "rules"}</div>
+                {expert && <div className="text-xs text-[var(--muted)]">{(o.findings.rulesBySeverity[s] ?? 0).toLocaleString(locale)} {ar ? "قواعد" : "rules"}</div>}
               </Link>
             ))}
           </div>
@@ -106,7 +129,7 @@ export default async function Overview({ params }: { params: Promise<{ locale: s
 
       <div className="grid gap-6 lg:grid-cols-2">
         <div className="card">
-          <h2 className="mb-2 font-medium">{t("topActions")}</h2>
+          <h2 className="mb-2 font-medium">{t("topActions")}<InfoTip text={et("tipPages")} label={et("helpMetric")} /></h2>
           {top.length === 0 ? <p className="text-sm text-[var(--muted)]">{t("noActions")}</p> : (
             <ol className="grid gap-1 text-sm">
               {top.map((a) => (
@@ -120,7 +143,7 @@ export default async function Overview({ params }: { params: Promise<{ locale: s
           <Link href={L("/actions")} className="mt-2 inline-block text-sm text-[var(--accent)]">{t("viewAll")}</Link>
         </div>
         <div className="card">
-          <h2 className="mb-2 font-medium">{t("aiChecks")}</h2>
+          <h2 className="mb-2 font-medium">{t("aiChecks")}<InfoTip text={et("tipAi")} label={et("helpMetric")} /></h2>
           <ul className="grid gap-1 text-sm">
             {o.aiReadiness.map((c) => (
               <li key={c.ruleId} className="flex items-center justify-between gap-3 border-b border-[var(--border)] py-1.5">
@@ -133,11 +156,11 @@ export default async function Overview({ params }: { params: Promise<{ locale: s
         </div>
       </div>
 
-      {o.analytics && o.analytics.aiSources.length > 0 && (
+      {expert && o.analytics && o.analytics.aiSources.length > 0 && (
         <div className="card">
           <h2 className="mb-2 font-medium">{at("convTitle")}</h2>
           <table className="w-full text-start text-sm">
-            <thead><tr className="border-b border-[var(--border)] text-[var(--muted)]"><th className="py-1.5 text-start">{at("convSource")}</th><th className="py-1.5 text-start">{t("sessions")}</th><th className="py-1.5 text-start">{t("keyEvents")}</th><th className="py-1.5 text-start">{at("convRate")}</th></tr></thead>
+            <thead><tr className="border-b border-[var(--border)] text-[var(--muted)]"><th className="py-1.5 text-start">{at("convSource")}</th><th className="py-1.5 text-start">{t("sessions")}<InfoTip text={et("tipSessions")} label={et("helpMetric")} /></th><th className="py-1.5 text-start">{t("keyEvents")}<InfoTip text={et("tipKeyEvents")} label={et("helpMetric")} /></th><th className="py-1.5 text-start">{at("convRate")}</th></tr></thead>
             <tbody>{o.analytics.aiSources.map((s) => (
               <tr key={s.source} className="border-b border-[var(--border)]"><td className="py-1.5">{s.source}</td><td className="py-1.5">{s.sessions.toLocaleString(locale)}</td><td className="py-1.5">{s.keyEvents.toLocaleString(locale)}</td><td className="py-1.5">{s.conversionRate === null ? "—" : `${(s.conversionRate * 100).toFixed(1)}%`}</td></tr>
             ))}</tbody>
@@ -146,8 +169,8 @@ export default async function Overview({ params }: { params: Promise<{ locale: s
         </div>
       )}
 
-      <div className="card">
-        <h2 className="mb-2 font-medium">{at("botsTitle")}</h2>
+      {expert && <div className="card">
+        <h2 className="mb-2 font-medium">{at("botsTitle")}<InfoTip text={et("tipBots")} label={et("helpMetric")} /></h2>
         <ul className="grid gap-1 text-sm sm:grid-cols-2 sm:gap-x-8">
           {o.aiBots.map((b) => (
             <li key={b.bot} className="flex items-center justify-between gap-3 border-b border-[var(--border)] py-1.5">
@@ -156,17 +179,17 @@ export default async function Overview({ params }: { params: Promise<{ locale: s
           ))}
         </ul>
         <p className="mt-2 text-xs text-[var(--muted)]">{at("botsNote")}</p>
-      </div>
+      </div>}
 
       <div className="card">
-        <h2 className="mb-2 font-medium">{t("blockers")}</h2>
+        <h2 className="mb-2 font-medium">{t("blockers")}<InfoTip text={et("tipBlockers")} label={et("helpMetric")} /></h2>
         {o.blockers.length === 0 ? <p className="text-sm text-[var(--muted)]">{t("noBlockers")}</p> : (
           <ul className="grid gap-1 text-sm">
             {o.blockers.map((b) => (
               <li key={b.id} className="flex items-center gap-3 border-b border-[var(--border)] py-1.5">
                 <SeverityChip severity={b.severity} />
                 <Link href={L(`/findings/${b.id}`)} className="text-[var(--accent)]">{b.title ?? b.rule_id}</Link>
-                <span className="text-[var(--muted)]">{b.template_key} · {b.affected_count}</span>
+                <span className="text-[var(--muted)]">{expert ? `${b.template_key} · ` : ""}{b.affected_count}</span>
               </li>
             ))}
           </ul>

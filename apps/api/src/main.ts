@@ -3,6 +3,7 @@ import { getPool } from "@ddseo/db";
 import { createApp } from "./app.js";
 import { storageFromEnv } from "./work.controller.js";
 import { sendDueReminders } from "./reminders.js";
+import { sendWeeklyDigests } from "./digest.js";
 import { sweepExpiredWorkspaces } from "./retention.js";
 import { sweepStaleRuns } from "./stale.js";
 import { getSetting } from "./admin.service.js";
@@ -18,6 +19,8 @@ const schedulersOn = (process.env.DDSEO_SCHEDULERS ?? "on").toLowerCase() !== "o
 const sweepsAllowed = async () => (await getSetting(pool, "schedulers_on").catch(() => true)) !== false;
 // Licence reminders (day 75, day 88, expiry): idempotent via the outbox, so an hourly sweep is safe.
 if (schedulersOn) setInterval(() => { sweepsAllowed().then(async (ok) => { if (ok) await sendDueReminders(pool); }).catch((e) => console.error(JSON.stringify({ level: "warn", msg: "reminders.failed", err: (e as Error).message }))); }, 3_600_000).unref();
+// Weekly "Your SEO this week" email (Mondays, UTC; per-user opt-out in Settings; deduped per user, project and week).
+if (schedulersOn) setInterval(() => { sweepsAllowed().then(async (ok) => { if (ok) await sendWeeklyDigests(pool); }).catch((e) => console.error(JSON.stringify({ level: "warn", msg: "digest.failed", err: (e as Error).message }))); }, 3_600_000).unref();
 // Expired workspaces: notice 5 days before, deletion 30 days after expiry (see Data retention page). Idempotent.
 if (schedulersOn) setInterval(() => { sweepsAllowed().then(async (ok) => { if (ok) await sweepExpiredWorkspaces(pool, { ownerPool, store: storageFromEnv() }); }).catch((e) => console.error(JSON.stringify({ level: "warn", msg: "retention.failed", err: (e as Error).message }))); }, 3_600_000).unref();
 // Crawls in "running" with no page progress for 10 minutes are marked failed (needs the owner role to see all orgs; otherwise they are failed lazily when a project page is opened).

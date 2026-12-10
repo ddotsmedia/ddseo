@@ -29,7 +29,11 @@ async function signedContext(browser, viewport) {
     STATE = await boot.storageState();
     await boot.close();
   }
-  return browser.newContext({ viewport, baseURL: BASE, storageState: STATE });
+  const ctx = await browser.newContext({ viewport, baseURL: BASE, storageState: STATE });
+  // Expert view shows every module tab (Simple, the default for new users, hides them); the first-sign-in tour is dismissed.
+  await ctx.addCookies([{ name: "ddseo_mode", value: "expert", url: BASE }]);
+  await ctx.addInitScript(() => { try { localStorage.setItem("ddseo_tour_done", "1"); } catch {} });
+  return ctx;
 }
 
 // 1) API timings through the public site (same path the browser uses)
@@ -120,6 +124,20 @@ async function walk(browser, locale, mode) {
       await page.waitForLoadState("networkidle", { timeout: NAV_TIMEOUT }).catch(() => {});
       if (events.length) throw new Error(events.slice(0, 3).join(" | "));
       rows.push({ check: current, result: "ok", detail: "tab" });
+    } catch (e) { const msg = String(e.message ?? e).split("\n")[0].slice(0, 200); rows.push({ check: current, result: "FAIL", detail: msg }); fail(current, msg); }
+  }
+  // Easy mode controls: Simple/Expert toggle and the Ctrl+K command palette
+  if (mode === "desktop") {
+    current = `${tag} easy controls`;
+    try {
+      await page.goto(`/${locale}`, { waitUntil: "domcontentloaded", timeout: 30_000 });
+      await page.locator('[data-testid="mode-toggle"]').first().waitFor({ state: "visible", timeout: NAV_TIMEOUT });
+      await page.waitForLoadState("networkidle", { timeout: NAV_TIMEOUT }).catch(() => {});
+      await page.keyboard.press("Control+k");
+      await page.locator('[data-testid="palette"]').waitFor({ state: "visible", timeout: 5000 });
+      await page.keyboard.press("Escape");
+      await page.locator('[data-testid="palette"]').waitFor({ state: "hidden", timeout: 5000 });
+      rows.push({ check: `${tag} easy controls`, result: "ok", detail: "mode toggle + palette" });
     } catch (e) { const msg = String(e.message ?? e).split("\n")[0].slice(0, 200); rows.push({ check: current, result: "FAIL", detail: msg }); fail(current, msg); }
   }
   // project switcher + language toggle
