@@ -1,6 +1,8 @@
 import { startTaskWorker } from "./tasks.js";
 import { renderTask } from "./render.js";
 import { merchantTask } from "./merchant.js";
+import { gbpSyncTask, localGridTask } from "./local.js";
+import { mapsRank } from "@ddseo/providers";
 import { startAiWorker, startCollectWorker, startCrawlWorker, startRankWorker } from "./queue.js";
 import { DataForSeoAi, DataForSeoSerp } from "@ddseo/providers";
 import { storageFromEnv } from "./config.js";
@@ -25,7 +27,7 @@ if (!ranker) console.warn(JSON.stringify({ level: "warn", msg: "rank.disabled", 
 ranker?.on("failed", (job, e) => console.error(JSON.stringify({ level: "error", msg: "rank.failed", job: job?.id, err: e.message })));
 const aiWorker = DFS_LOGIN && DFS_PASSWORD ? startAiWorker({ provider: new DataForSeoAi({ login: DFS_LOGIN, password: DFS_PASSWORD }), surfaces: [{ surface: "chatgpt", method: "ai_interface" }, { surface: "perplexity", method: "ai_interface" }], maxUsd: Number(process.env.AI_MAX_USD_PER_RUN ?? 1), useBudget: process.env.USE_BUDGET !== "0" }) : null;
 aiWorker?.on("failed", (job, e) => console.error(JSON.stringify({ level: "error", msg: "ai.failed", job: job?.id, err: e.message })));
-const taskWorker = startTaskWorker({ render_check: renderTask(), ...(googleCfg && process.env.TOKEN_ENC_KEY ? { merchant_sync: merchantTask({ cfg: googleCfg, key: encKeyFromEnv() }) } : {}) });
+const taskWorker = startTaskWorker({ render_check: renderTask(), ...(googleCfg && process.env.TOKEN_ENC_KEY ? { merchant_sync: merchantTask({ cfg: googleCfg, key: encKeyFromEnv() }), gbp_sync: gbpSyncTask({ cfg: googleCfg, key: encKeyFromEnv() }) } : {}), ...(DFS_LOGIN && DFS_PASSWORD ? { local_grid: localGridTask({ maps: (q, m) => mapsRank({ login: DFS_LOGIN, password: DFS_PASSWORD }, q, m) }) } : {}) });
 taskWorker.on("failed", (job, e) => console.error(JSON.stringify({ level: "error", msg: "task.failed", job: job?.id, err: e.message })));
 console.log(JSON.stringify({ level: "info", msg: "worker.started", role, collect: !!collector, rank: !!ranker }));
 

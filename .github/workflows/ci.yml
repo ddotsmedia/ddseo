@@ -15,9 +15,9 @@ jobs:
         image: redis:7-alpine
         ports: ["6390:6379"]
     env:
-      DATABASE_URL: postgres://ddseo_app:devapp@localhost:5440/ddseo
-      DB_OWNER_URL: postgres://ddseo_owner:devowner@localhost:5440/ddseo
-      REDIS_URL: redis://localhost:6390
+      DATABASE_URL: postgres://ddseo_app:devapp@localhost:5440/ddseo_test      # tests only ever use a *_test database (tests/setup/db-guard.ts enforces it)
+      DB_OWNER_URL: postgres://ddseo_owner:devowner@localhost:5440/ddseo_test
+      REDIS_URL: redis://localhost:6390/1
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -28,11 +28,13 @@ jobs:
         env: { PGPASSWORD: ci }
         run: |
           psql -h localhost -p 5440 -U postgres -v owner_pw=devowner -v app_pw=devapp -f packages/db/sql/00_roles.sql
-          psql -h localhost -p 5440 -U postgres -c "CREATE DATABASE ddseo OWNER ddseo_owner"
-          psql -h localhost -p 5440 -U postgres -d ddseo -c "CREATE EXTENSION IF NOT EXISTS pgcrypto"
+          psql -h localhost -p 5440 -U postgres -c "CREATE DATABASE ddseo_test OWNER ddseo_owner"
+          psql -h localhost -p 5440 -U postgres -d ddseo_test -c "CREATE EXTENSION IF NOT EXISTS pgcrypto"
       - run: pnpm build
       - run: pnpm db:migrate
       - run: pnpm typecheck
-      - run: pnpm test
+      - name: Chromium for render and PDF tests
+        run: pnpm --filter @ddseo/worker exec playwright install --with-deps chromium
+      - run: pnpm test:raw
       - name: Build worker image (no push)
         run: docker build -f infra/docker/Dockerfile.worker -t ddseo-worker:ci .
