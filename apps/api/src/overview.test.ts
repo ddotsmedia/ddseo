@@ -55,7 +55,7 @@ d("api: overview (blocks carry info class; missing data is null, not zero)", () 
     expect(res.body.analytics).toBeNull();
     expect(res.body.inspections).toBeNull();
     expect(res.body.lastCrawl).toBeNull();
-    expect(res.body.findings).toEqual({ info_class: "observed", bySeverity: {} });
+    expect(res.body.findings).toEqual({ info_class: "observed", basis: "affected_pages", bySeverity: {}, rulesBySeverity: {} });
     expect(res.body.isDemo).toBe(false);
   });
 
@@ -89,5 +89,46 @@ d("api: overview (blocks carry info class; missing data is null, not zero)", () 
   it("another org and a non-member get 404/403; a viewer in the org can read", async () => {
     expect((await http.get(`/api/projects/${projA}/overview`).set(as(B, orgB))).status).toBe(404);
     expect((await http.get(`/api/projects/${projA}/overview`).set(as(B, orgA))).status).toBe(403);
+  });
+  it("severity counts are distinct affected pages (rules secondary); in-progress crawl keeps last results; stale runs fail with a reason; suggestions rank open findings", async () => {
+    const proj = (await http.post("/api/projects").set(as(A, orgA)).send({ name: "sev", rootUrl: "https://sev.test/" })).body.id;
+    const mkRun = async (status: string, startedAgo?: string) => withTenant(orgA, async (db) => (await db.query(
+      `INSERT INTO crawl_runs (org_id, project_id, rule_version, max_pages, max_depth, status, started_at, finished_at) VALUES ($1,$2,'r',10,2,$3, ${startedAgo ? "now() - interval '" + startedAgo + "'" : "now()"}, ${status === "completed" ? "now()" : "NULL"}) RETURNING id`, [orgA, proj, status])).rows[0].id as string, pool);
+    const done = await mkRun("completed");
+    const mkFinding = (rule: string, sev: string, urls: string[]) => withTenant(orgA, async (db) => {
+      const id = (await db.query("INSERT INTO findings (org_id, project_id, rule_id, rule_version, severity, template_key, detection_confidence, affected_count, first_seen_run, last_seen_run, evidence) VALUES ($1,$2,$3,1,$4,$3,0.9,$5,$6,$6,$7) RETURNING id", [orgA, proj, rule, sev, urls.length, done, JSON.stringify({ title: rule })])).rows[0].id as string;
+      for (const u of urls) await db.query("INSERT INTO finding_urls (org_id, finding_id, url) VALUES ($1,$2,$3)", [orgA, id, u]);
+      return id;
+    }, pool);
+    await mkFinding("title-duplicate", "high", ["/a", "/b", "/c"]);
+    await mkFinding("h1-missing", "high", ["/b", "/c", "/d"]);        // /b and /c overlap: 4 distinct pages, 2 rules
+    const top = await mkFinding("canonical-missing", "critical", ["/a"]);
+    let ov = (await http.get(`/api/projects/${proj}/overview`).set(as(A, orgA))).body;
+    expect(ov.findings.bySeverity).toEqual({ high: 4, critical: 1 });
+    expect(ov.findings.rulesBySeverity).toEqual({ high: 2, critical: 1 });
+    expect(ov.crawlInProgress).toBe(false);
+    // a new crawl is running: last completed results stay, flag is set
+    const running = await mkRun("running", "1 minute");
+    ov = (await http.get(`/api/projects/${proj}/overview`).set(as(A, orgA))).body;
+    expect(ov.crawlInProgress).toBe(true);
+    expect(ov.lastCrawl.run_id).toBe(done);
+    expect(ov.findings.bySeverity.high).toBe(4);
+    // stuck for 31 minutes -> failed with a reason
+    await withTenant(orgA, (db) => db.query("UPDATE crawl_runs SET started_at = now() - interval '31 minutes' WHERE id = $1", [running]), pool);
+    ov = (await http.get(`/api/projects/${proj}/overview`).set(as(A, orgA))).body;
+    expect(ov.crawlInProgress).toBe(false);
+    expect(ov.latestRun).toMatchObject({ status: "failed" });
+    expect(ov.latestRun.failure_reason).toMatch(/30 minutes/);
+    // another org cannot see or fail it
+    const sg = await http.get(`/api/projects/${proj}/action-suggestions`).set(as(A, orgA));
+    expect(sg.body).toHaveLength(3);
+    expect(sg.body[0]).toMatchObject({ findingId: top, severity: "critical" });
+    expect((await http.get(`/api/projects/${proj}/action-suggestions`).set(as(B, orgB))).status).toBe(404);
+    // accepting turns it into an action and removes it from suggestions
+    const acc = await http.post(`/api/projects/${proj}/actions`).set(as(A, orgA)).send({ title: "Fix canonical", findingId: top });
+    expect(acc.status).toBe(201);
+    const after = (await http.get(`/api/projects/${proj}/action-suggestions`).set(as(A, orgA))).body;
+    expect(after).toHaveLength(2);
+    expect(after.map((x: { findingId: string }) => x.findingId)).not.toContain(top);
   });
 });

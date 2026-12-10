@@ -2,6 +2,7 @@ import { Controller, Get, Inject, NotFoundException, Param, ParseUUIDPipe, UseGu
 import { withTenant, type Db } from "@ddseo/db";
 import { INDEXABILITY_BLOCKER_IDS } from "@ddseo/audit-rules";
 import type pg from "pg";
+import { failStaleRuns } from "./stale.js";
 import { AuthGuard, PG_POOL, Tenant, TenantGuard, type TenantCtx } from "./tenant.js";
 
 const WINDOW_DAYS = 28;
@@ -23,12 +24,16 @@ export class OverviewController {
     const project = (await db.query("SELECT id, name, root_url, is_demo FROM projects WHERE id = $1", [projectId])).rows[0];
     if (!project) throw new NotFoundException("project not found");
 
+    await failStaleRuns(db, projectId);
     const lastCrawl = (await db.query(
       "SELECT id, pages_crawled, finished_at FROM crawl_runs WHERE project_id = $1 AND status = 'completed' ORDER BY finished_at DESC NULLS LAST LIMIT 1", [projectId])).rows[0] ?? null;
 
-    const sev = (await db.query<{ severity: string; n: number }>(
-      "SELECT severity, count(*)::int AS n FROM findings WHERE project_id = $1 AND state IN ('open','in_action') GROUP BY severity", [projectId])).rows;
-    const findings = { info_class: "observed", bySeverity: Object.fromEntries(sev.map((r) => [r.severity, r.n])) };
+    // Severity = distinct affected pages (a page hit by several rules counts once); rule count is secondary. Findings without page lists add rules only.
+    const sev = (await db.query<{ severity: string; rules: number; pages: number }>(
+      `SELECT f.severity, count(DISTINCT f.id)::int AS rules, count(DISTINCT fu.url)::int AS pages
+         FROM findings f LEFT JOIN finding_urls fu ON fu.finding_id = f.id
+        WHERE f.project_id = $1 AND f.state IN ('open','in_action') GROUP BY f.severity`, [projectId])).rows;
+    const findings = { info_class: "observed", basis: "affected_pages", bySeverity: Object.fromEntries(sev.map((r) => [r.severity, r.pages])), rulesBySeverity: Object.fromEntries(sev.map((r) => [r.severity, r.rules])) };
 
     // GSC: one row per day, so sums over the window are not double-counted. No ok days = null (missing, not zero).
     const gsc = (await db.query<{ ok_days: number; clicks: string | null; impressions: string | null }>(
@@ -69,7 +74,7 @@ export class OverviewController {
        GROUP BY 1`, [projectId])).rows;
     const inspections = verdicts.length ? { info_class: "connected", verdicts: Object.fromEntries(verdicts.map((r) => [r.verdict ?? "UNKNOWN", r.n])) } : null;
 
-    const latestRun = (await db.query("SELECT id, status, pages_crawled, max_pages, started_at, finished_at, created_at FROM crawl_runs WHERE project_id = $1 ORDER BY created_at DESC LIMIT 1", [projectId])).rows[0] ?? null;
+    const latestRun = (await db.query("SELECT id, status, failure_reason, pages_crawled, max_pages, started_at, finished_at, created_at FROM crawl_runs WHERE project_id = $1 ORDER BY created_at DESC LIMIT 1", [projectId])).rows[0] ?? null;
     const openRules = new Map((await db.query<{ rule_id: string; n: number }>(
       "SELECT rule_id, count(*)::int AS n FROM findings WHERE project_id = $1 AND state IN ('open','in_action') GROUP BY rule_id", [projectId])).rows.map((r) => [r.rule_id, r.n]));
     // Applicability: a check with no relevant pages is "not_applicable", never "pass".
@@ -99,6 +104,7 @@ export class OverviewController {
       lastCrawl: lastCrawl ? { info_class: "observed", run_id: lastCrawl.id, pages_crawled: lastCrawl.pages_crawled, finished_at: lastCrawl.finished_at } : null,
       findings,
       latestRun,
+      crawlInProgress: !!latestRun && ['queued', 'running'].includes(latestRun.status),
       aiReadiness,
       aiBots,
       crawlable: !/^(localhost|127.|[?::1]?$|0.0.0.0)/i.test(new URL(project.root_url).hostname),

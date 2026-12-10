@@ -7,6 +7,7 @@ import type { Response } from "express";
 import { FilesystemStorage, R2Storage, type StorageProvider } from "@ddseo/shared";
 import { CRAWL_QUEUE, type CrawlQueue } from "./queue.js";
 import { assertWithinLimit } from "./usage.js";
+import { failStaleRuns } from "./stale.js";
 import { AuthGuard, PG_POOL, Roles, Tenant, TenantGuard, type TenantCtx } from "./tenant.js";
 
 /** Same selection rule as the worker: R2 when configured, else the local evidence dir. */
@@ -66,7 +67,7 @@ export class WorkController {
 
   @Get("projects/:projectId/crawl-runs")
   listRuns(@Tenant() t: TenantCtx, @Param("projectId", ParseUUIDPipe) projectId: string) {
-    return this.tx(t, async (db) => (await db.query("SELECT id, status, mode, rule_version, max_pages, max_depth, pages_crawled, started_at, finished_at, created_at, report_key IS NOT NULL AS has_report, report_pdf_key IS NOT NULL AS has_pdf FROM crawl_runs WHERE project_id = $1 ORDER BY created_at DESC LIMIT 50", [projectId])).rows);
+    return this.tx(t, async (db) => (await failStaleRuns(db, projectId), await db.query("SELECT id, status, failure_reason, mode, rule_version, max_pages, max_depth, pages_crawled, started_at, finished_at, created_at, report_key IS NOT NULL AS has_report, report_pdf_key IS NOT NULL AS has_pdf FROM crawl_runs WHERE project_id = $1 ORDER BY created_at DESC LIMIT 50", [projectId])).rows);
   }
 
   /** Frozen report snapshot for a run (HTML always, PDF when rendered). Streams from evidence storage. */
@@ -87,7 +88,7 @@ export class WorkController {
 
   @Get("crawl-runs/:id")
   async getRun(@Tenant() t: TenantCtx, @Param("id", ParseUUIDPipe) id: string) {
-    const row = await this.tx(t, async (db) => (await db.query("SELECT id, project_id, status, mode, rule_version, max_pages, max_depth, pages_crawled, started_at, finished_at, created_at FROM crawl_runs WHERE id = $1", [id])).rows[0]);
+    const row = await this.tx(t, async (db) => (await failStaleRuns(db), await db.query("SELECT id, project_id, status, failure_reason, mode, rule_version, max_pages, max_depth, pages_crawled, started_at, finished_at, created_at FROM crawl_runs WHERE id = $1", [id])).rows[0]);
     if (!row) throw new NotFoundException();
     return row;
   }
@@ -143,6 +144,22 @@ export class WorkController {
         [t.orgId, projectId, body.findingId ?? null, title, body.dueDate ?? null, effort, JSON.stringify(meta), priorityScore(components)])).rows[0];
       if (body.findingId) await db.query("UPDATE findings SET state = 'in_action' WHERE id = $1 AND state = 'open'", [body.findingId]);
       return row;
+    });
+  }
+
+  /** Top 5 open findings that have no action yet, ranked with the same priority formula as actions (business relevance defaulted to neutral). Accepting one = POST actions with its findingId. */
+  @Get("projects/:projectId/action-suggestions")
+  suggestActions(@Tenant() t: TenantCtx, @Param("projectId", ParseUUIDPipe) projectId: string) {
+    return this.tx(t, async (db) => {
+      await this.requireProject(db, projectId);
+      const rows = (await db.query(
+        `SELECT f.id, f.rule_id, f.severity, f.template_key, f.affected_count, f.detection_confidence, f.evidence->>'title' AS title
+           FROM findings f WHERE f.project_id = $1 AND f.state = 'open'
+            AND NOT EXISTS (SELECT 1 FROM actions a WHERE a.finding_id = f.id AND a.technical_status <> 'verified')`, [projectId])).rows;
+      return rows.map((f) => ({
+        findingId: f.id, ruleId: f.rule_id, severity: f.severity, affected: f.affected_count, title: f.title ?? f.rule_id,
+        score: priorityScore({ businessRelevance: 0.5, affectedScope: Math.min(1, f.affected_count / 100), evidenceConfidence: Number(f.detection_confidence), urgency: SEVERITY_URGENCY[f.severity] ?? 0.5, effort: EFFORT.m! }),
+      })).sort((a, b) => b.score - a.score || b.affected - a.affected).slice(0, 5);
     });
   }
 

@@ -34,7 +34,7 @@ gate("gate 2: data correctness", () => {
   it("displayed measures reconcile with stored inputs", async () => {
     const ov = (await h.http.get(`/api/projects/${project}/overview`).set(h.as(u, org))).body;
     const db = await withTenant(org, async (q) => ({
-      sev: (await q.query("SELECT severity, count(*)::int n FROM findings WHERE project_id = $1 AND state IN ('open','in_action') GROUP BY severity", [project])).rows,
+      sev: (await q.query("SELECT f.severity, count(DISTINCT u.url)::int n FROM findings f LEFT JOIN finding_urls u ON u.finding_id = f.id WHERE f.project_id = $1 AND f.state IN ('open','in_action') GROUP BY f.severity", [project])).rows,
       pages: (await q.query("SELECT count(*)::int n FROM crawl_pages WHERE crawl_run_id = $1", [run])).rows[0].n,
       runPages: (await q.query("SELECT pages_crawled FROM crawl_runs WHERE id = $1", [run])).rows[0].pages_crawled,
       mism: (await q.query("SELECT count(*)::int n FROM findings f WHERE project_id = $1 AND affected_count <> (SELECT count(*) FROM finding_urls u WHERE u.finding_id = f.id)", [project])).rows[0].n,

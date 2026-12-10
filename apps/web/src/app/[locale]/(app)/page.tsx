@@ -4,6 +4,7 @@ import { apiGet, resolveCtx } from "@/lib/api";
 import { SampleBadge } from "@/components/sample-badge";
 import { SeverityChip, StatusChip } from "@/components/chips";
 import { CrawlButton } from "./crawl-button";
+import { Suggestions } from "./suggestions";
 
 type Overview = {
   crawlable: boolean;
@@ -12,8 +13,9 @@ type Overview = {
   project: { name: string; root_url: string };
   isDemo: boolean;
   lastCrawl: { pages_crawled: number; finished_at: string | null } | null;
-  latestRun: { id: string; status: string } | null;
-  findings: { bySeverity: Record<string, number> };
+  latestRun: { id: string; status: string; failure_reason?: string | null } | null;
+  crawlInProgress: boolean;
+  findings: { bySeverity: Record<string, number>; rulesBySeverity: Record<string, number> };
   aiReadiness: { ruleId: string; status: "pass" | "fail" | "unknown" | "not_applicable"; affected: number }[];
   blockers: { id: string; rule_id: string; severity: string; template_key: string; affected_count: number; title: string | null }[];
 };
@@ -27,12 +29,13 @@ export default async function Overview({ params }: { params: Promise<{ locale: s
   const at = await getTranslations("ai");
   const { org, project } = await resolveCtx();
   if (!org || !project) return <p className="text-[var(--muted)]">{t("body")}</p>;
-  const [res, acts] = await Promise.all([apiGet<Overview>(`/api/projects/${project}/overview`, org), apiGet<Action[]>(`/api/projects/${project}/actions`, org)]);
+  const [res, acts, sugg] = await Promise.all([apiGet<Overview>(`/api/projects/${project}/overview`, org), apiGet<Action[]>(`/api/projects/${project}/actions`, org), apiGet<{ findingId: string; title: string; severity: string; affected: number }[]>(`/api/projects/${project}/action-suggestions`, org)]);
   if (!res.ok) return <p role="alert" className="text-red-600">{ct("apiUnavailable")}</p>;
   const o = res.data;
   const L = (p: string) => `/${locale}${p}`;
   const sev = ["critical", "high", "medium"] as const;
-  const open = Object.values(o.findings.bySeverity).reduce((a, b) => a + b, 0);
+  const ar = locale === "ar";
+  const open = Object.values(o.findings.rulesBySeverity).reduce((a, b) => a + b, 0);
   const top = (acts.ok ? acts.data : []).filter((a) => !["verified"].includes(a.technical_status)).slice(0, 10);
   const when = o.lastCrawl?.finished_at ? new Date(o.lastCrawl.finished_at).toLocaleString(locale) : t("never");
 
@@ -47,6 +50,8 @@ export default async function Overview({ params }: { params: Promise<{ locale: s
             <dt className="text-[var(--muted)]">{t("lastCrawlAt")}</dt><dd>{when}{o.lastCrawl ? ` · ${o.lastCrawl.pages_crawled} ${t("pagesCrawled")}` : ""}</dd>
             <dt className="text-[var(--muted)]">{t("status")}</dt><dd>{o.latestRun?.status ?? "—"}</dd>
           </dl>
+          {o.crawlInProgress && o.lastCrawl && <p role="status" className="mt-2 text-sm text-[var(--muted)]">{ar ? "زحف جديد قيد التنفيذ. الأرقام أدناه من آخر زحف مكتمل." : "New crawl in progress. The numbers below are from the last completed crawl."}</p>}
+          {o.latestRun?.status === "failed" && o.latestRun.failure_reason && <p role="alert" className="mt-2 text-sm text-red-600">{o.latestRun.failure_reason}</p>}
         </div>
         <CrawlButton org={org} project={project} activeRun={o.latestRun?.id} activeStatus={o.latestRun?.status} disabledReason={o.crawlable ? undefined : at("sampleProject")} />
       </div>
@@ -59,13 +64,16 @@ export default async function Overview({ params }: { params: Promise<{ locale: s
               <Link key={s} href={L(`/site-health?severity=${s}`)} className="card block hover:border-[var(--accent)]">
                 <SeverityChip severity={s} />
                 <div className="mt-2 text-3xl font-semibold">{(o.findings.bySeverity[s] ?? 0).toLocaleString(locale)}</div>
-                <div className="text-xs text-[var(--muted)]">{t(s)}</div>
+                <div className="text-xs text-[var(--muted)]">{ar ? "صفحات متأثرة" : "pages affected"} · {t(s)}</div>
+                <div className="text-xs text-[var(--muted)]">{(o.findings.rulesBySeverity[s] ?? 0).toLocaleString(locale)} {ar ? "قواعد" : "rules"}</div>
               </Link>
             ))}
           </div>
         )}
         <p className="mt-2 text-xs text-[var(--muted)]">{t("sampleNote")}</p>
       </div>
+
+      {sugg.ok && <Suggestions org={org} project={project} items={sugg.data} ar={ar} />}
 
       <div className="grid gap-6 lg:grid-cols-2">
         <div className="card">

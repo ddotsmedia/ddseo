@@ -131,7 +131,7 @@ d("api: licence emails", () => {
     const { createOrganisation } = await import("@ddseo/db"); const org = await createOrganisation("Rem Org", {}, pool);
     const lic = (await pool.query("INSERT INTO licences (key_hash, key_hint, status, redeemed_by, redeemed_org, redeemed_at, expires_at, org_name) VALUES ($1,'abcd','redeemed',$2,$3, now() - interval '76 days', now() + interval '14 days','Rem Org') RETURNING id", [randomUUID(), uid, org])).rows[0].id;
     const sent: string[] = [];
-    const send = async (m: { kind: string }) => { sent.push(m.kind); return true; };
+    const send = async (m: { kind: string; to: string }) => { if (m.to === email) sent.push(m.kind); return true; };
     await sendDueReminders(pool, new Date(), send); await sendDueReminders(pool, new Date(), send);
     expect(sent.filter((k) => k === "reminder_75")).toHaveLength(1);
     await pool.query("UPDATE licences SET redeemed_at = now() - interval '89 days', expires_at = now() + interval '1 day' WHERE id = $1", [lic]);

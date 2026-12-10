@@ -4,6 +4,7 @@ import { createApp } from "./app.js";
 import { storageFromEnv } from "./work.controller.js";
 import { sendDueReminders } from "./reminders.js";
 import { sweepExpiredWorkspaces } from "./retention.js";
+import { sweepStaleRuns } from "./stale.js";
 
 const pool = getPool();
 // Deleting expired workspaces needs the owner role (observations are append-only for the runtime role). Without DB_OWNER_URL notices still go out but nothing is deleted.
@@ -14,3 +15,5 @@ await app.listen(Number(process.env.API_PORT ?? 3001), process.env.API_HOST ?? "
 setInterval(() => { sendDueReminders(pool).catch((e) => console.error(JSON.stringify({ level: "warn", msg: "reminders.failed", err: (e as Error).message }))); }, 3_600_000).unref();
 // Expired workspaces: notice 5 days before, deletion 30 days after expiry (see Data retention page). Idempotent.
 setInterval(() => { sweepExpiredWorkspaces(pool, { ownerPool, store: storageFromEnv() }).catch((e) => console.error(JSON.stringify({ level: "warn", msg: "retention.failed", err: (e as Error).message }))); }, 3_600_000).unref();
+// Crawls stuck in "running" for over 30 minutes are marked failed (needs the owner role to see all orgs; otherwise they are failed lazily when a project page is opened).
+if (ownerPool) setInterval(() => { sweepStaleRuns(ownerPool).catch((e) => console.error(JSON.stringify({ level: "warn", msg: "stale_runs.failed", err: (e as Error).message }))); }, 300_000).unref();
