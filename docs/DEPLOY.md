@@ -35,6 +35,7 @@ Application keys (Resend, Google, DataForSEO, Anthropic, R2, Turnstile secret) l
 7. Issue the certificate once (webroot is created by the deploy):
    `sudo certbot certonly --webroot -w /var/www/ddseo-acme -d ddotsseo.com -d www.ddotsseo.com`
 8. Run the workflow again (`GO`). With the certificate present it installs the full HTTPS config (apex canonical, www redirects, HSTS), runs `nginx -t` and reloads. certbot renewals reload nginx through its normal hook.
+9a. Admin host (admin.ddotsseo.com, the only host of the admin panel): A record to the server, deploy once (the stage nginx file serves it on port 80), then `sudo certbot certonly --webroot -w /var/www/ddseo-acme -d admin.ddotsseo.com` (that name only), then deploy again (full file with TLS). ADMIN_HOST is set in prod.yml. `ddseo-nginx-install` picks bootstrap, stage or full by which certificates exist.
 9. Post-deploy checks: `https://ddotsseo.com/` loads, `https://ddotsseo.com/api/health` returns `{"ok":true}`, `http://` and `www` redirect to the apex, sign up works, and the 5 reference sites still answer 200. Then make the repo private if planned.
 
 ## (c) Rollback

@@ -14,7 +14,8 @@ export function createAuth(pool: pg.Pool) {
     secret: secret ?? "dev-only-secret-change-me-0123456789abcdef",
     baseURL: process.env.BETTER_AUTH_URL ?? "http://localhost:3001",
     basePath: "/api/auth",
-    trustedOrigins: (process.env.WEB_ORIGINS ?? "http://localhost:3010").split(","),
+    // ADMIN_HOST (e.g. admin.ddotsseo.com) is its own trusted origin. No cookie domain is set anywhere: sessions are host-only, so the main site and admin host never share a session.
+    trustedOrigins: [...(process.env.WEB_ORIGINS ?? "http://localhost:3010").split(","), ...(process.env.ADMIN_HOST ? [`https://${process.env.ADMIN_HOST}`] : [])],
     emailAndPassword: { enabled: true, minPasswordLength: 10, requireEmailVerification: process.env.REQUIRE_EMAIL_VERIFICATION === "1",
       // Reset links go through the outbox like every other email (also used by the admin "force password reset").
       sendResetPassword: async ({ user, url }) => { await sendMail(pool, { to: user.email, kind: "password_reset", subject: "Reset your DDSEO password", body: `Open this link to choose a new password (valid 1 hour):

@@ -11,7 +11,8 @@ else
   DEST=/etc/nginx/conf.d/$NAME; LINK=""
 fi
 SRC=$SRC_DIR/$NAME
-[ -f /etc/letsencrypt/live/ddotsseo.com/fullchain.pem ] || { echo "no certificate yet: installing HTTP-only bootstrap"; SRC=$SRC_DIR/ddotsseo.com.bootstrap.conf; }
+if [ ! -f /etc/letsencrypt/live/ddotsseo.com/fullchain.pem ]; then echo "no certificate yet: installing HTTP-only bootstrap"; SRC=$SRC_DIR/ddotsseo.com.bootstrap.conf
+elif [ ! -f /etc/letsencrypt/live/admin.ddotsseo.com/fullchain.pem ]; then echo "no admin certificate yet: installing stage file"; SRC=$SRC_DIR/ddotsseo.com.stage.conf; fi
 $SUDO mkdir -p /var/www/ddseo-acme
 BAK=""; [ -f "$DEST" ] && { BAK=$(mktemp); $SUDO cp "$DEST" "$BAK"; }
 $SUDO cp "$SRC" "$DEST"

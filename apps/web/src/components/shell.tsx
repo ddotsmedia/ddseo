@@ -42,7 +42,7 @@ export async function Shell({ locale, children }: { locale: string; children: Re
       <Link className={item} href={L("/reports")}>{t("shell.reports")}</Link>
       <Link className={item} href={L("/licence")}>{t("shell.licence")}</Link>
       <Link className={item} href={L("/settings")}>{t("shell.settings")}</Link>
-      {isAdmin && <><p className="mt-3 px-3 text-xs uppercase tracking-wide text-[var(--muted)]">{locale === "ar" ? "الإدارة" : "Admin"}</p><Link className={item} href={L("/admin")}>{locale === "ar" ? "لوحة الإدارة" : "Admin panel"}</Link></>}
+      {isAdmin && <><p className="mt-3 px-3 text-xs uppercase tracking-wide text-[var(--muted)]">{locale === "ar" ? "الإدارة" : "Admin"}</p><a className={item} href={process.env.ADMIN_HOST ? `https://${process.env.ADMIN_HOST}/${locale}/admin` : L("/admin")}>{locale === "ar" ? "لوحة الإدارة" : "Admin panel"}</a></>}
     </nav>
   );
   return (

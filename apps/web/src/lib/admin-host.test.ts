@@ -1,0 +1,33 @@
+import { describe, it, expect } from "vitest";
+import { adminGate } from "./admin-host";
+
+const AH = "admin.ddotsseo.com";
+describe("adminGate", () => {
+  it("unset ADMIN_HOST allows everything (dev/test)", () => {
+    expect(adminGate("/en/admin", "localhost:3010", undefined)).toEqual({ action: "allow" });
+    expect(adminGate("/admin", "localhost:3010", "")).toEqual({ action: "allow" });
+  });
+  it("main host: admin paths are 404 (with and without locale), others untouched", () => {
+    for (const h of ["ddotsseo.com", "www.ddotsseo.com", "ddotsseo.com:443"]) {
+      for (const p of ["/en/admin", "/ar/admin/users", "/admin", "/admin/audit"]) expect(adminGate(p, h, AH).action).toBe("notfound");
+      expect(adminGate("/en/welcome", h, AH).action).toBe("allow");
+      expect(adminGate("/en/administrator", h, AH).action).toBe("allow");
+    }
+  });
+  it("admin host: root goes to /en/admin (respects locale cookie)", () => {
+    expect(adminGate("/", AH, AH)).toEqual({ action: "redirect", to: "/en/admin" });
+    expect(adminGate("/", AH, AH, false, "ar")).toEqual({ action: "redirect", to: "/ar/admin" });
+  });
+  it("admin host: admin pages need a session, else its own sign-in; auth pages allowed; other pages go to admin", () => {
+    expect(adminGate("/en/admin/users", AH, AH, true)).toEqual({ action: "allow" });
+    expect(adminGate("/en/admin", AH, AH, false)).toEqual({ action: "redirect", to: "/en/sign-in" });
+    expect(adminGate("/ar/sign-in", AH, AH, false)).toEqual({ action: "allow" });
+    expect(adminGate("/en/reset-password", AH, AH, false)).toEqual({ action: "allow" });
+    expect(adminGate("/en/dashboard", AH, AH)).toEqual({ action: "redirect", to: "/en/admin" });
+    expect(adminGate("/en/welcome", AH, AH)).toEqual({ action: "redirect", to: "/en/admin" });
+  });
+  it("host match is case/port-insensitive and uses first forwarded value", () => {
+    expect(adminGate("/", "ADMIN.ddotsseo.com:443", AH).action).toBe("redirect");
+    expect(adminGate("/en/admin", "evil.com, admin.ddotsseo.com", AH).action).toBe("notfound");
+  });
+});

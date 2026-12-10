@@ -1,4 +1,4 @@
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { cache } from "react";
 // Server-side client for @ddseo/api. Forwards the browser's session cookie; tenant scope is sent as x-org-id and checked by the API.
 const API_URL = process.env.API_INTERNAL_URL ?? "http://127.0.0.1:3001";
@@ -9,9 +9,10 @@ export type ApiResult<T> = { ok: true; data: T } | { ok: false; status: number }
 export async function apiGet<T>(path: string, orgId?: string): Promise<ApiResult<T>> {
   try {
     const cookie = (await cookies()).getAll().map((c) => `${c.name}=${c.value}`).join("; ");
+    const fwd = (await headers()).get("x-forwarded-host") ?? (await headers()).get("host");
     const res = await fetch(`${API_URL}${path}`, {
       cache: "no-store",
-      headers: { ...(orgId ? { "x-org-id": orgId } : {}), ...(cookie ? { cookie } : {}) },
+      headers: { ...(fwd ? { "x-forwarded-host": fwd } : {}), ...(orgId ? { "x-org-id": orgId } : {}), ...(cookie ? { cookie } : {}) },
     });
     if (!res.ok) return { ok: false, status: res.status };
     return { ok: true, data: (await res.json()) as T };

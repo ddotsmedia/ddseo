@@ -1,4 +1,4 @@
-import { CanActivate, ExecutionContext, ForbiddenException, HttpException, HttpStatus, Inject, Injectable, createParamDecorator } from "@nestjs/common";
+import { CanActivate, ExecutionContext, ForbiddenException, NotFoundException, HttpException, HttpStatus, Inject, Injectable, createParamDecorator } from "@nestjs/common";
 import { fromNodeHeaders } from "better-auth/node";
 import type pg from "pg";
 import { ADMIN_LIMITER, isAdminEmail } from "./admin.service.js";
@@ -12,6 +12,9 @@ export class AdminGuard implements CanActivate {
   constructor(@Inject(AUTH) private readonly auth: Auth, @Inject(PG_POOL) private readonly pool: pg.Pool) {}
   async canActivate(ctx: ExecutionContext): Promise<boolean> {
     const req = ctx.switchToHttp().getRequest();
+    // When ADMIN_HOST is set, the admin API answers only on that host (nginx sets X-Forwarded-Host; the web app forwards it for server-side calls).
+    const ah = process.env.ADMIN_HOST?.trim().toLowerCase();
+    if (ah && String(req.headers["x-forwarded-host"] ?? req.headers.host ?? "").split(",")[0]?.trim().toLowerCase().replace(/:[0-9]+$/, "") !== ah) throw new NotFoundException();
     const session = await this.auth.api.getSession({ headers: fromNodeHeaders(req.headers) });
     if (!session) throw new ForbiddenException();
     const u = (await this.pool.query(`SELECT email, "twoFactorEnabled" AS tf, disabled_at FROM users WHERE id = $1`, [session.user.id])).rows[0];

@@ -16,11 +16,11 @@ validate() { # allowlist of directives and values; everything else is rejected
     case "$first" in
       server|location|add_header|client_max_body_size|gzip|gzip_comp_level|gzip_min_length|gzip_proxied|gzip_vary|gzip_types|ssl_protocols|ssl_session_cache|ssl_session_timeout|proxy_http_version|proxy_set_header|proxy_connect_timeout|proxy_read_timeout|default_type) ;;
       listen) echo "$rest" | grep -qE '^(\[::\]:)?(80|443)( ssl( http2)?)?$' || bad=1 ;;
-      server_name) echo "$rest" | grep -qE '^(www\.)?ddotsseo\.com( www\.ddotsseo\.com)?$' || bad=1 ;;
+      server_name) echo "$rest" | grep -qE '^((www|admin)\.)?ddotsseo\.com( www\.ddotsseo\.com)?$' || bad=1 ;;
       root) [ "$rest" = /var/www/ddseo-acme ] || bad=1 ;;
-      ssl_certificate|ssl_certificate_key) echo "$rest" | grep -qE '^/etc/letsencrypt/live/ddotsseo\.com/(fullchain|privkey)\.pem$' || bad=1 ;;
+      ssl_certificate|ssl_certificate_key) echo "$rest" | grep -qE '^/etc/letsencrypt/live/(admin\.)?ddotsseo\.com/(fullchain|privkey)\.pem$' || bad=1 ;;
       proxy_pass) echo "$rest" | grep -qE '^http://127\.0\.0\.1:(3040|3041)$' || bad=1 ;;
-      return) echo "$rest" | grep -qE '^301 https://ddotsseo\.com\$request_uri$' || bad=1 ;;
+      return) echo "$rest" | grep -qE '^301 https://(admin\.)?ddotsseo\.com\$request_uri$' || bad=1 ;;
       *) bad=1 ;;
     esac
     [ $bad -eq 0 ] || { echo "validate: rejected statement: $first" >&2; return 1; }
@@ -30,7 +30,10 @@ validate() { # allowlist of directives and values; everything else is rejected
 }
 case "${1:-}" in
   install)
-    [ -f /etc/letsencrypt/live/ddotsseo.com/fullchain.pem ] && SRC=$SRCDIR/$NAME || SRC=$SRCDIR/ddotsseo.com.bootstrap.conf
+    # bootstrap (no certs) -> stage (main cert only, admin host on port 80 for ACME) -> full (both certs)
+    if [ ! -f /etc/letsencrypt/live/ddotsseo.com/fullchain.pem ]; then SRC=$SRCDIR/ddotsseo.com.bootstrap.conf
+    elif [ ! -f /etc/letsencrypt/live/admin.ddotsseo.com/fullchain.pem ]; then SRC=$SRCDIR/ddotsseo.com.stage.conf
+    else SRC=$SRCDIR/$NAME; fi
     TMP=$(mktemp); trap 'rm -f "$TMP"' EXIT
     cp "$SRC" "$TMP"   # root-owned copy: validate what we install (no TOCTOU)
     validate "$TMP"

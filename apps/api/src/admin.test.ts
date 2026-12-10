@@ -417,4 +417,18 @@ d("api: admin panel", () => {
       expect((await http.post(`/api/admin/requests/${q.id}/approve`).set(as(admin))).body.approved).toBe(true);
     } finally { await http.put("/api/admin/settings").set(as(admin)).send({ key: "licence_requests_manual", value: false }); await app2.close(); }
   });
+  it("admin host: session cookie is host-only; with ADMIN_HOST set the admin API answers only on that host (404 elsewhere)", async () => {
+    const res = await http.post("/api/auth/sign-up/email").set("Origin", ORIGIN).send({ email: `host-${randomUUID().slice(0, 8)}@gmail.com`, password: "correct-horse-battery", name: "H" });
+    const cookies = res.headers["set-cookie"] as unknown as string[];
+    expect(cookies.length).toBeGreaterThan(0);
+    expect(cookies.every((c) => !/;s*domain=/i.test(c))).toBe(true);        // no Domain attribute: never shared across ddotsseo.com and admin.ddotsseo.com
+    const prev = process.env.ADMIN_HOST;
+    process.env.ADMIN_HOST = "admin.ddotsseo.com";
+    try {
+      expect((await http.get("/api/admin/dashboard").set(as(admin)).set("Host", "ddotsseo.com")).status).toBe(404);
+      expect((await http.get("/api/admin/dashboard").set(as(admin)).set("x-forwarded-host", "ddotsseo.com")).status).toBe(404);
+      expect((await http.get("/api/admin/dashboard").set(as(admin)).set("x-forwarded-host", "admin.ddotsseo.com")).status).toBe(200);
+      expect((await http.get("/api/admin/dashboard").set(as(plain)).set("x-forwarded-host", "admin.ddotsseo.com")).status).toBe(403);   // still needs admin rights
+    } finally { if (prev === undefined) delete process.env.ADMIN_HOST; else process.env.ADMIN_HOST = prev; }
+  });
 });
