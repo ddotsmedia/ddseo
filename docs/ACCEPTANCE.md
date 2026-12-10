@@ -17,3 +17,5 @@ Run: `pnpm --filter @ddseo/acceptance test` (needs the dev Postgres/Redis from `
 - `settleBudget` charged the budget again when the same provider charge reference arrived under a *new* reservation (a retry), while the ledger recorded it once, so budget and ledger diverged. Fixed: ledger insert first; a duplicate reference settles at zero.
 - Extraction `rules-v1` missed Arabic brand names with an attached conjunction ("وأكمي"). Fixed in `rules-v2` (4+ letter aliases only).
 - Keywords API hid the last valid rank when the latest check failed; it now returns `last_ok_rank` / `last_ok_at`.
+
+- Gate 8 update 2026-12-10: change delivery now exists and is pull-based (customer agents fetch approved changes; DDSEO never writes to a site). The five former todos are real tests in tests/acceptance/08-controlled-changes.test.ts (diff preview, stale rejection, approval record, re-fetch verification, rollback without overwriting later edits), with agent behaviour tested in 09-delivery-agents.test.ts.

@@ -19,3 +19,5 @@ export * from "./content.js";
 export * from "./reputation.js";
 export * from "./logs.js";
 export * from "./render.js";
+export * from "./changes.js";
+export * from "./experiment.js";

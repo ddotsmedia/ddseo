@@ -25,6 +25,9 @@ import { BACKLINKS, BacklinksController, backlinksFromEnv, type BacklinksFn } fr
 import { BullTaskQueue, TASK_QUEUE, type TaskQueue } from "./queue.js";
 import { RenderController } from "./render.controller.js";
 import { MerchantController } from "./merchant.controller.js";
+import { ExperimentsController } from "./experiments.controller.js";
+import { ChangesController } from "./changes.controller.js";
+import { DeliveryController } from "./delivery.controller.js";
 import { WP_DEPS, WordPressController, type WpDeps } from "./wordpress.controller.js";
 import { LOG_RESOLVER, LogsController, systemResolver } from "./logs.controller.js";
 import type { Resolver } from "@ddseo/shared";
@@ -42,7 +45,7 @@ class AppModule {
   static forPool(pool: pg.Pool, auth: Auth, queue: CrawlQueue, google: GoogleDeps, collectQueue: CollectQueue, rankQueue: RankQueue, aiQueue: AiQueue, publicDeps: PublicDeps, summaryLlm: SummaryLlm, aiVolume: AiVolumeFn, backlinks: BacklinksFn, profile: ProfileDeps, mentions: MentionsFn, resolver: Resolver, tasks: TaskQueue, wp: WpDeps): DynamicModule {
     return {
       module: AppModule,
-      controllers: [HealthController, OrgsController, ProjectsController, WorkController, ConnectorsController, OverviewController, SetupController, KeywordsController, InsightsController, GeoController, BrandController, LicenceController, PublicController, KpiController, RefreshController, ReportController, AiActionsController, ResearchController, BacklinksController, IntelController, MentionsController, LogsController, RenderController, MerchantController, WordPressController],
+      controllers: [HealthController, OrgsController, ProjectsController, WorkController, ConnectorsController, OverviewController, SetupController, KeywordsController, InsightsController, GeoController, BrandController, LicenceController, PublicController, KpiController, RefreshController, ReportController, AiActionsController, ResearchController, BacklinksController, IntelController, MentionsController, LogsController, RenderController, MerchantController, WordPressController, ChangesController, DeliveryController, ExperimentsController],
       providers: [{ provide: WP_DEPS, useValue: wp }, { provide: TASK_QUEUE, useValue: tasks }, { provide: LOG_RESOLVER, useValue: resolver }, { provide: MENTIONS, useValue: mentions }, { provide: PROFILE_GUARD, useValue: profile }, { provide: BACKLINKS, useValue: backlinks }, { provide: AI_VOLUME, useValue: aiVolume }, { provide: SUMMARY_LLM, useValue: summaryLlm }, { provide: PG_POOL, useValue: pool }, { provide: AUTH, useValue: auth }, { provide: CRAWL_QUEUE, useValue: queue }, { provide: GOOGLE, useValue: google }, { provide: COLLECT_QUEUE, useValue: collectQueue }, { provide: RANK_QUEUE, useValue: rankQueue }, { provide: AI_QUEUE, useValue: aiQueue }, { provide: PUBLIC_DEPS, useValue: publicDeps }, AuthGuard, TenantGuard, AdminGuard],
     };
   }
