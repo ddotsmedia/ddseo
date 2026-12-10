@@ -28,7 +28,7 @@ export async function runCrawlJob(orgId: string, runId: string, o: RunOptions = 
     "SELECT r.*, p.root_url, p.name AS project_name, p.is_demo FROM crawl_runs r JOIN projects p ON p.id = r.project_id WHERE r.id = $1", [runId])).rows[0]);
   if (!run) throw new Error(`crawl run ${runId} not found for org`);
   if (run.status === "completed") return { status: "completed", pages: run.pages_crawled, findings: 0 };
-  await t((db) => db.query("UPDATE crawl_runs SET status = 'running', started_at = coalesce(started_at, now()) WHERE id = $1", [runId]));
+  await t((db) => db.query("UPDATE crawl_runs SET status = 'running', started_at = coalesce(started_at, now()), last_progress_at = now() WHERE id = $1", [runId]));
 
   let stopped = false;
   const evidence = new Map<string, EvidenceRef>();
@@ -44,9 +44,9 @@ export async function runCrawlJob(orgId: string, runId: string, o: RunOptions = 
     onPage: async (p) => {
       const ev = evidence.get(p.url);
       evidence.delete(p.url);
-      await t((db) => savePage(db, orgId, run.project_id, runId, p, templateKey(p.url), ev));
+      await t(async (db) => { await savePage(db, orgId, run.project_id, runId, p, templateKey(p.url), ev); await db.query("UPDATE crawl_runs SET last_progress_at = now() WHERE id = $1", [runId]); });
     },
-    onCheckpoint: async (cp) => { await t((db) => db.query("UPDATE crawl_runs SET checkpoint = $2, pages_crawled = $3 WHERE id = $1", [runId, JSON.stringify(cp), cp.pagesDone])); },
+    onCheckpoint: async (cp) => { await t((db) => db.query("UPDATE crawl_runs SET checkpoint = $2, pages_crawled = $3, last_progress_at = now() WHERE id = $1", [runId, JSON.stringify(cp), cp.pagesDone])); },
   });
   if (stopped || summary.stoppedEarly) return { status: "interrupted", pages: summary.pagesCrawled, findings: 0 };
 

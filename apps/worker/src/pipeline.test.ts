@@ -117,6 +117,12 @@ d("thin slice: crawl → finding → action → verified fix (blueprint §13)", 
     expect(home.botMetaRobots).toEqual({});
   });
 
+  it("the crawl heartbeat (last_progress_at) is set while pages are saved", async () => {
+    const [r] = await q<{ last_progress_at: Date | null; started_at: Date }>("SELECT last_progress_at, started_at FROM crawl_runs WHERE project_id = $1 AND status = 'completed' ORDER BY finished_at DESC LIMIT 1", [projectId]);
+    expect(r!.last_progress_at).not.toBeNull();
+    expect(r!.last_progress_at!.getTime()).toBeGreaterThanOrEqual(r!.started_at.getTime());
+  });
+
   it("report snapshot is built from stored pages and lists the open findings", async () => {
     const [run] = await q<{ id: string }>("SELECT id FROM crawl_runs WHERE project_id = $1 AND status = 'completed' ORDER BY finished_at DESC NULLS LAST LIMIT 1", [projectId]);
     const pages = await withTenant(orgId, (db) => loadPages(db, run!.id), pool);

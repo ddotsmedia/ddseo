@@ -8,7 +8,8 @@
   "scripts": {
     "build": "turbo run build",
     "typecheck": "turbo run typecheck",
-    "test": "turbo run test",
+    "test": "node scripts/test.mjs",
+    "test:raw": "turbo run test",
     "db:migrate": "pnpm --filter @ddseo/db migrate",
     "crawl": "pnpm --filter @ddseo/worker crawl",
     "local": "node scripts/local.mjs"

@@ -113,12 +113,15 @@ d("api: overview (blocks carry info class; missing data is null, not zero)", () 
     expect(ov.crawlInProgress).toBe(true);
     expect(ov.lastCrawl.run_id).toBe(done);
     expect(ov.findings.bySeverity.high).toBe(4);
-    // stuck for 31 minutes -> failed with a reason
-    await withTenant(orgA, (db) => db.query("UPDATE crawl_runs SET started_at = now() - interval '31 minutes' WHERE id = $1", [running]), pool);
+    // no progress for 11 minutes -> failed with a reason; a long run that keeps making progress is left alone
+    await withTenant(orgA, (db) => db.query("UPDATE crawl_runs SET started_at = now() - interval '2 hours', last_progress_at = now() - interval '2 minutes' WHERE id = $1", [running]), pool);
+    ov = (await http.get(`/api/projects/${proj}/overview`).set(as(A, orgA))).body;
+    expect(ov.crawlInProgress).toBe(true);                       // 2 hours old but progressing
+    await withTenant(orgA, (db) => db.query("UPDATE crawl_runs SET last_progress_at = now() - interval '11 minutes' WHERE id = $1", [running]), pool);
     ov = (await http.get(`/api/projects/${proj}/overview`).set(as(A, orgA))).body;
     expect(ov.crawlInProgress).toBe(false);
     expect(ov.latestRun).toMatchObject({ status: "failed" });
-    expect(ov.latestRun.failure_reason).toMatch(/30 minutes/);
+    expect(ov.latestRun.failure_reason).toMatch(/no progress for 10 minutes/);
     // another org cannot see or fail it
     const sg = await http.get(`/api/projects/${proj}/action-suggestions`).set(as(A, orgA));
     expect(sg.body).toHaveLength(3);

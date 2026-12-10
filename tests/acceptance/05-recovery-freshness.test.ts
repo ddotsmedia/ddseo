@@ -68,12 +68,12 @@ gate("gate 5: recovery and freshness", () => {
     const dock = (args: string[], input?: Buffer) => spawnSync("docker", ["exec", ...(input ? ["-i"] : []), C, ...args], { input, maxBuffer: 1 << 30, shell: false });
     const psql = (db: string, sql: string) => dock(["psql", "-U", "postgres", "-d", db, "-Atc", sql]).stdout.toString().trim();
     const COUNTS = "select string_agg(table_name||'='||(xpath('/row/c/text()',query_to_xml(format('select count(*) as c from public.%I',table_name),false,true,'')))[1]::text, ',' order by table_name) from information_schema.tables where table_schema='public' and table_type='BASE TABLE'";
-    const dump = dock(["pg_dump", "-U", "postgres", "-Fc", "ddseo"]);
+    const dump = dock(["pg_dump", "-U", "postgres", "-Fc", "ddseo_test"]);
     expect(dump.status).toBe(0); expect(dump.stdout.length).toBeGreaterThan(10_000);
     psql("postgres", `DROP DATABASE IF EXISTS ${scratch}`); psql("postgres", `CREATE DATABASE ${scratch}`);
     try {
       dock(["pg_restore", "-U", "postgres", "-d", scratch, "--no-owner"], dump.stdout);
-      const source = psql("ddseo", COUNTS), restored = psql(scratch, COUNTS);
+      const source = psql("ddseo_test", COUNTS), restored = psql(scratch, COUNTS);
       expect(source.length).toBeGreaterThan(100);
       expect(restored).toBe(source);
     } finally { psql("postgres", `DROP DATABASE IF EXISTS ${scratch}`); }
