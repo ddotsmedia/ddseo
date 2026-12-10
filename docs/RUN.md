@@ -162,3 +162,48 @@ Owner saw only "Choose a project to see its overview." Make the local app a usab
 
 ## Backlog after first deploy (owner ideas, plan §2R)
 - Observed time-to-impact per action type: days from "fix verified" to first observed change in the linked metric (rank, AI citation, snippet, clicks), shown per project and as a median across projects of the same market. Labelled observed, never a promise; no fixed "1–3 months" claims anywhere in UI or marketing.
+
+## Admin panel (owner request 2026-12-10, plan §2U) — build BEFORE Post-launch P1
+- ADDENDUM (owner, 2026-12-10): admin list moves from ADMIN_EMAILS to a DB table (migration, additive) managed in /admin → "Admins": add/remove admin by email, cannot remove the last admin, every change audit-logged; the AdminGuard checks the table at runtime by the account's current email. ADMIN_EMAILS stays only as bootstrap fallback (used when the table is empty). After deploy: add the owner's real admin email (given in chat, never committed) via the Admins page/API on the server DB, and KEEP demo@ddseo.local as admin until the owner confirms sign-in with the new address; then report so the owner can remove it.
+Security: /admin only for ADMIN_EMAILS with 2FA enforced; separate admin API module using a dedicated admin DB role (never weaken tenant RLS for normal routes); every admin action written to admin_audit_log (who, what, target, before/after, IP); rate-limited; no customer secrets shown (tokens masked).
+- Dashboard: KPI cards (signups today/7d/30d, active licences, expiring in 14 days, licence requests pending, active workspaces, crawls today, pages crawled, rank/AI checks, provider spend today/month vs budget, error rate); charts: signups and redemptions per day, crawls per day, provider spend per day by provider; tables: latest signups, failed jobs, top workspaces by spend.
+- Users: search/filter, detail (orgs, roles, last sign-in, 2FA on/off), disable/enable, force password reset, resend verification, revoke sessions.
+- Workspaces (orgs): list with plan/licence, usage vs limits, projects count, spend; detail page; suspend/unsuspend; extend licence; adjust limits per workspace; read-only "view as" (logged, banner, no writes).
+- Licences: batches, create/revoke/extend/suspend, bind to email/domain, CSV export, redemption history.
+- Licence requests: queue from the public form (company, email, site, note), approve → auto-create key + email it, reject with reason.
+- Projects: all projects with domain, last crawl, status, failures; re-run crawl; archive.
+- Jobs & queues: BullMQ queue sizes, active/failed/delayed per queue, retry/remove failed job, pause/resume a queue, stuck-crawl list.
+- Providers: status per provider (configured / not configured / last error), spend per provider, monthly caps editable, kill switch per provider.
+- System health: ddseo containers CPU/RAM (docker stats for ddseo-* only), DB size, Redis memory, disk free, current RELEASE sha, last deploy result, backup last run + restore drill result.
+- Emails: outgoing email log (to, template, status), template preview, test send.
+- Feature flags & settings: toggles (schedulers, free tools, sign-up open/closed, WhatsApp alerts, maintenance banner), announcement banner text (en/ar).
+- Audit log viewer with filters and CSV export.
+- UI: same design system, sidebar section "Admin", en/ar, responsive tables with search, sort, pagination; empty states.
+- Tests: admin-only access (403 for non-admin, 2FA required), audit row for each mutating action, no tenant data via normal routes; Playwright smoke for dashboard, users, licences, requests, queues.
+
+## Post-launch P1 (owner request 2026-12-10, plan §2S) — build locally, deploy with light-mode process
+- Public site accuracy: module cards show "Live" for built modules (SXO, Local SEO, Content, Competitor were built in S7/S9); "Needs connection" where a key is missing; never "Coming soon" for built features.
+- Getting-started wizard after licence redemption: 1) add site 2) first crawl 3) connect Google (optional) 4) add 10 keywords 5) add 5 AI prompts 6) invite a teammate — progress bar, skippable, resumes.
+- In-app guide /guide (en/ar): one page per module — what it shows, how to read it, what to do next; "?" help link on every page header to its guide section.
+- Public read-only demo workspace (sample data, badge, no sign-up) linked from the home page.
+- Team: invite by email with roles (owner/admin/analyst/viewer), pending invites list, remove member.
+- Agency: multiple client workspaces under one licence holder, workspace switcher, white-label PDF report (agency logo/name/colours), client read-only share link (expiring).
+- Alerts: weekly email digest (wins, drops, new critical findings, AI mention change) + instant alerts for new critical findings and big rank/AI drops; per-user settings.
+- Optional WhatsApp alerts via WhatsApp Cloud API (owner provides keys later; fixtures until then).
+
+## Post-launch P2 (owner request 2026-12-10, plan §2T) — after P1, same Actions pipeline
+- Site change monitor: daily light check of key pages; alert on changed title/meta/robots/canonical/noindex, status code, schema removed, SSL/domain expiry; uptime ping every 5 min (own host only, rate-limited).
+- Site migration assistant: old→new URL redirect map builder (path + title + content similarity), pre/post migration crawl comparison, lost-traffic risk list from GSC.
+- Content checker: paste a draft or URL → checklist (answer-first, question headings, entities vs top results, schema suggestion, Arabic RTL/dir checks); no score.
+- Opportunity sizing: estimated extra clicks if a keyword moves to positions 1–3 (CTR curve, labelled estimated); sorts actions by opportunity.
+- Competitor watch: new competitor pages, rank jumps, new AI citations for competitors — weekly digest section.
+- Actions board: Kanban (todo/in progress/verify/done), due dates, comments, assignee; export to CSV, Trello, Asana, Jira (webhook/CSV).
+- Exports: CSV on every table; scheduled export to Google Sheets (Google OAuth); Looker Studio-friendly CSV endpoint.
+- Integrations: Slack, Microsoft Teams and Google Chat alert webhooks; outgoing webhooks (finding.created, crawl.completed, rank.changed) for Zapier/Make.
+- Public API: per-workspace API keys, read endpoints for projects, findings, ranks, AI metrics; rate limits per licence; OpenAPI docs page.
+- Arabic-first checks: dir/lang attributes, Arabic font loading, mixed Arabic/Latin numerals, transliterated brand variants in keyword and AI tracking.
+- Usage meter for customers: pages, keywords, prompts, provider spend vs licence limits.
+- Search update timeline: curated Google core/spam update dates as chart markers (owner-editable list).
+- Chrome extension (MV3): one-click on-page check of the current tab (meta, headings, schema, AI-crawler robots, hreflang) + "open in DDSEO"; no data stored without sign-in.
+- PWA: installable app with push notifications for alerts.
+- Referral: users earn an extra 30 days on their licence when an invited company redeems a key.

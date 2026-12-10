@@ -29,7 +29,7 @@ export function PublicShell({ locale, children }: { locale: string; children: Re
       <footer className="border-t border-[var(--border)] bg-[var(--surface)] text-sm text-[var(--muted)]">
         <div className="mx-auto flex max-w-5xl flex-wrap gap-x-5 gap-y-1 px-4 py-5">
           {legal.map(([d, l]) => <Link key={d} href={L(`/legal/${d}`)} className="hover:underline">{t2(l, locale)}</Link>)}
-          <span className="ms-auto">© DDSEO</span>
+          <span className="ms-auto">© DDSEO · v{process.env.NEXT_PUBLIC_APP_VERSION ?? "dev"}</span>
         </div>
       </footer>
     </div>

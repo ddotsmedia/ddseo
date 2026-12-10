@@ -1,0 +1,2 @@
+# /etc/sudoers.d/ddseo-deploy (root:root 0440). ONE script, three fixed arguments, nothing else.
+ddseo-deploy ALL=(root) NOPASSWD: /usr/local/sbin/ddseo-nginx-install install, /usr/local/sbin/ddseo-nginx-install restore, /usr/local/sbin/ddseo-nginx-install remove

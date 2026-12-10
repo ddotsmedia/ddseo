@@ -1,0 +1,35 @@
+#!/bin/bash
+# Forced command for the ddseo-deploy SSH key (authorized_keys command="/usr/local/sbin/ddseo-deploy-shell").
+# Installed on the VPS by root, owned by root, not writable by ddseo-deploy. Source of truth: infra/server/ in the repo.
+# Allows only: put-release | deploy <sha> | status | docker compose -p ddseo <safe subcommand>.
+set -uo pipefail
+deny() { echo "ddseo-deploy-shell: denied" >&2; logger -t ddseo-deploy-shell "denied: ${SSH_ORIGINAL_COMMAND:-}" 2>/dev/null; exit 126; }
+cmd="${SSH_ORIGINAL_COMMAND:-}"
+[[ "$cmd" =~ ^[A-Za-z0-9\ _./:=,@-]+$ ]] || deny
+read -r -a a <<<"$cmd"
+cd /opt/ddseo || exit 1
+export DOCKER_CONFIG=/opt/ddseo/.docker
+umask 027
+case "${a[0]:-}" in
+  put-release)
+    [ "${#a[@]}" -eq 1 ] || deny
+    mkdir -p /opt/ddseo/release
+    exec tar -xzf - -C /opt/ddseo/release --no-same-owner --no-same-permissions
+    ;;
+  deploy)
+    [ "${#a[@]}" -eq 2 ] && [[ "${a[1]}" =~ ^[0-9a-f]{7,40}$ ]] || deny
+    exec bash /opt/ddseo/release/infra/scripts/remote-deploy.sh "${a[1]}"
+    ;;
+  status)
+    cat /opt/ddseo/RELEASE 2>/dev/null; exec docker compose -p ddseo ps
+    ;;
+  docker)
+    [ "${a[1]:-}" = compose ] && [ "${a[2]:-}" = -p ] && [ "${a[3]:-}" = ddseo ] || deny
+    case "${a[4]:-}" in pull|up|ps|stop|rm|run|logs|config|images) ;; *) deny ;; esac
+    for x in "${a[@]:5}"; do
+      case "$x" in -f|--file|--project-directory|--env-file|-v|--volume|--entrypoint|-u|--user|--privileged|--cap-add|--mount|--pid|--network|--ipc|--device|--security-opt|--project-name) deny ;; esac
+    done
+    exec docker "${a[@]:1}"
+    ;;
+  *) deny ;;
+esac

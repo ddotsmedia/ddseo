@@ -1,6 +1,6 @@
 # DDSEO deploy
 
-Deploy is manual only (`.github/workflows/deploy.yml`, workflow_dispatch). It touches the DDSEO compose project (`-p ddseo`), `/opt/ddseo` and one nginx file. Nothing else.
+Deploys run from GitHub Actions (`.github/workflows/deploy.yml`): automatically after CI passes on main, or manually (workflow_dispatch). See CLAUDE.md "Deploy channel - implementation" for the SSH user, forced command and nginx rule. The `confirm_audit_go` input and `VPS_PORT`/`REFERENCE_SITES` secrets described below are obsolete (reference sites are read from /opt/ddseo/REFERENCE_SITES on the server; host key is pinned in `VPS_KNOWN_HOSTS`). It touches the DDSEO compose project (`-p ddseo`), `/opt/ddseo` and one nginx file. Nothing else.
 
 ## (a) GitHub Secrets and Variables
 

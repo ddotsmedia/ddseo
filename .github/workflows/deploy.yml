@@ -1,87 +1,69 @@
-# Manual only. Run after docs/vps-audit-*.md reports GO. Touches the DDSEO project only (compose project "ddseo", /opt/ddseo).
+# Automatic deploy of DDSEO: push to main -> ci passes -> build images (ghcr) -> SSH deploy with the dedicated ddseo-deploy key (forced command, docker group only, no sudo
+# except one nginx script). Touches the DDSEO compose project (-p ddseo), /opt/ddseo and one nginx file. Nothing else. Rollback is automatic (see infra/scripts/remote-deploy.sh).
 name: deploy
 on:
+  workflow_run:
+    workflows: [ci]
+    types: [completed]
+    branches: [main]
   workflow_dispatch:
-    inputs:
-      confirm_audit_go: { description: "Phase 0 audit reported GO (type GO)", required: true }
 permissions: { contents: read, packages: write }
 concurrency: { group: ddseo-deploy, cancel-in-progress: false }
 jobs:
   deploy:
-    if: inputs.confirm_audit_go == 'GO'
+    # Only main of this repo: never forks, never PRs. workflow_run must follow a successful push CI run.
+    if: >-
+      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') ||
+      (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push' &&
+       github.event.workflow_run.head_branch == 'main' && github.event.workflow_run.head_repository.full_name == github.repository)
     runs-on: ubuntu-latest
-    env: { REGISTRY: ghcr.io/ddotsmedia }
+    timeout-minutes: 60
+    env:
+      REGISTRY: ghcr.io/ddotsmedia
+      SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
     steps:
       - uses: actions/checkout@v4
+        with: { ref: "${{ env.SHA }}" }
+      - id: v
+        run: echo "tag=${SHA:0:7}" >> "$GITHUB_OUTPUT"
       - uses: docker/login-action@v3
         with: { registry: ghcr.io, username: "${{ github.actor }}", password: "${{ secrets.GITHUB_TOKEN }}" }
-      - name: Build and push images
+      - name: Build and push images (git SHA tag + latest)
+        env: { TAG: "${{ steps.v.outputs.tag }}", TURNSTILE: "${{ vars.NEXT_PUBLIC_TURNSTILE_SITE_KEY }}" }
         run: |
           set -euo pipefail
           for svc in api web worker; do
             extra=""
-            [ "$svc" = "web" ] && extra="--build-arg NEXT_PUBLIC_TURNSTILE_SITE_KEY=${{ vars.NEXT_PUBLIC_TURNSTILE_SITE_KEY }}"
-            docker build $extra -f infra/docker/Dockerfile.$svc -t $REGISTRY/ddseo-$svc:${{ github.sha }} .
-            docker push $REGISTRY/ddseo-$svc:${{ github.sha }}
+            [ "$svc" = "web" ] && extra="--build-arg NEXT_PUBLIC_TURNSTILE_SITE_KEY=$TURNSTILE --build-arg NEXT_PUBLIC_APP_VERSION=$TAG"
+            docker pull "$REGISTRY/ddseo-$svc:latest" >/dev/null 2>&1 || true
+            docker build --cache-from "$REGISTRY/ddseo-$svc:latest" $extra -f infra/docker/Dockerfile.$svc -t "$REGISTRY/ddseo-$svc:$TAG" -t "$REGISTRY/ddseo-$svc:latest" .
+            docker push "$REGISTRY/ddseo-$svc:$TAG"
+            docker push "$REGISTRY/ddseo-$svc:latest"
           done
-      - name: Copy DDSEO release files only
-        uses: appleboy/scp-action@v0.1.7
-        with:
-          host: ${{ secrets.VPS_HOST }}
-          username: ${{ secrets.VPS_USER }}
-          port: ${{ secrets.VPS_PORT || 22 }}
-          key: ${{ secrets.VPS_SSH_KEY }}
-          source: "infra/compose/prod.yml,infra/scripts/db-init.sh,infra/scripts/preflight.sh,infra/scripts/postcheck.sh,infra/scripts/install-nginx.sh,infra/nginx/ddotsseo.com.conf,infra/nginx/ddotsseo.com.bootstrap.conf,packages/db/sql/00_roles.sql"
-          target: /opt/ddseo/release
-          strip_components: 0
-      - name: Preflight, nginx, deploy DDSEO only, postcheck, roll back DDSEO on failure
-        uses: appleboy/ssh-action@v1.0.3
-        env:
-          REFERENCE_SITES: ${{ secrets.REFERENCE_SITES }}
-          GH_ACTOR: ${{ github.actor }}
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          NEW_TAG: ${{ github.sha }}
-        with:
-          host: ${{ secrets.VPS_HOST }}
-          username: ${{ secrets.VPS_USER }}
-          port: ${{ secrets.VPS_PORT || 22 }}
-          key: ${{ secrets.VPS_SSH_KEY }}
-          envs: REFERENCE_SITES,GH_ACTOR,GH_TOKEN,NEW_TAG
-          script: |
-            set -euo pipefail
-            cd /opt/ddseo
-            export REFERENCE_SITES
-            bash release/infra/scripts/preflight.sh
-            export PRE_LOAD15=$(cut -d' ' -f3 /proc/loadavg)
-
-            # Stage compose + db init (our own folder only)
-            cp release/infra/compose/prod.yml docker-compose.yml
-            cp release/infra/scripts/db-init.sh db-init.sh && mkdir -p sql && cp release/packages/db/sql/00_roles.sql sql/
-            PREV=$(grep -E '^DDSEO_TAG=' .env | cut -d= -f2 || true)
-            C="docker compose -p ddseo"
-
-            # nginx: our own file, nginx -t, reload only on success (script restores/removes only our file on failure)
-            bash release/infra/scripts/install-nginx.sh /opt/ddseo/release/infra/nginx || { echo ROLLBACK_NGINX; exit 1; }
-
-            rollback() {
-              # Any failed step or post-check (incl. load above pre-deploy +1): DDSEO-only rollback, automatic, no exceptions.
-              echo "ROLLBACK: DDSEO only"
-              $C stop || true
-              $C rm -f || true          # containers only; volumes are never removed
-              SUDO=""; [ "$(id -u)" = "0" ] || SUDO="sudo -n"
-              for f in /etc/nginx/sites-enabled/ddotsseo.com.conf /etc/nginx/sites-available/ddotsseo.com.conf /etc/nginx/conf.d/ddotsseo.com.conf; do $SUDO rm -f "$f"; done
-              if $SUDO nginx -t; then $SUDO systemctl reload nginx; fi
-              for s in $REFERENCE_SITES; do echo "ref $(curl -s -o /dev/null -w '%{http_code}' --max-time 15 "$s" || echo 000)"; done
-              exit 1
-            }
-
-            if grep -q '^DDSEO_TAG=' .env; then sed -i "s/^DDSEO_TAG=.*/DDSEO_TAG=$NEW_TAG/" .env; else echo "DDSEO_TAG=$NEW_TAG" >> .env; fi
-            echo "$GH_TOKEN" | docker login ghcr.io -u "$GH_ACTOR" --password-stdin
-            $C pull api web worker || rollback
-            $C up -d postgres redis || rollback
-            # one-off migration container (DB owner role comes from DB_OWNER_URL in the server .env)
-            $C run --rm --no-deps api node node_modules/@ddseo/db/dist/migrate.js || rollback
-            $C up -d api web worker || rollback
-            bash release/infra/scripts/postcheck.sh || rollback   # includes load check vs PRE_LOAD15 + 1
-            docker logout ghcr.io || true
-            echo "DEPLOYED $NEW_TAG"
+      - name: SSH setup (dedicated key, pinned host key)
+        env: { KEY: "${{ secrets.VPS_SSH_KEY }}", KNOWN: "${{ secrets.VPS_KNOWN_HOSTS }}" }
+        run: |
+          set -euo pipefail
+          install -d -m 700 ~/.ssh
+          (umask 077; printf '%s\n' "$KEY" > ~/.ssh/ddseo_deploy)
+          printf '%s\n' "$KNOWN" > ~/.ssh/known_hosts
+          cat > ~/.ssh/config <<EOF
+          Host vps
+            HostName ${{ secrets.VPS_HOST }}
+            User ${{ secrets.VPS_USER }}
+            IdentityFile ~/.ssh/ddseo_deploy
+            IdentitiesOnly yes
+            StrictHostKeyChecking yes
+            ServerAliveInterval 30
+            ServerAliveCountMax 20
+          EOF
+      - name: Upload release files (DDSEO folder only)
+        run: |
+          set -euo pipefail
+          tar czf - infra/compose/prod.yml infra/scripts infra/nginx packages/db/sql/00_roles.sql | ssh vps put-release
+      - name: Deploy (preflight, pull, up, migrate, postcheck, auto-rollback)
+        env: { GH_ACTOR: "${{ github.actor }}", GH_TOKEN: "${{ secrets.GITHUB_TOKEN }}", TAG: "${{ steps.v.outputs.tag }}" }
+        run: printf '%s\n%s\n' "$GH_ACTOR" "$GH_TOKEN" | ssh vps "deploy $TAG"
+      - name: Cleanup SSH key
+        if: always()
+        run: rm -f ~/.ssh/ddseo_deploy

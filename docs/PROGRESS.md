@@ -67,3 +67,4 @@
 - 2026-12-10 First production deploy (owner override, SSH from PC, light mode): https://ddotsseo.com live (api health 200, TLS valid, 75 other nginx names unchanged); fixes found: snap dockerd cannot bind-mount from /opt (db-init/sql moved to /home/ddseo-init) and no-new-privileges breaks exec under snap AppArmor (removed from prod.yml). Admin + 3 licence keys created via the app; details in docs/private/.
 - 2026-12-10 account settings (email/password, current pw required), rollback-on-load policy in postcheck/deploy.yml, CLAUDE.md rule
 - 2026-12-10 deployed 02d9d84 (account settings), admin name set to DDSEO Admin, no demo rows in prod; load watch settled
+- 2026-12-10 GitHub Actions deploy channel (ddseo-deploy user, forced command, auto-rollback), footer version string

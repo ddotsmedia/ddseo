@@ -1,0 +1,51 @@
+#!/bin/bash
+# Root-owned, run by ddseo-deploy only through one sudoers rule (infra/server/sudoers-ddseo-deploy).
+# install: validate + install ONLY /etc/nginx/sites-available/ddotsseo.com.conf from /opt/ddseo/release/infra/nginx, nginx -t, reload.
+# restore: put back the previous version of our file (taken at the last install). remove: delete only our file. Never restarts nginx.
+set -euo pipefail
+NAME=ddotsseo.com.conf
+SRCDIR=/opt/ddseo/release/infra/nginx
+STATE=/var/lib/ddseo-deploy; mkdir -p "$STATE"; chmod 700 "$STATE"
+if [ -d /etc/nginx/sites-available ] && [ -d /etc/nginx/sites-enabled ]; then DEST=/etc/nginx/sites-available/$NAME; LINK=/etc/nginx/sites-enabled/$NAME; else DEST=/etc/nginx/conf.d/$NAME; LINK=""; fi
+reload() { if nginx -t; then systemctl reload nginx; else return 1; fi; }
+validate() { # allowlist of directives and values; everything else is rejected
+  local f=$1 bad=0 stmt first rest
+  while IFS= read -r stmt; do
+    stmt=$(echo "$stmt" | sed 's/^[[:space:]]*//;s/[[:space:]]*$//'); [ -n "$stmt" ] || continue
+    first=${stmt%%[[:space:]]*}; rest=${stmt#"$first"}; rest=$(echo "$rest" | sed 's/^[[:space:]]*//')
+    case "$first" in
+      server|location|add_header|client_max_body_size|gzip|gzip_comp_level|gzip_min_length|gzip_proxied|gzip_vary|gzip_types|ssl_protocols|ssl_session_cache|ssl_session_timeout|proxy_http_version|proxy_set_header|proxy_connect_timeout|proxy_read_timeout|default_type) ;;
+      listen) echo "$rest" | grep -qE '^(\[::\]:)?(80|443)( ssl( http2)?)?$' || bad=1 ;;
+      server_name) echo "$rest" | grep -qE '^(www\.)?ddotsseo\.com( www\.ddotsseo\.com)?$' || bad=1 ;;
+      root) [ "$rest" = /var/www/ddseo-acme ] || bad=1 ;;
+      ssl_certificate|ssl_certificate_key) echo "$rest" | grep -qE '^/etc/letsencrypt/live/ddotsseo\.com/(fullchain|privkey)\.pem$' || bad=1 ;;
+      proxy_pass) echo "$rest" | grep -qE '^http://127\.0\.0\.1:(3040|3041)$' || bad=1 ;;
+      return) echo "$rest" | grep -qE '^301 https://ddotsseo\.com\$request_uri$' || bad=1 ;;
+      *) bad=1 ;;
+    esac
+    [ $bad -eq 0 ] || { echo "validate: rejected statement: $first" >&2; return 1; }
+  done < <(sed 's/#.*//;s/"[^"]*"/Q/g' "$f" | tr ';{}' '\n\n\n')
+  # location lines carry their path as the value after the keyword; reject unexpected shapes
+  ! grep -vE '^\s*#' "$f" | grep -E '^\s*location' | grep -vE '^\s*location (~ \^/api/projects/\[\^/\]\+/logs\$|/\.well-known/acme-challenge/|/api/|/) *\{' && return 0 || { echo "validate: unexpected location" >&2; return 1; }
+}
+case "${1:-}" in
+  install)
+    [ -f /etc/letsencrypt/live/ddotsseo.com/fullchain.pem ] && SRC=$SRCDIR/$NAME || SRC=$SRCDIR/ddotsseo.com.bootstrap.conf
+    TMP=$(mktemp); trap 'rm -f "$TMP"' EXIT
+    cp "$SRC" "$TMP"   # root-owned copy: validate what we install (no TOCTOU)
+    validate "$TMP"
+    if [ -f "$DEST" ] && cmp -s "$TMP" "$DEST" && [ -L "$LINK" -o -z "$LINK" ]; then echo "nginx: ddseo file unchanged"; exit 0; fi
+    mkdir -p /var/www/ddseo-acme
+    if [ -f "$DEST" ]; then cp "$DEST" "$STATE/nginx.prev"; else rm -f "$STATE/nginx.prev"; fi
+    cp "$TMP" "$DEST"; [ -z "$LINK" ] || ln -sfn "$DEST" "$LINK"
+    if reload; then echo "nginx reloaded with $(basename "$SRC")"; else
+      echo "nginx -t failed: restoring only our file"
+      if [ -f "$STATE/nginx.prev" ]; then cp "$STATE/nginx.prev" "$DEST"; else rm -f "$DEST"; [ -z "$LINK" ] || rm -f "$LINK"; fi
+      exit 1
+    fi ;;
+  restore)
+    if [ -f "$STATE/nginx.prev" ]; then cp "$STATE/nginx.prev" "$DEST"; [ -z "$LINK" ] || ln -sfn "$DEST" "$LINK"; reload; echo "nginx: previous ddseo file restored"; else echo "nginx: nothing to restore"; fi ;;
+  remove)
+    rm -f "$DEST"; [ -z "$LINK" ] || rm -f "$LINK"; reload; echo "nginx: ddseo file removed" ;;
+  *) echo "usage: install|restore|remove" >&2; exit 2 ;;
+esac
