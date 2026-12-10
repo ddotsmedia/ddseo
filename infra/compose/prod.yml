@@ -50,7 +50,7 @@ services:
     image: ghcr.io/ddotsmedia/ddseo-web:${DDSEO_TAG:?set in .env}
     container_name: ddseo-web
     env_file: ${DDSEO_ENV_FILE:-.env}
-    environment: { ADMIN_HOST: admin.ddotsseo.com }
+    environment: { ADMIN_HOST: admin.ddotsseo.com, API_INTERNAL_URL: "http://api:3001" }
     depends_on: { api: { condition: service_healthy } }
     ports: ["127.0.0.1:3040:3000"]
     healthcheck: { test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:3000/ || exit 1"], interval: 15s, timeout: 5s, retries: 5, start_period: 30s }

@@ -15,7 +15,9 @@ RUN pnpm turbo run build --filter=@ddseo/web...
 
 FROM node:22-alpine AS runtime
 RUN apk add --no-cache dumb-init
-ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 HOSTNAME=0.0.0.0 PORT=3000
+# The server components call the API at runtime (lib/api.ts reads process.env.API_INTERNAL_URL): it must exist in the RUNTIME image too, not only at build.
+ARG API_INTERNAL_URL=http://api:3001
+ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 HOSTNAME=0.0.0.0 PORT=3000 API_INTERNAL_URL=$API_INTERNAL_URL
 WORKDIR /app
 COPY --from=build --chown=node:node /repo/apps/web/.next/standalone ./
 COPY --from=build --chown=node:node /repo/apps/web/.next/static ./apps/web/.next/static
