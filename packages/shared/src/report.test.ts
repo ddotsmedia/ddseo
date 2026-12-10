@@ -1,15 +1,19 @@
 import { describe, it, expect } from "vitest";
 import { buildJourney, buildReport, templateSummary, claimIsGrounded, llmSummary, allMetrics, type MonthInput } from "./report.js";
 
-const empty: MonthInput = { month: "2026-11", technical: { pagesCrawled: null, criticalPages: null, highPages: null, mediumPages: null, indexabilityBlockers: null }, search: { clicks: null, clicksPrev: null, impressions: null, impressionsPrev: null, keywordsTop10: null, keywordsTracked: null }, ai: { mentionRate: null, mentionRatePrev: null, answers: null, aiReadinessFailing: null }, traffic: { sessions: null, aiSessions: null, keyEvents: null, aiKeyEvents: null, revenue: null, aiRevenue: null }, delivery: { actionsCreated: null, actionsVerified: null, actionsOpen: null } };
-const full: MonthInput = { ...empty, technical: { pagesCrawled: 200, criticalPages: 0, highPages: 12, mediumPages: 77, indexabilityBlockers: 3 }, search: { clicks: 1200, clicksPrev: 1000, impressions: 40000, impressionsPrev: 40000, keywordsTop10: 8, keywordsTracked: 20 }, ai: { mentionRate: 0.25, mentionRatePrev: 0.2, answers: 40, aiReadinessFailing: 2 }, traffic: { sessions: 5000, aiSessions: 90, keyEvents: 30, aiKeyEvents: 4, revenue: 1500.5, aiRevenue: 120 }, delivery: { actionsCreated: 6, actionsVerified: 3, actionsOpen: 9 } };
+const empty: MonthInput = { month: "2026-11", technical: { pagesCrawled: null, criticalPages: null, highPages: null, mediumPages: null, indexabilityBlockers: null }, search: { clicks: null, clicksPrev: null, impressions: null, impressionsPrev: null, keywordsTop10: null, keywordsTracked: null }, ai: { mentionRate: null, mentionRatePrev: null, answers: null, aiReadinessFailing: null, citationRate: null, promptsTracked: null, conversationalQueries: null }, content: { mainTextMissing: null, summaryMissing: null, questionHeadingsMissing: null, schemaInvalid: null, authorMissing: null, orgSchemaMissing: null, brandFacts: null }, traffic: { sessions: null, aiSessions: null, keyEvents: null, aiKeyEvents: null, revenue: null, aiRevenue: null }, delivery: { actionsCreated: null, actionsVerified: null, actionsOpen: null } };
+const full: MonthInput = { ...empty, technical: { pagesCrawled: 200, criticalPages: 0, highPages: 12, mediumPages: 77, indexabilityBlockers: 3 }, search: { clicks: 1200, clicksPrev: 1000, impressions: 40000, impressionsPrev: 40000, keywordsTop10: 8, keywordsTracked: 20 }, ai: { mentionRate: 0.25, mentionRatePrev: 0.2, answers: 40, aiReadinessFailing: 2, citationRate: 0.1, promptsTracked: 12, conversationalQueries: 30 }, content: { mainTextMissing: 14, summaryMissing: 6, questionHeadingsMissing: 6, schemaInvalid: 0, authorMissing: 6, orgSchemaMissing: 1, brandFacts: 8 }, traffic: { sessions: 5000, aiSessions: 90, keyEvents: 30, aiKeyEvents: 4, revenue: 1500.5, aiRevenue: 120 }, delivery: { actionsCreated: 6, actionsVerified: 3, actionsOpen: 9 } };
 
 describe("five-pillar report", () => {
-  it("has five pillars; no data stays null (a real zero stays zero)", () => {
+  it("has the five plan §2G pillars in order, with work delivered as a separate section; no data stays null (a real zero stays zero)", () => {
     const e = buildReport(empty), f = buildReport(full);
-    expect(e.pillars.map((p) => p.key)).toEqual(["technical", "search", "ai", "traffic", "delivery"]);
-    expect(allMetrics(e).every((m) => m.value === null)).toBe(true);
+    expect(e.pillars.map((p) => p.key)).toEqual(["win_search", "map_prompts", "answer_clearly", "prove_expertise", "earn_mentions"]);
+    expect(e.pillars.map((p) => p.title)).toEqual(["Win search", "Map prompts", "Answer clearly", "Prove expertise", "Earn mentions"]);
+    expect(e.delivery.key).toBe("delivery");
+    expect(allMetrics(e).filter((m) => !m.id.startsWith("delivery.")).every((m) => m.value === null)).toBe(true);
+    expect(new Set(allMetrics(f).map((m) => m.id)).size).toBe(allMetrics(f).length);       // metric ids are unique
     expect(allMetrics(f).find((m) => m.id === "tech.critical_pages")!.value).toBe(0);
+    expect(allMetrics(f).find((m) => m.id === "answer.schema_invalid")!.value).toBe(0);
   });
   it("template summary compares with last month, states missing data as unknown, and every claim names metrics", () => {
     const s = templateSummary(buildReport(full));

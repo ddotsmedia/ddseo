@@ -44,7 +44,7 @@ d("api: five-pillar report + monthly summary", () => {
     llmReply = "";
     const r = await httpPlain.post(`/api/projects/${proj}/monthly-report`).set(as(A, orgA)).send({ month: "2026-11" });
     expect(r.status).toBe(201);
-    const m = Object.fromEntries(r.body.report.pillars.flatMap((p: { metrics: { id: string }[] }) => p.metrics).map((x: { id: string }) => [x.id, x]));
+    const m = Object.fromEntries([...r.body.report.pillars, r.body.report.delivery].flatMap((p: { metrics: { id: string }[] }) => p.metrics).map((x: { id: string }) => [x.id, x]));
     expect(m["search.clicks"]).toMatchObject({ value: 120, previous: 100 });
     expect(m["traffic.sessions"].value).toBe(940); expect(m["traffic.ai_sessions"].value).toBe(40); expect(m["traffic.ai_key_events"].value).toBe(3);
     expect(m["tech.critical_pages"].value).toBeNull();            // never crawled: unknown, not 0
@@ -52,7 +52,9 @@ d("api: five-pillar report + monthly summary", () => {
     expect(r.body.summary).toMatchObject({ generatedBy: "template", infoClass: "generated" });
     expect(r.body.summary.claims.every((c: { metricIds: string[] }) => c.metricIds.length > 0)).toBe(true);
     const e = (await httpPlain.post(`/api/projects/${empty}/monthly-report`).set(as(A, orgA)).send({ month: "2026-11" })).body;
-    const ext = e.report.pillars.filter((p: { key: string }) => p.key !== "delivery").flatMap((p: { metrics: { value: number | null }[] }) => p.metrics);
+    expect(e.report.pillars.map((p: { key: string }) => p.key)).toEqual(["win_search", "map_prompts", "answer_clearly", "prove_expertise", "earn_mentions"]);
+    expect(e.report.delivery.key).toBe("delivery");
+    const ext = e.report.pillars.flatMap((p: { metrics: { value: number | null }[] }) => p.metrics);
     expect(ext.every((x: { value: number | null }) => x.value === null)).toBe(true);        // empty project: external-data pillars are all unknown, never 0
   });
 
@@ -93,5 +95,26 @@ d("api: five-pillar report + monthly summary", () => {
     expect(JSON.stringify(r.body)).not.toMatch(/score/i);
     expect((await http.get(`/api/projects/${proj}/analytics?days=9999`).set(as(A, orgA))).body.days).toBe(90);
     expect((await http.get(`/api/projects/${proj}/analytics`).set(as(B, orgB))).status).toBe(404);
+  });
+  it("plan §2G pillars carry content/citation/prompt metrics from stored data", async () => {
+    const cohort = (await http.post(`/api/projects/${proj}/cohorts`).set(as(A, orgA)).send({ name: "c", lang: "en", region: "ae", prompts: ["p one", "p two"], aliases: [{ alias: "Rep", script: "latin" }] })).body.id;
+    const [p1] = await withTenant(orgA, async (db) => (await db.query("SELECT id FROM prompts WHERE cohort_id = $1", [cohort])).rows.map((r) => r.id as string), pool);
+    await withTenant(orgA, async (db) => {
+      const ans = (cited: string[], mention: boolean) => db.query("INSERT INTO ai_answers (org_id, project_id, cohort_id, prompt_id, surface, method, status, cohort_version, observed_at, answer_text, citations, extraction) VALUES ($1,$2,$3,$4,'chatgpt','ai_interface','ok',1,'2026-11-15T00:00:00Z','t','[]',$5)", [orgA, proj, cohort, p1, JSON.stringify({ mentions: [], mentionsBrand: mention, citedDomains: cited, extractor: "rules-v1" })]);
+      await ans(["rep-a.test", "x.test"], true); await ans(["other.test"], false);
+      const runId = (await db.query("INSERT INTO crawl_runs (org_id, project_id, rule_version, max_pages, max_depth, status, pages_crawled, finished_at) VALUES ($1,$2,'r',10,1,'completed',10,'2026-11-20T00:00:00Z') RETURNING id", [orgA, proj])).rows[0].id;
+      const f = (await db.query("INSERT INTO findings (org_id, project_id, rule_id, rule_version, severity, template_key, detection_confidence, affected_count, first_seen_run, last_seen_run, evidence) VALUES ($1,$2,'main-text-missing',1,'medium','t',0.9,2,$3,$3,'{}') RETURNING id", [orgA, proj, runId])).rows[0].id;
+      for (const u of ["/a", "/b"]) await db.query("INSERT INTO finding_urls (org_id, finding_id, url) VALUES ($1,$2,$3)", [orgA, f, u]);
+      await db.query("INSERT INTO brand_facts (org_id, project_id, facts, updated_by) VALUES ($1,$2,$3,$4)", [orgA, proj, JSON.stringify({ legalName: "Rep LLC", phone: "", services: ["a", "b"], sameAs: [] }), A.id]);
+    }, pool);
+    const r = await httpPlain.post(`/api/projects/${proj}/monthly-report`).set(as(A, orgA)).send({ month: "2026-11" });
+    const m = Object.fromEntries([...r.body.report.pillars, r.body.report.delivery].flatMap((p: { metrics: { id: string }[] }) => p.metrics).map((x: { id: string }) => [x.id, x]));
+    expect(m["ai.citation_rate"]).toMatchObject({ value: 0.5, denominator: 2 });
+    expect(m["ai.mention_rate"].value).toBe(0.5);
+    expect(m["answer.main_text_missing"].value).toBe(2);
+    expect(m["answer.schema_invalid"].value).toBe(0);              // crawled, rule never fired: a real zero
+    expect(m["prompts.tracked"].value).toBe(2);
+    expect(m["expertise.brand_facts"].value).toBe(2);              // only filled facts count
+    expect(m["prompts.conversational_queries"].value).toBeNull();   // no GSC queries in the window: unknown
   });
 });

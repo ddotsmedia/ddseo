@@ -56,3 +56,4 @@
 - 2026-12-10 AI actions (words only): shared/aiactions.ts validators (ai-actions-v1), migration 0025 ai_outputs (RLS), API aiactions.controller (long-tail, serp-angles, outputs; 30/day; 503 without key), /ai-actions page.
 - 2026-12-10 Public tool comparison page /compare (en/ar, draft banner); test for the monthly crawled-pages licence limit.
 - 2026-12-10 AI brand perception (perception-v1, migration 0026, verbatim-phrase grounding) + prompt research (conversational-v1 from GSC, DataForSEO AI keyword volume provider on fixtures, budgeted, estimated class) + pages.
+- 2026-12-10 Report v3: pillars = plan §2G (win search, map prompts, answer clearly, prove expertise, earn mentions) + separate work-delivered section; S6 public site verified live (home, 10 module pages, methodology, 4 legal drafts, compare, free audit, free AI check, licence request) en+ar.

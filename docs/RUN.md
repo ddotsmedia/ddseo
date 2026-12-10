@@ -146,6 +146,10 @@ Owner saw only "Choose a project to see its overview." Make the local app a usab
 - Backlink gap (DataForSEO domain intersection); brand profile consistency across sameAs profiles; YouTube presence; original-value inventory; cluster link gaps; BOFU gaps report.
 - Internal link queue (suggest only); AI actions: content brief v2, competitor coverage matrix (≤3 pages), title/meta options (5, length-checked), content upgrade; drafts pushed to CMS as draft only (WordPress REST).
 - CTA-intent match per landing page; AI product card check (ecommerce, if provider returns cards).
+- (plan §2Q) Over-optimisation rules: keyword stuffing (target term share far above the page's SERP peers, info + medium), thin indexable pages (low main-text words vs template peers), boilerplate-heavy pages; no keyword-density targets shown.
+- (plan §2Q) Agent readiness checks (info): key actions (contact, pricing, booking, product) reachable without JS; forms have labels; machine-readable price/stock; public product feed detected. No "AI agent score".
+- (plan §2Q) Overview "3 questions" strip: Are we cited by AI? (GEO citation rate) · Does content match intent? (intent/CTA match + BOFU gaps) · What proof do we show? (original-value inventory: data, examples, case studies, authors) — each links to its evidence, no combined score.
+- (plan §2Q) Public site explainer page "Old SEO vs new SEO" (en/ar): retrieval → citation → trust → conversion, mapped to DDSEO modules.
 
 ## S8 Change delivery
 - [S] Change scheduler: schedule/pause/rollback; channels WordPress plugin, Cloudflare Worker, API; approval queue for every change; re-crawl verification. Deploys brand facts, template schema rules, internal links, title/meta.

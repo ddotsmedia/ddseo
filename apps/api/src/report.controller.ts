@@ -1,6 +1,6 @@
 import { BadRequestException, Body, Controller, Get, Inject, NotFoundException, Param, ParseUUIDPipe, Post, Query, UseGuards } from "@nestjs/common";
 import { withTenant, type Db } from "@ddseo/db";
-import { buildJourney, buildReport, llmSummary, templateSummary, REPORT_VERSION, type MonthInput } from "@ddseo/shared";
+import { buildJourney, buildReport, conversationalReason, llmSummary, templateSummary, REPORT_VERSION, type MonthInput } from "@ddseo/shared";
 import type pg from "pg";
 import { SUMMARY_LLM, type SummaryLlm } from "./llm.js";
 import { AuthGuard, PG_POOL, Roles, Tenant, TenantGuard, UserId, type TenantCtx } from "./tenant.js";
@@ -46,6 +46,15 @@ export async function gatherWindow(db: Db, projectId: string, label: string, sta
     "SELECT DISTINCT ON (subject_id) value AS v FROM observations WHERE project_id = $1 AND subject_type = 'ga4_source_window' AND status = 'ok' AND observed_at >= $2 AND observed_at < $3 ORDER BY subject_id, observed_at DESC", [start, end]);
   const sum = (f: (x: typeof ga[number]["v"]) => number, only?: string) => ga.length ? ga.filter((r) => !only || r.v.channel === only).reduce((a, r) => a + f(r.v), 0) : null;
 
+  // Pages affected per content rule in the latest crawl; null when the project has never been crawled (unknown, not 0).
+  const rulePages = async (rule: string) => run ? (await q<{ n: number }>("SELECT count(DISTINCT fu.url)::int n FROM findings f JOIN finding_urls fu ON fu.finding_id = f.id WHERE f.project_id = $1 AND f.rule_id = $2 AND f.state IN ('open','in_action')", [rule]))[0]!.n : null;
+  const host = (await q<{ root_url: string }>("SELECT root_url FROM projects WHERE id = $1", []))[0]!.root_url;
+  const cite = (await q<{ n: number; c: number }>("SELECT count(*)::int n, count(*) FILTER (WHERE coalesce(corrected, extraction)->'citedDomains' ? $4)::int c FROM ai_answers WHERE project_id = $1 AND status = 'ok' AND observed_at >= $2 AND observed_at < $3", [start, end, new URL(host).hostname.replace(/^www./, "")]))[0]!;
+  const prompts = (await q<{ n: number }>("SELECT count(*)::int n FROM prompts p JOIN prompt_cohorts c ON c.id = p.cohort_id WHERE c.project_id = $1 AND c.version = (SELECT max(version) FROM prompt_cohorts x WHERE x.project_id = c.project_id AND x.name = c.name)", []))[0]!.n;
+  const convQ = (await q<{ query: string }>("SELECT DISTINCT value->>'query' AS query FROM observations WHERE project_id = $1 AND subject_type = 'gsc_query_page' AND status = 'ok' AND observed_at >= $2 AND observed_at < $3", [start, end]));
+  const facts = (await q<{ facts: Record<string, unknown> }>("SELECT facts FROM brand_facts WHERE project_id = $1", []))[0];
+  const filled = facts ? Object.values(facts.facts).filter((v) => (Array.isArray(v) ? v.length > 0 : typeof v === "string" ? v.trim() !== "" : v !== null && v !== undefined && !(typeof v === "object" && Object.keys(v as object).length === 0))).length : null;
+
   const act = (await q<{ created: number; open: number }>("SELECT count(*) FILTER (WHERE created_at >= $2 AND created_at < $3)::int created, count(*) FILTER (WHERE technical_status <> 'verified')::int open FROM actions WHERE project_id = $1", [start, end]))[0]!;
   const ver = (await q<{ n: number }>("SELECT count(DISTINCT v.action_id)::int n FROM validations v JOIN actions a ON a.id = v.action_id WHERE a.project_id = $1 AND v.passed AND v.checked_at >= $2 AND v.checked_at < $3", [start, end]))[0]!.n;
 
@@ -53,7 +62,8 @@ export async function gatherWindow(db: Db, projectId: string, label: string, sta
     month,
     technical: { pagesCrawled: run?.pages_crawled ?? null, criticalPages: run ? sev.critical ?? 0 : null, highPages: run ? sev.high ?? 0 : null, mediumPages: run ? sev.medium ?? 0 : null, indexabilityBlockers: blockers },
     search: { clicks: cur.n ? Number(cur.c) : null, clicksPrev: pre.n ? Number(pre.c) : null, impressions: cur.n ? Number(cur.i) : null, impressionsPrev: pre.n ? Number(pre.i) : null, keywordsTop10: ranks.length ? ranks.filter((r) => r.rank !== null && r.rank <= 10).length : null, keywordsTracked: ranks.length || null },
-    ai: { mentionRate: mc.n ? mc.m / mc.n : null, mentionRatePrev: mp.n ? mp.m / mp.n : null, answers: mc.n || null, aiReadinessFailing: failingAi },
+    ai: { mentionRate: mc.n ? mc.m / mc.n : null, mentionRatePrev: mp.n ? mp.m / mp.n : null, answers: mc.n || null, aiReadinessFailing: failingAi, citationRate: cite.n ? cite.c / cite.n : null, promptsTracked: prompts || null, conversationalQueries: convQ.length ? convQ.filter((r) => conversationalReason(r.query ?? "")).length : null },
+    content: { mainTextMissing: await rulePages("main-text-missing"), summaryMissing: await rulePages("summary-block-missing"), questionHeadingsMissing: await rulePages("extract-question-headings-missing"), schemaInvalid: await rulePages("schema-json-invalid"), authorMissing: await rulePages("eeat-author-missing"), orgSchemaMissing: await rulePages("schema-organization-missing"), brandFacts: filled },
     traffic: { sessions: sum((v) => Number(v.sessions ?? 0)), aiSessions: sum((v) => Number(v.sessions ?? 0), "ai_referral"), keyEvents: sum((v) => Number(v.keyEvents ?? 0)), aiKeyEvents: sum((v) => Number(v.keyEvents ?? 0), "ai_referral"), revenue: sum((v) => Number(v.purchaseRevenue ?? 0)), aiRevenue: sum((v) => Number(v.purchaseRevenue ?? 0), "ai_referral") },
     delivery: { actionsCreated: act.created, actionsVerified: ver, actionsOpen: act.open },
   };
