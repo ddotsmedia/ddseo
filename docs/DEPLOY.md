@@ -39,7 +39,7 @@ Application keys (Resend, Google, DataForSEO, Anthropic, R2, Turnstile secret) l
 
 ## (c) Rollback
 
-Automatic: if any step after preflight fails (pull, migrate, up, postcheck), the workflow restores the previous `DDSEO_TAG` in `/opt/ddseo/.env` and runs `docker compose -p ddseo up -d api web worker` (first deploy with no previous tag: `docker compose -p ddseo stop api web worker`). If nginx -t fails, only our file is removed or restored.
+Automatic: if any step after preflight fails (pull, migrate, up, postcheck incl. 5-min load above pre-deploy 15-min load + 1), the workflow stops and removes only the ddseo containers (never volumes), removes only the ddseo nginx file, runs `nginx -t` and reloads nginx, then re-checks the reference sites. No exceptions.
 
 Manual, on the server:
 ```

@@ -18,4 +18,10 @@ for s in $REFERENCE_SITES; do
   code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 15 "$s" || echo 000)
   echo "ref $code"; [ "$code" = "200" ] || { echo "FAIL: reference site answered $code"; exit 1; }
 done
+# Load guard: 5-min load must not exceed pre-deploy 15-min load + 1 (PRE_LOAD15 exported by the deploy; skipped if unset).
+if [ -n "${PRE_LOAD15:-}" ]; then
+  l5=$(cut -d' ' -f2 /proc/loadavg); lim=$(awk -v p="$PRE_LOAD15" -v d="${MAX_LOAD_DELTA:-1}" 'BEGIN{print p+d}')
+  echo "load5=$l5 limit=$lim"
+  awk -v l="$l5" -v m="$lim" 'BEGIN{exit !(l<=m)}' || { echo "FAIL: load $l5 above pre-deploy +1 ($lim)"; exit 1; }
+fi
 echo "POSTCHECK OK"

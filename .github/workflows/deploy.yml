@@ -52,6 +52,7 @@ jobs:
             cd /opt/ddseo
             export REFERENCE_SITES
             bash release/infra/scripts/preflight.sh
+            export PRE_LOAD15=$(cut -d' ' -f3 /proc/loadavg)
 
             # Stage compose + db init (our own folder only)
             cp release/infra/compose/prod.yml docker-compose.yml
@@ -60,16 +61,17 @@ jobs:
             C="docker compose -p ddseo"
 
             # nginx: our own file, nginx -t, reload only on success (script restores/removes only our file on failure)
-            bash release/infra/scripts/install-nginx.sh /opt/ddseo/release/infra/nginx
+            bash release/infra/scripts/install-nginx.sh /opt/ddseo/release/infra/nginx || { echo ROLLBACK_NGINX; exit 1; }
 
             rollback() {
+              # Any failed step or post-check (incl. load above pre-deploy +1): DDSEO-only rollback, automatic, no exceptions.
               echo "ROLLBACK: DDSEO only"
-              if [ -n "$PREV" ]; then
-                sed -i "s/^DDSEO_TAG=.*/DDSEO_TAG=$PREV/" .env
-                $C up -d api web worker
-              else
-                $C stop api web worker
-              fi
+              $C stop || true
+              $C rm -f || true          # containers only; volumes are never removed
+              SUDO=""; [ "$(id -u)" = "0" ] || SUDO="sudo -n"
+              for f in /etc/nginx/sites-enabled/ddotsseo.com.conf /etc/nginx/sites-available/ddotsseo.com.conf /etc/nginx/conf.d/ddotsseo.com.conf; do $SUDO rm -f "$f"; done
+              if $SUDO nginx -t; then $SUDO systemctl reload nginx; fi
+              for s in $REFERENCE_SITES; do echo "ref $(curl -s -o /dev/null -w '%{http_code}' --max-time 15 "$s" || echo 000)"; done
               exit 1
             }
 
@@ -80,6 +82,6 @@ jobs:
             # one-off migration container (DB owner role comes from DB_OWNER_URL in the server .env)
             $C run --rm --no-deps api node node_modules/@ddseo/db/dist/migrate.js || rollback
             $C up -d api web worker || rollback
-            bash release/infra/scripts/postcheck.sh || rollback
+            bash release/infra/scripts/postcheck.sh || rollback   # includes load check vs PRE_LOAD15 + 1
             docker logout ghcr.io || true
             echo "DEPLOYED $NEW_TAG"

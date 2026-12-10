@@ -1,5 +1,6 @@
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import { StatusChip } from "@/components/chips";
+import { AccountForms } from "./account-forms";
 
 const ITEMS = [
   ["google", "googleNeeds"], ["ga4", "ga4Needs"], ["bing", "bingNeeds"], ["psi", "psiNeeds"], ["resend", "resendNeeds"], ["r2", "r2Needs"],
@@ -24,6 +25,7 @@ export default async function Settings({ params }: { params: Promise<{ locale: s
           </li>
         ))}
       </ul>
+      <AccountForms />
     </section>
   );
 }

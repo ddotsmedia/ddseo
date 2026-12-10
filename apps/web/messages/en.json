@@ -442,5 +442,19 @@
     "revoke": "Revoke",
     "confirmRevoke": "Revoke this licence?",
     "renewalAsked": "renewal requested"
+  },
+  "accountUi": {
+    "title": "Account",
+    "email": "Change email",
+    "newEmail": "New email",
+    "password": "Change password",
+    "newPassword": "New password (10+ characters)",
+    "current": "Current password",
+    "save": "Save",
+    "emailDone": "Email updated.",
+    "passDone": "Password updated.",
+    "wrong": "Current password is wrong.",
+    "invalid": "Check the values and try again.",
+    "taken": "That email is already in use."
   }
 }
