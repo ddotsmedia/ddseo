@@ -10,6 +10,8 @@ if (psql("postgres", "select 1 from pg_database where datname='ddseo_test'").std
   console.log("test: created database ddseo_test");
 }
 psql("ddseo_test", "CREATE EXTENSION IF NOT EXISTS pgcrypto");
+// Each test package gets its own Redis db (api 1, worker 2, acceptance 3) so queues never mix. Clear only these test dbs (leftover queue jobs from earlier runs make the BullMQ tests flaky). Never db 0.
+for (const n of ["1", "2", "3"]) spawnSync("docker", ["exec", "ddseo-dev-redis-1", "redis-cli", "-n", n, "FLUSHDB"], { encoding: "utf8", shell: false });
 const env = { ...process.env,
   DATABASE_URL: "postgres://ddseo_app:devapp@localhost:5440/ddseo_test",
   DB_OWNER_URL: "postgres://ddseo_owner:devowner@localhost:5440/ddseo_test",

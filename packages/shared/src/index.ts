@@ -12,3 +12,4 @@ export * from "./passages.js";
 export * from "./licence.js";
 export * from "./kpi.js";
 export * from "./refresh.js";
+export * from "./report.js";

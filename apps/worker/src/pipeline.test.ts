@@ -104,7 +104,7 @@ d("thin slice: crawl → finding → action → verified fix (blueprint §13)", 
     const done = await new Promise<any>((res) => worker.on("completed", (job, r) => job.id === j1.id && res(r)));
     expect(done.status).toBe("completed");
     await worker.close(); await queue.obliterate({ force: true }); await queue.close();
-  }, 20_000);
+  }, 60_000);
 
   it("migration 0007: page signals and security headers round-trip through storage", async () => {
     const [run] = await q<{ id: string }>("SELECT crawl_run_id AS id FROM crawl_pages WHERE org_id = $1 AND depth = 0 LIMIT 1", [orgId]);

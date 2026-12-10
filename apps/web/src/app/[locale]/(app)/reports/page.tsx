@@ -16,6 +16,7 @@ export default async function Reports({ params }: { params: Promise<{ locale: st
     <section>
       <h1 className="text-2xl font-semibold">{t("title")}</h1>
       <p className="mt-1 text-sm text-[var(--muted)]">{t("body")}</p>
+      <p className="mt-2"><a className="text-sm text-[var(--accent)]" href={`/${locale}/reports/monthly`}>{locale === "ar" ? "التقرير الشهري (خمسة محاور)" : "Monthly five-pillar report"}</a></p>
       {runs.length === 0 ? <p className="card mt-4 text-[var(--muted)]">{t("none")}</p> : (
         <ul className="mt-4 grid gap-2">
           {runs.map((r) => (

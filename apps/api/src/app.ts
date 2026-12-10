@@ -19,6 +19,8 @@ import { GeoController } from "./geo.controller.js";
 import { BrandController } from "./brand.controller.js";
 import { KpiController } from "./kpi.controller.js";
 import { RefreshController } from "./refresh.controller.js";
+import { ReportController } from "./report.controller.js";
+import { SUMMARY_LLM, anthropicLlm, type SummaryLlm } from "./llm.js";
 import { AdminGuard, LicenceController } from "./licence.controller.js";
 import { PUBLIC_DEPS, PublicController, type PublicDeps } from "./public.controller.js";
 import { AI_QUEUE, BullAiQueue, type AiQueue } from "./queue.js";
@@ -26,19 +28,19 @@ import { BullRankQueue, RANK_QUEUE, type RankQueue } from "./queue.js";
 
 @Module({})
 class AppModule {
-  static forPool(pool: pg.Pool, auth: Auth, queue: CrawlQueue, google: GoogleDeps, collectQueue: CollectQueue, rankQueue: RankQueue, aiQueue: AiQueue, publicDeps: PublicDeps): DynamicModule {
+  static forPool(pool: pg.Pool, auth: Auth, queue: CrawlQueue, google: GoogleDeps, collectQueue: CollectQueue, rankQueue: RankQueue, aiQueue: AiQueue, publicDeps: PublicDeps, summaryLlm: SummaryLlm): DynamicModule {
     return {
       module: AppModule,
-      controllers: [HealthController, OrgsController, ProjectsController, WorkController, ConnectorsController, OverviewController, SetupController, KeywordsController, InsightsController, GeoController, BrandController, LicenceController, PublicController, KpiController, RefreshController],
-      providers: [{ provide: PG_POOL, useValue: pool }, { provide: AUTH, useValue: auth }, { provide: CRAWL_QUEUE, useValue: queue }, { provide: GOOGLE, useValue: google }, { provide: COLLECT_QUEUE, useValue: collectQueue }, { provide: RANK_QUEUE, useValue: rankQueue }, { provide: AI_QUEUE, useValue: aiQueue }, { provide: PUBLIC_DEPS, useValue: publicDeps }, AuthGuard, TenantGuard, AdminGuard],
+      controllers: [HealthController, OrgsController, ProjectsController, WorkController, ConnectorsController, OverviewController, SetupController, KeywordsController, InsightsController, GeoController, BrandController, LicenceController, PublicController, KpiController, RefreshController, ReportController],
+      providers: [{ provide: SUMMARY_LLM, useValue: summaryLlm }, { provide: PG_POOL, useValue: pool }, { provide: AUTH, useValue: auth }, { provide: CRAWL_QUEUE, useValue: queue }, { provide: GOOGLE, useValue: google }, { provide: COLLECT_QUEUE, useValue: collectQueue }, { provide: RANK_QUEUE, useValue: rankQueue }, { provide: AI_QUEUE, useValue: aiQueue }, { provide: PUBLIC_DEPS, useValue: publicDeps }, AuthGuard, TenantGuard, AdminGuard],
     };
   }
 }
 
 /** Better Auth owns /api/auth/*; it must see the raw body, so mount it before express.json(). */
-export async function createApp(pool: pg.Pool, opts: { queue?: CrawlQueue; google?: GoogleDeps; collectQueue?: CollectQueue; rankQueue?: RankQueue; aiQueue?: AiQueue; publicDeps?: PublicDeps } = {}): Promise<NestExpressApplication> {
+export async function createApp(pool: pg.Pool, opts: { queue?: CrawlQueue; google?: GoogleDeps; collectQueue?: CollectQueue; rankQueue?: RankQueue; aiQueue?: AiQueue; publicDeps?: PublicDeps; summaryLlm?: SummaryLlm } = {}): Promise<NestExpressApplication> {
   const auth = createAuth(pool);
-  const app = await NestFactory.create<NestExpressApplication>(AppModule.forPool(pool, auth, opts.queue ?? new BullCrawlQueue(), opts.google ?? defaultGoogleDeps(), opts.collectQueue ?? new BullCollectQueue(), opts.rankQueue ?? new BullRankQueue(), opts.aiQueue ?? new BullAiQueue(), opts.publicDeps ?? {}), { bodyParser: false, logger: ["error", "warn"] });
+  const app = await NestFactory.create<NestExpressApplication>(AppModule.forPool(pool, auth, opts.queue ?? new BullCrawlQueue(), opts.google ?? defaultGoogleDeps(), opts.collectQueue ?? new BullCollectQueue(), opts.rankQueue ?? new BullRankQueue(), opts.aiQueue ?? new BullAiQueue(), opts.publicDeps ?? {}, opts.summaryLlm ?? anthropicLlm()), { bodyParser: false, logger: ["error", "warn"] });
   app.use("/api/auth", toNodeHandler(auth));
   app.use(express.json({ limit: "256kb" }));
   return app;

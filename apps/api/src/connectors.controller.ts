@@ -125,7 +125,7 @@ export class ConnectorsController {
       const c = (await db.query("SELECT id, status, last_ok_at, last_error FROM connectors WHERE project_id = $1 AND provider = 'clarity' AND status <> 'revoked' ORDER BY created_at DESC LIMIT 1", [projectId])).rows[0] ?? null;
       const rows = (await db.query<{ value: Record<string, unknown>; observed_at: Date }>(
         "SELECT DISTINCT ON (subject_id) value, observed_at FROM observations WHERE project_id = $1 AND subject_type = 'clarity_page' AND status = 'ok' ORDER BY subject_id, observed_at DESC", [projectId])).rows;
-      const pages = rows.map((r) => ({ ...r.value, observedAt: r.observed_at })) as { url: string; rageClickPct: number | null; deadClickPct: number | null; sessions: number | null }[];
+      const pages = rows.map((r) => ({ ...r.value, observedAt: r.observed_at })) as unknown as { url: string; rageClickPct: number | null; deadClickPct: number | null; sessions: number | null }[];
       pages.sort((a, b) => (b.rageClickPct ?? -1) - (a.rageClickPct ?? -1) || (b.deadClickPct ?? -1) - (a.deadClickPct ?? -1));
       return { info_class: "connected", connector: c && { id: c.id, status: c.status, lastOkAt: c.last_ok_at, lastError: c.last_error }, pages: pages.length ? pages.slice(0, 50) : null };
     });
