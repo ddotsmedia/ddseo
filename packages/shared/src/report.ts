@@ -1,9 +1,9 @@
 /**
- * Five-pillar client report + monthly summary (report-v1). Pure functions: the API gathers numbers from stored observations,
+ * Five-pillar client report + monthly summary (report-v2: adds revenue metrics). Pure functions: the API gathers numbers from stored observations,
  * this module shapes them. A metric with no data is value null (never 0). Every summary claim names the metric ids it rests on,
  * and an LLM-written claim is dropped unless every number in it can be traced to those metrics.
  */
-export const REPORT_VERSION = "report-v1";
+export const REPORT_VERSION = "report-v2";
 export type PillarKey = "technical" | "search" | "ai" | "traffic" | "delivery";
 export type ReportInfoClass = "observed" | "connected" | "derived";
 
@@ -19,7 +19,7 @@ export interface MonthInput {
   technical: { pagesCrawled: number | null; criticalPages: number | null; highPages: number | null; mediumPages: number | null; indexabilityBlockers: number | null };
   search: { clicks: number | null; clicksPrev: number | null; impressions: number | null; impressionsPrev: number | null; keywordsTop10: number | null; keywordsTracked: number | null };
   ai: { mentionRate: number | null; mentionRatePrev: number | null; answers: number | null; aiReadinessFailing: number | null };
-  traffic: { sessions: number | null; aiSessions: number | null; keyEvents: number | null; aiKeyEvents: number | null };
+  traffic: { sessions: number | null; aiSessions: number | null; keyEvents: number | null; aiKeyEvents: number | null; revenue: number | null; aiRevenue: number | null };
   delivery: { actionsCreated: number | null; actionsVerified: number | null; actionsOpen: number | null };
 }
 
@@ -52,6 +52,8 @@ export function buildReport(i: MonthInput): MonthlyReport {
         M("traffic.ai_sessions", "Sessions from AI assistants", i.traffic.aiSessions, { source: "Google Analytics 4", infoClass: "connected" }),
         M("traffic.key_events", "Key events (leads)", i.traffic.keyEvents, { source: "Google Analytics 4", infoClass: "connected" }),
         M("traffic.ai_key_events", "Key events from AI assistants", i.traffic.aiKeyEvents, { source: "Google Analytics 4", infoClass: "connected" }),
+        M("traffic.revenue", "Revenue (as recorded in GA4)", i.traffic.revenue, { source: "Google Analytics 4", infoClass: "connected" }),
+        M("traffic.ai_revenue", "Revenue from AI assistants", i.traffic.aiRevenue, { source: "Google Analytics 4", infoClass: "connected" }),
       ] },
       { key: "delivery", title: "Work delivered", metrics: [
         M("delivery.created", "Actions created", i.delivery.actionsCreated, { source: "DDSEO actions", infoClass: "observed" }),
@@ -117,4 +119,16 @@ export async function llmSummary(r: MonthlyReport, llm: Llm, model: string): Pro
     if (grounded.length < 2) return { ...templateSummary(r), dropped: arr.length };
     return { generatedBy: "llm", model, claims: grounded, dropped: arr.length - grounded.length, infoClass: "generated" };
   } catch { return templateSummary(r); }
+}
+
+/** Customer journey: found (search) → cited (AI answers) → visited (sessions) → chosen (leads, revenue). Each stage lists its own metrics and sources; there is deliberately no combined score. */
+export const JOURNEY_STAGES: { key: "found" | "cited" | "visited" | "chosen"; title: string; metricIds: string[] }[] = [
+  { key: "found", title: "Found in search", metricIds: ["search.impressions", "search.clicks", "search.keywords_top10"] },
+  { key: "cited", title: "Cited by AI answers", metricIds: ["ai.mention_rate", "ai.answers"] },
+  { key: "visited", title: "Visited", metricIds: ["traffic.sessions", "traffic.ai_sessions"] },
+  { key: "chosen", title: "Chosen (leads and revenue)", metricIds: ["traffic.key_events", "traffic.ai_key_events", "traffic.revenue", "traffic.ai_revenue"] },
+];
+export function buildJourney(r: MonthlyReport) {
+  const byId = new Map(allMetrics(r).map((m) => [m.id, m]));
+  return JOURNEY_STAGES.map((s) => ({ key: s.key, title: s.title, metrics: s.metricIds.map((id) => byId.get(id)!) }));
 }

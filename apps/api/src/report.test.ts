@@ -82,4 +82,16 @@ d("api: five-pillar report + monthly summary", () => {
     const leak = await withTenant(orgB, (db) => db.query("SELECT count(*)::int n FROM monthly_reports"), pool);
     expect(leak.rows[0].n).toBe(0);                              // RLS: org B sees none of A's rows
   });
+
+  it("unified analytics: rolling window with journey stages; out-of-window data is null; 404 for other orgs; days clamped", async () => {
+    const r = await http.get(`/api/projects/${proj}/analytics?days=28`).set(as(A, orgA));
+    expect(r.status).toBe(200);
+    expect(r.body.journey.map((x: { key: string }) => x.key)).toEqual(["found", "cited", "visited", "chosen"]);
+    const m = Object.fromEntries(r.body.journey.flatMap((x: { metrics: { id: string }[] }) => x.metrics).map((x: { id: string }) => [x.id, x]));
+    expect(m["traffic.sessions"].value).toBe(940);
+    expect(m["search.clicks"].value).toBeNull();                       // GSC days are older than 28 days: unknown, not 0
+    expect(JSON.stringify(r.body)).not.toMatch(/score/i);
+    expect((await http.get(`/api/projects/${proj}/analytics?days=9999`).set(as(A, orgA))).body.days).toBe(90);
+    expect((await http.get(`/api/projects/${proj}/analytics`).set(as(B, orgB))).status).toBe(404);
+  });
 });

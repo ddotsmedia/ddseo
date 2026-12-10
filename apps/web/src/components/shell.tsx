@@ -21,6 +21,7 @@ export async function Shell({ locale, children }: { locale: string; children: Re
       <p className="mt-3 px-3 text-xs uppercase tracking-wide text-[var(--muted)]">&nbsp;</p>
       <Link className={item} href={L("/actions")}>{t("nav.actions")}</Link>
       <Link className={item} href={L("/kpis")}>{locale === "ar" ? "الأهداف والنتائج" : "Goals & outcomes"}</Link>
+      <Link className={item} href={L("/analytics")}>{locale === "ar" ? "التحليلات الموحدة" : "Unified analytics"}</Link>
       <Link className={item} href={L("/behaviour")}>{locale === "ar" ? "سلوك الزوار" : "Visitor behaviour"}</Link>
       <Link className={item} href={L("/setup")}>{t("shell.setup")}</Link>
       <Link className={item} href={L("/projects")}>{t("shell.projects")}</Link>

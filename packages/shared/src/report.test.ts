@@ -1,8 +1,8 @@
 import { describe, it, expect } from "vitest";
-import { buildReport, templateSummary, claimIsGrounded, llmSummary, allMetrics, type MonthInput } from "./report.js";
+import { buildJourney, buildReport, templateSummary, claimIsGrounded, llmSummary, allMetrics, type MonthInput } from "./report.js";
 
-const empty: MonthInput = { month: "2026-11", technical: { pagesCrawled: null, criticalPages: null, highPages: null, mediumPages: null, indexabilityBlockers: null }, search: { clicks: null, clicksPrev: null, impressions: null, impressionsPrev: null, keywordsTop10: null, keywordsTracked: null }, ai: { mentionRate: null, mentionRatePrev: null, answers: null, aiReadinessFailing: null }, traffic: { sessions: null, aiSessions: null, keyEvents: null, aiKeyEvents: null }, delivery: { actionsCreated: null, actionsVerified: null, actionsOpen: null } };
-const full: MonthInput = { ...empty, technical: { pagesCrawled: 200, criticalPages: 0, highPages: 12, mediumPages: 77, indexabilityBlockers: 3 }, search: { clicks: 1200, clicksPrev: 1000, impressions: 40000, impressionsPrev: 40000, keywordsTop10: 8, keywordsTracked: 20 }, ai: { mentionRate: 0.25, mentionRatePrev: 0.2, answers: 40, aiReadinessFailing: 2 }, traffic: { sessions: 5000, aiSessions: 90, keyEvents: 30, aiKeyEvents: 4 }, delivery: { actionsCreated: 6, actionsVerified: 3, actionsOpen: 9 } };
+const empty: MonthInput = { month: "2026-11", technical: { pagesCrawled: null, criticalPages: null, highPages: null, mediumPages: null, indexabilityBlockers: null }, search: { clicks: null, clicksPrev: null, impressions: null, impressionsPrev: null, keywordsTop10: null, keywordsTracked: null }, ai: { mentionRate: null, mentionRatePrev: null, answers: null, aiReadinessFailing: null }, traffic: { sessions: null, aiSessions: null, keyEvents: null, aiKeyEvents: null, revenue: null, aiRevenue: null }, delivery: { actionsCreated: null, actionsVerified: null, actionsOpen: null } };
+const full: MonthInput = { ...empty, technical: { pagesCrawled: 200, criticalPages: 0, highPages: 12, mediumPages: 77, indexabilityBlockers: 3 }, search: { clicks: 1200, clicksPrev: 1000, impressions: 40000, impressionsPrev: 40000, keywordsTop10: 8, keywordsTracked: 20 }, ai: { mentionRate: 0.25, mentionRatePrev: 0.2, answers: 40, aiReadinessFailing: 2 }, traffic: { sessions: 5000, aiSessions: 90, keyEvents: 30, aiKeyEvents: 4, revenue: 1500.5, aiRevenue: 120 }, delivery: { actionsCreated: 6, actionsVerified: 3, actionsOpen: 9 } };
 
 describe("five-pillar report", () => {
   it("has five pillars; no data stays null (a real zero stays zero)", () => {
@@ -37,5 +37,14 @@ describe("five-pillar report", () => {
     expect((await llmSummary(r, async () => "not json", "haiku")).generatedBy).toBe("template");
     expect((await llmSummary(r, async () => { throw new Error("down"); }, "haiku")).generatedBy).toBe("template");
     expect((await llmSummary(r, async () => JSON.stringify([{ text: "Clicks are 9999.", metricIds: ["search.clicks"] }]), "haiku")).generatedBy).toBe("template");
+  });
+
+  it("journey has four stages, every metric exists, and there is no combined score", () => {
+    const j = buildJourney(buildReport(full));
+    expect(j.map((x) => x.key)).toEqual(["found", "cited", "visited", "chosen"]);
+    expect(j.every((x) => x.metrics.every((m) => m && m.source))).toBe(true);
+    expect(JSON.stringify(j)).not.toMatch(/score/i);
+    expect(j[3]!.metrics.find((m) => m.id === "traffic.revenue")!.value).toBe(1500.5);
+    expect(buildJourney(buildReport(empty)).flatMap((x) => x.metrics).every((m) => m.value === null)).toBe(true);
   });
 });

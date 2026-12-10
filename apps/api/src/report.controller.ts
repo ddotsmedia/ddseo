@@ -1,6 +1,6 @@
 import { BadRequestException, Body, Controller, Get, Inject, NotFoundException, Param, ParseUUIDPipe, Post, Query, UseGuards } from "@nestjs/common";
 import { withTenant, type Db } from "@ddseo/db";
-import { buildReport, llmSummary, templateSummary, REPORT_VERSION, type MonthInput } from "@ddseo/shared";
+import { buildJourney, buildReport, llmSummary, templateSummary, REPORT_VERSION, type MonthInput } from "@ddseo/shared";
 import type pg from "pg";
 import { SUMMARY_LLM, type SummaryLlm } from "./llm.js";
 import { AuthGuard, PG_POOL, Roles, Tenant, TenantGuard, UserId, type TenantCtx } from "./tenant.js";
@@ -21,6 +21,11 @@ const lastMonth = () => { const d = new Date(); d.setUTCDate(1); d.setUTCMonth(d
 /** Gathers one month of numbers from stored data. No rows = null (never 0). */
 export async function gatherMonth(db: Db, projectId: string, month: string): Promise<MonthInput> {
   const { start, end, prev } = monthBounds(month);
+  return gatherWindow(db, projectId, month, start, end, prev);
+}
+/** Same numbers over any window [start, end) compared with [prev, start). */
+export async function gatherWindow(db: Db, projectId: string, label: string, start: Date, end: Date, prev: Date): Promise<MonthInput> {
+  const month = label;
   const q = async <T = Record<string, unknown>>(sql: string, p: unknown[]) => (await db.query(sql, [projectId, ...p])).rows as T[];
   const gsc = async (a: Date, b: Date) => (await q<{ n: number; c: string | null; i: string | null }>(
     "SELECT count(*)::int n, sum((value->>'clicks')::numeric) c, sum((value->>'impressions')::numeric) i FROM observations WHERE project_id = $1 AND subject_type = 'gsc_site_day' AND status = 'ok' AND observed_at >= $2 AND observed_at < $3", [a, b]))[0]!;
@@ -37,7 +42,7 @@ export async function gatherMonth(db: Db, projectId: string, month: string): Pro
     "SELECT count(*)::int n, count(*) FILTER (WHERE coalesce(corrected, extraction)->>'mentionsBrand' = 'true')::int m FROM ai_answers WHERE project_id = $1 AND status = 'ok' AND observed_at >= $2 AND observed_at < $3", [a, b]))[0]!;
   const mc = await mention(start, end), mp = await mention(prev, start);
 
-  const ga = await q<{ v: { channel: string; sessions: number; keyEvents?: number } }>(
+  const ga = await q<{ v: { channel: string; sessions: number; keyEvents?: number; purchaseRevenue?: number } }>(
     "SELECT DISTINCT ON (subject_id) value AS v FROM observations WHERE project_id = $1 AND subject_type = 'ga4_source_window' AND status = 'ok' AND observed_at >= $2 AND observed_at < $3 ORDER BY subject_id, observed_at DESC", [start, end]);
   const sum = (f: (x: typeof ga[number]["v"]) => number, only?: string) => ga.length ? ga.filter((r) => !only || r.v.channel === only).reduce((a, r) => a + f(r.v), 0) : null;
 
@@ -49,7 +54,7 @@ export async function gatherMonth(db: Db, projectId: string, month: string): Pro
     technical: { pagesCrawled: run?.pages_crawled ?? null, criticalPages: run ? sev.critical ?? 0 : null, highPages: run ? sev.high ?? 0 : null, mediumPages: run ? sev.medium ?? 0 : null, indexabilityBlockers: blockers },
     search: { clicks: cur.n ? Number(cur.c) : null, clicksPrev: pre.n ? Number(pre.c) : null, impressions: cur.n ? Number(cur.i) : null, impressionsPrev: pre.n ? Number(pre.i) : null, keywordsTop10: ranks.length ? ranks.filter((r) => r.rank !== null && r.rank <= 10).length : null, keywordsTracked: ranks.length || null },
     ai: { mentionRate: mc.n ? mc.m / mc.n : null, mentionRatePrev: mp.n ? mp.m / mp.n : null, answers: mc.n || null, aiReadinessFailing: failingAi },
-    traffic: { sessions: sum((v) => Number(v.sessions ?? 0)), aiSessions: sum((v) => Number(v.sessions ?? 0), "ai_referral"), keyEvents: sum((v) => Number(v.keyEvents ?? 0)), aiKeyEvents: sum((v) => Number(v.keyEvents ?? 0), "ai_referral") },
+    traffic: { sessions: sum((v) => Number(v.sessions ?? 0)), aiSessions: sum((v) => Number(v.sessions ?? 0), "ai_referral"), keyEvents: sum((v) => Number(v.keyEvents ?? 0)), aiKeyEvents: sum((v) => Number(v.keyEvents ?? 0), "ai_referral"), revenue: sum((v) => Number(v.purchaseRevenue ?? 0)), aiRevenue: sum((v) => Number(v.purchaseRevenue ?? 0), "ai_referral") },
     delivery: { actionsCreated: act.created, actionsVerified: ver, actionsOpen: act.open },
   };
 }
@@ -60,6 +65,18 @@ export async function gatherMonth(db: Db, projectId: string, month: string): Pro
 export class ReportController {
   constructor(@Inject(PG_POOL) private readonly pool: pg.Pool, @Inject(SUMMARY_LLM) private readonly llm: SummaryLlm) {}
   private tx<T>(t: TenantCtx, fn: (db: Db) => Promise<T>) { return withTenant(t.orgId, fn, this.pool); }
+
+  /** Unified analytics: rolling window (default 28 days) vs the window before it, and the journey stages. Computed on read from stored observations. */
+  @Get("projects/:projectId/analytics")
+  analytics(@Tenant() t: TenantCtx, @Param("projectId", ParseUUIDPipe) projectId: string, @Query("days") daysRaw?: string) {
+    const days = Math.min(90, Math.max(7, Number.isInteger(Number(daysRaw)) && Number(daysRaw) > 0 ? Number(daysRaw) : 28));
+    return this.tx(t, async (db) => {
+      if (!(await db.query("SELECT 1 FROM projects WHERE id = $1", [projectId])).rows[0]) throw new NotFoundException("project not found");
+      const end = new Date(), start = new Date(end.getTime() - days * 86_400_000), prev = new Date(start.getTime() - days * 86_400_000);
+      const report = buildReport(await gatherWindow(db, projectId, `last-${days}-days`, start, end, prev));
+      return { days, start, end, report, journey: buildJourney(report) };
+    });
+  }
 
   @Get("projects/:projectId/monthly-reports")
   list(@Tenant() t: TenantCtx, @Param("projectId", ParseUUIDPipe) projectId: string) {
