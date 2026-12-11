@@ -22,6 +22,16 @@ Product: SEO + AI-search intelligence platform (ddotsseo.com). Plan: "DDSEO — 
 - Never poll deploys (deploy.yml, diag.yml) in a loop: one blocking `gh run watch <id> --exit-status`, then report (owner 2026-12-11).
 - Use /compact when context grows; never re-explore the repo after compaction, read PROGRESS.md and the current task only.
 
+## Token budget (owner, 2026-12-11) — applies to main session and every subagent
+- Default model Haiku. ddseo-sonnet only for [S] items; split a chunk so only the [S] part runs on Sonnet.
+- Search before reading: grep/rg -n for the symbol, then read only the needed line range (offset/limit). Never read a whole file >200 lines, lockfiles, dist/, .next/, logs, or generated code.
+- Never paste big outputs into context: pipe tests/builds/logs through `| tail -30` or `grep -E "FAIL|Error|✓ [0-9]+"`; gh logs only via `--log-failed | tail -40`.
+- No exploration agents for things a grep answers. No re-reading files you just edited. No re-running passing tests.
+- One blocking `gh run watch --exit-status` per deploy; never poll.
+- Briefs to subagents ≤ 15 lines: goal, files, done-criteria. Point to RUN.md sections instead of restating them.
+- Reports ≤ 12 lines: one status table + one post-check table + blockers. No narration of steps, no code summaries, no "what I will do next" paragraphs.
+- If a task is about to exceed ~150k tokens, stop, commit what's green, log the rest in PROGRESS.md, continue in a fresh subagent.
+
 ## Models
 Haiku: features, rules, tests, migrations, UI. Sonnet: architecture, security/auth, VPS/deploy specs, cryptic failures. Never Opus. State the model at the start of each task.
 

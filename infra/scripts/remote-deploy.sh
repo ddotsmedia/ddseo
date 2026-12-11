@@ -14,6 +14,8 @@ case "${MODE:-}" in rollback|trim) ;; *) MODE="" ;; esac
 exec </dev/null
 C="docker compose -p ddseo"
 NGX="sudo -n /usr/local/sbin/ddseo-nginx-install"
+. "$D/release/infra/scripts/site-compare.sh" || { echo "ABORT: site-compare.sh missing from the release; nothing was changed"; exit 1; }
+BASE=$D/state/sites.baseline   # last known good site list (host + status), outside the repo; written below only after a successful deploy
 say() { echo "$*"; }
 priv() { echo "$*" >> "$LOG"; }
 
@@ -22,17 +24,17 @@ sites() { # "host code" per enabled nginx site (excluding ddseo); parallel, 15s 
     | sed 's/server_name//;s/;//' | tr -s ' \t' '\n' | grep -E '^[A-Za-z0-9][A-Za-z0-9.-]*\.[A-Za-z]{2,}$' | grep -v 'ddotsseo\.com' | sort -u \
     | xargs -r -P8 -I{} sh -c 'echo "{} $(curl -s -o /dev/null -w "%{http_code}" --max-time 15 https://{}/ || echo 000)"' | sort
 }
-compare_sites() { # $1 = baseline file; prints changed count; details to private log
+compare_sites() { # $1 = preflight snapshot (FULL site list of this deploy); a site in it that is missing or has another status afterwards = CHANGED (site-compare.sh); details to private log
   sites > "$D/logs/post-sites-$TS.txt"
   local changed=0 h c0 c1
-  while read -r h c0; do
-    c1=$(grep -m1 "^$h " "$D/logs/post-sites-$TS.txt" | cut -d' ' -f2)
-    if [ "$c0" != "$c1" ]; then
+  while read -r h c0 c1; do
+    if [ "$c1" != missing ]; then   # transient blip? one re-check after 5 s; a site gone from the nginx list is not re-checked
       sleep 5; c1=$(curl -s -o /dev/null -w '%{http_code}' --max-time 15 "https://$h/" || echo 000)
-      [ "$c0" = "$c1" ] || { changed=$((changed+1)); priv "SITE CHANGED $h $c0 -> $c1"; }
+      [ "$c0" = "$c1" ] && continue
     fi
-  done < "$1"
-  say "sites: $(wc -l < "$1") checked, $changed changed"
+    changed=$((changed+1)); priv "SITE CHANGED $h $c0 -> $c1"
+  done < <(site_changes "$1" "$D/logs/post-sites-$TS.txt")
+  say "other sites: $(wc -l < "$1" | tr -d " ") checked, $changed changed"
   [ "$changed" -eq 0 ]
 }
 set_tag() { if grep -q '^DDSEO_TAG=' .env; then sed -i "s/^DDSEO_TAG=.*/DDSEO_TAG=$1/" .env; else echo "DDSEO_TAG=$1" >> .env; fi; }
@@ -103,6 +105,13 @@ if [ "$MODE" = trim ]; then   # retention only, run by the workflow AFTER postch
 fi
 say "== preflight snapshot"
 sites > "$D/logs/pre-sites-$TS.txt"; say "sites: $(wc -l < "$D/logs/pre-sites-$TS.txt") enabled, $(awk '$2!=200' "$D/logs/pre-sites-$TS.txt" | wc -l) not 200 (baseline)"
+# informational only (never fails the deploy): sites added/removed since the last deploy. Counts here (public log), host names only in the private server log.
+mkdir -p "$D/state"; chmod 700 "$D/state" 2>/dev/null || true
+if [ -s "$BASE" ]; then
+  read -r ADDED REMOVED < <(site_delta "$BASE" "$D/logs/pre-sites-$TS.txt")
+  say "sites added/removed since last deploy: +$ADDED -$REMOVED (domains in the private server log)"
+  site_delta_hosts "$BASE" "$D/logs/pre-sites-$TS.txt" | sed "s/^/BASELINE DELTA /" >> "$LOG"
+else say "sites added/removed since last deploy: no baseline yet (it is written after this deploy)"; fi
 { docker ps -a --format '{{.Names}} {{.Status}} {{.Ports}}'; ss -ltn; ls /etc/nginx/sites-enabled; cut -d' ' -f1-3 /proc/loadavg; } > "$D/logs/pre-docker-$TS.txt" 2>&1
 say "containers: $(docker ps -q | wc -l) running; load: $(cut -d' ' -f1-3 /proc/loadavg)"
 trim_old_images "$TAG" "$(tr -dc '0-9a-f' < RELEASE 2>/dev/null)" "$(grep -E '^DDSEO_TAG=' .env 2>/dev/null | cut -d= -f2 | tr -dc '0-9a-f')"
@@ -131,6 +140,7 @@ say "== nginx";      $NGX install || rollback "nginx"
 say "== postcheck";  DRILL_FAIL_POSTCHECK=${DRILL:+1} bash release/infra/scripts/postcheck.sh || rollback "postcheck"
 public_ok || rollback "public https check"
 compare_sites "$D/logs/pre-sites-$TS.txt" || rollback "other sites changed"
+sort "$D/logs/post-sites-$TS.txt" > "$BASE.new" && chmod 600 "$BASE.new" && mv "$BASE.new" "$BASE" || true   # new baseline = list verified unchanged
 echo "$TAG" > RELEASE.new && mv RELEASE.new RELEASE; echo "${PREV:-}" > RELEASE.prev
 bash release/infra/scripts/record-status.sh deploy "{\"result\":\"ok\",\"tag\":\"$TAG\",\"at\":\"$(date -u +%FT%TZ)\"}" || true
 bash release/infra/scripts/record-status.sh containers || true

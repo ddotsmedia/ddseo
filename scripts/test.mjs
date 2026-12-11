@@ -17,5 +17,5 @@ const env = { ...process.env,
   DB_OWNER_URL: "postgres://ddseo_owner:devowner@localhost:5440/ddseo_test",
   REDIS_URL: "redis://localhost:6390/1"   /* separate Redis db so the dev worker never takes test jobs */, TEST_DB_NAME: "ddseo_test" };
 for (const a of [["exec", "turbo", "run", "build", "--filter=@ddseo/*", "--filter=!@ddseo/web"], ["db:migrate"]]) if (sh("pnpm", a, { env }).status !== 0) process.exit(1);
-if (sh("node", ["--test", "infra/scripts/image-gate.test.mjs", "infra/scripts/load-gate.test.mjs"]).status !== 0) process.exit(1);   // image size gate logic
+if (sh("node", ["--test", "infra/scripts/image-gate.test.mjs", "infra/scripts/load-gate.test.mjs", "infra/scripts/site-compare.test.mjs"]).status !== 0) process.exit(1);   // image size gate logic
 process.exit(sh("pnpm", ["exec", "turbo", "run", "test", "--force", "--concurrency=1", ...process.argv.slice(2)], { env }).status ?? 1);
