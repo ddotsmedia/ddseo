@@ -37,7 +37,6 @@ export default async function Overview({ params }: { params: Promise<{ locale: s
   const { locale } = await params;
   setRequestLocale(locale);
   const t = await getTranslations("overview");
-  const ct = await getTranslations("common");
   const at = await getTranslations("ai");
   const { org, project } = await resolveCtx();
   const mode = await getMode();
@@ -52,14 +51,31 @@ export default async function Overview({ params }: { params: Promise<{ locale: s
       <Link href={`/${locale}/projects`} className="btn mt-4">{t("createFirst")}</Link>
     </section>
   );
-  const q3res = expert ? await apiGet<Q3>(`/api/projects/${project}/three-questions`, org) : null;
-  const easy = await apiGet<{ hasCrawl: boolean; doNext: DoNextItem[]; progress: Progress }>(`/api/projects/${project}/easy?lang=${locale}`, org);
-  const cl = await apiGet<{ steps: ChecklistStep[] }>(`/api/projects/${project}/onboarding-checklist`, org);
   const ot = await getTranslations("checklist");
-  const [res, acts, sugg] = await Promise.all([apiGet<Overview>(`/api/projects/${project}/overview`, org), apiGet<Action[]>(`/api/projects/${project}/actions`, org), apiGet<{ findingId: string; title: string; severity: string; affected: number }[]>(`/api/projects/${project}/action-suggestions`, org)]);
-  if (!res.ok) return <p role="alert" className="text-red-600">{ct("apiUnavailable")}</p>;
-  const o = res.data;
+  // All calls start together, so one slow or failing call can never fail the others (the per-render breaker only affects calls started after it trips).
+  const [res, q3res, easy, cl, acts, sugg] = await Promise.all([
+    apiGet<Overview>(`/api/projects/${project}/overview`, org),
+    expert ? apiGet<Q3>(`/api/projects/${project}/three-questions`, org) : Promise.resolve(null),
+    apiGet<{ hasCrawl: boolean; doNext: DoNextItem[]; progress: Progress }>(`/api/projects/${project}/easy?lang=${locale}`, org),
+    apiGet<{ steps: ChecklistStep[] }>(`/api/projects/${project}/onboarding-checklist`, org),
+    apiGet<Action[]>(`/api/projects/${project}/actions`, org),
+    apiGet<{ findingId: string; title: string; severity: string; affected: number }[]>(`/api/projects/${project}/action-suggestions`, org),
+  ]);
   const L = (p: string) => `/${locale}${p}`;
+  if (!res.ok) return (
+    // Degraded: the project summary failed, but every other section that loaded is still shown.
+    <section className="grid gap-6" data-testid="overview-degraded">
+      <p role="alert" className="card text-sm text-red-600">{t("summaryUnavailable")}</p>
+      <ToolCards org={org} project={project} locale={locale} />
+      {easy.ok && (
+        <div className="grid gap-6 lg:grid-cols-2">
+          <DoNextCard locale={locale} items={easy.data.doNext} hasCrawl={easy.data.hasCrawl} />
+          <ProgressCard locale={locale} progress={easy.data.progress} />
+        </div>
+      )}
+    </section>
+  );
+  const o = res.data;
   const sev = ["critical", "high", "medium"] as const;
   const ar = locale === "ar";
   const open = Object.values(o.findings.rulesBySeverity).reduce((a, b) => a + b, 0);
@@ -67,7 +83,7 @@ export default async function Overview({ params }: { params: Promise<{ locale: s
   const when = o.lastCrawl?.finished_at ? new Date(o.lastCrawl.finished_at).toLocaleString(locale) : t("never");
 
   return (
-    <section className="grid gap-6">
+    <section className="grid gap-6" data-testid="overview-data">
       <div className="card flex flex-wrap items-start justify-between gap-4">
         <div>
           {o.isDemo && <SampleBadge />}

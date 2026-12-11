@@ -49,7 +49,25 @@ async function apiTimings(browser) {
   const orgs = await timed("/api/orgs", "/api/orgs");
   const org = orgs?.[0]?.id;
   if (!org) fail("setup", "the Smoke user has no workspace");
-  else await timed("/api/projects", "/api/projects", { "x-org-id": org });
+  else {
+    const hdr = { "x-org-id": org };
+    let projects = await timed("/api/projects", "/api/projects", hdr);
+    // Seed through the normal API: a project, and one crawl if it has none (not awaited: the checks below must pass with or without a fresh crawl).
+    if (projects && projects.length === 0) {
+      const c = await ctx.request.post(`${BASE}/api/projects`, { headers: { ...hdr, origin: BASE }, data: { name: "Smoke", rootUrl: "https://ddotsseo.com/en/welcome" } });
+      rows.push({ check: "seed project", result: c.ok() ? "ok" : "FAIL", detail: String(c.status()) });
+      projects = c.ok() ? [await c.json()] : [];
+    }
+    const proj = projects?.[0]?.id;
+    if (proj) {
+      for (const p of ["overview", "three-questions", "easy?lang=en", "onboarding-checklist", "actions", "action-suggestions"]) await timed(`overview data /${p.split("?")[0]}`, `/api/projects/${proj}/${p}`, hdr);
+      const ov = await ctx.request.get(`${BASE}/api/projects/${proj}/overview`, { headers: hdr }).then((r) => r.ok() ? r.json() : null);
+      if (ov && !ov.lastCrawl && !ov.crawlInProgress) {
+        const c = await ctx.request.post(`${BASE}/api/projects/${proj}/crawl-runs`, { headers: { ...hdr, origin: BASE }, data: { maxPages: 200, maxDepth: 2 } });
+        rows.push({ check: "seed crawl", result: c.ok() ? "ok" : "skipped", detail: `HTTP ${c.status()} (not awaited)` });
+      }
+    }
+  }
   await timed("/api/account/status", "/api/account/status");
   if (org) {
     const plan = await timed("/api/plan", "/api/plan", { "x-org-id": org });
@@ -146,7 +164,7 @@ async function walk(browser, locale, mode) {
   }
   // Free-tier flow (plan 3A): the pages that replaced the licence wall must render for the Smoke user (an internal, unlimited account)
   if (mode === "desktop") {
-    for (const [path, sel, what] of [["/onboarding", '[data-testid="onboarding"]', "3-question onboarding"], ["/plan", '[data-testid="plan-page"]', "Plan page"], ["", '[data-testid="tool-cards"]', "project tool cards"], ["/geo/competitors", '[data-testid="competitors"]', "GEO competitors tab"], ["/team", '[data-testid="team-members"]', "team page"], ["/agency", '[data-testid="agency-locked"], [data-testid="agency-clients"]', "agency page"], ["/quick-wins", '[data-testid="quick-wins"], [data-testid="quick-wins-empty"]', "page-2 quick wins"], ["/merge-planner", '[data-testid="merge-empty"], [data-testid="merge-plan"]', "merge planner"], ["/brand-voice", '[data-testid="voice-form"]', "brand voice"], ["/settings", '[data-testid="alerts-form"]', "alert settings"], ["/guide", '[data-testid="help-link"]', "help link"], ["/monitor", '[data-testid="monitor-panel"]', "site monitor"], ["/migration", '[data-testid="migration-tool"]', "migration assistant"], ["/content-check", '[data-testid="content-checker"]', "content checker"], ["/opportunities", '[data-testid="opportunities"]', "opportunities"], ["/competitor-watch", '[data-testid="competitor-watch"]', "competitor watch"], ["/board", '[data-testid="board"]', "actions board"], ["/integrations", '[data-testid="integrations"]', "integrations"], ["/referral", '[data-testid="referral"]', "referral"]]) {
+    for (const [path, sel, what] of [["/onboarding", '[data-testid="onboarding"]', "3-question onboarding"], ["/plan", '[data-testid="plan-page"]', "Plan page"], ["", '[data-testid="tool-cards"]', "project tool cards"], ["", '[data-testid="overview-data"]', "Overview shows data (no API-unavailable banner)"], ["/geo/competitors", '[data-testid="competitors"]', "GEO competitors tab"], ["/team", '[data-testid="team-members"]', "team page"], ["/agency", '[data-testid="agency-locked"], [data-testid="agency-clients"]', "agency page"], ["/quick-wins", '[data-testid="quick-wins"], [data-testid="quick-wins-empty"]', "page-2 quick wins"], ["/merge-planner", '[data-testid="merge-empty"], [data-testid="merge-plan"]', "merge planner"], ["/brand-voice", '[data-testid="voice-form"]', "brand voice"], ["/settings", '[data-testid="alerts-form"]', "alert settings"], ["/guide", '[data-testid="help-link"]', "help link"], ["/monitor", '[data-testid="monitor-panel"]', "site monitor"], ["/migration", '[data-testid="migration-tool"]', "migration assistant"], ["/content-check", '[data-testid="content-checker"]', "content checker"], ["/opportunities", '[data-testid="opportunities"]', "opportunities"], ["/competitor-watch", '[data-testid="competitor-watch"]', "competitor watch"], ["/board", '[data-testid="board"]', "actions board"], ["/integrations", '[data-testid="integrations"]', "integrations"], ["/referral", '[data-testid="referral"]', "referral"]]) {
       current = `${tag} ${what}`; events.length = 0;
       try {
         await page.goto(`/${locale}${path}`, { waitUntil: "domcontentloaded", timeout: 30_000 });

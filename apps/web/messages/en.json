@@ -13,6 +13,7 @@
     "apiUnavailable": "The API is unavailable. Try again shortly."
   },
   "overview": {
+    "summaryUnavailable": "Project summary is unavailable right now. Other sections are shown below; try again shortly.",
     "title": "Overview",
     "body": "Create your first project to see its overview.",
     "search": "Search (GSC, last 28 days)",
