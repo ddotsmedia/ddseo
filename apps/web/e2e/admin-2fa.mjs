@@ -1,6 +1,7 @@
 // Admin 2FA journey against a locally running app (never production), admin host simulated with the loopback sub-domain admin.localhost (Host really is ADMIN_HOST):
 //   fresh admin without 2FA -> /admin redirects to Settings -> QR + setup key shown -> enrol (TOTP from the key via otplib) -> backup codes -> /admin opens
 //   sign out -> sign in requires the code -> /admin opens. A non-admin email is refused on the admin host. 375 px width.
+// Re-runs need a FRESH ADMIN_EMAIL each time (an enrolled admin signs in with a code); use free ports (a stray local server on the same port answers 404).
 // Local use (API and web started with ADMIN_HOST=admin.localhost, RESEND_API_KEY empty, ADMIN_REQUIRE_2FA unset, ADMIN_EMAILS containing ADMIN_EMAIL):
 //   (the API's WEB_ORIGINS must include BASE; API_URL + WEB_URL start the local nginx stand-in on BASE's port). BASE=http://admin.localhost:3120 API_URL=http://127.0.0.1:3101 WEB_URL=http://127.0.0.1:3110 ADMIN_HOST=admin.localhost ADMIN_EMAIL=e2e-admin@ddseo.local node apps/web/e2e/admin-2fa.mjs
 import { chromium } from "playwright";
@@ -16,7 +17,7 @@ const failures = [];
 // Local stand-in for nginx on the admin host: /api/* goes straight to the API with X-Forwarded-Host, the rest to the web app (as in infra/nginx/ddotsseo.com.conf).
 if (process.env.API_URL && process.env.WEB_URL) {
   const api = new URL(process.env.API_URL), web = new URL(process.env.WEB_URL);
-  http.createServer((req, res) => { const t = req.url.startsWith("/api/") ? api : web; const up = http.request({ host: t.hostname, port: t.port, path: req.url, method: req.method, headers: { ...req.headers, host: req.headers.host, "x-forwarded-host": req.headers.host.replace(/:[0-9]+$/, "") } }, (r) => { res.writeHead(r.statusCode, r.headers); r.pipe(res); }); up.on("error", () => { res.writeHead(502); res.end(); }); req.pipe(up); }).listen(Number(new URL(BASE).port));
+  http.createServer((req, res) => { const t = req.url.startsWith("/api/") ? api : web; const up = http.request({ host: t.hostname, port: t.port, path: req.url, method: req.method, headers: { ...req.headers, host: req.headers.host, "x-forwarded-host": req.headers.host } }, (r) => { res.writeHead(r.statusCode, r.headers); r.pipe(res); }); up.on("error", () => { res.writeHead(502); res.end(); }); req.pipe(up); }).listen(Number(new URL(BASE).port));
 }
 const check = (c, m) => { console.log(`${c ? "ok" : "FAIL"} - ${m}`); if (!c) failures.push(m); };
 
@@ -37,6 +38,7 @@ check((await post(ctx, "/api/auth/sign-in/email", { email: stranger, password: P
 // admin signs up (allowed) then must enrol
 const a1 = await post(ctx, "/api/auth/sign-up/email", { email: EMAIL, password: PW, name: "Admin" });
 const a2 = a1.ok() ? a1 : await post(ctx, "/api/auth/sign-in/email", { email: EMAIL, password: PW });   // re-runs: the account already exists
+if (a2.ok() && (await a2.json()).twoFactorRedirect) { console.error("FAIL - this admin is already enrolled from an earlier run: use a fresh ADMIN_EMAIL (listed in the API ADMIN_EMAILS)"); process.exit(1); }
 check(a2.ok(), `admin signed in on the admin host (${a2.status()})`);
 await page.goto("/admin");
 await page.waitForURL(/\/dashboard\/settings/, { timeout: 30_000 }).catch(() => {});
