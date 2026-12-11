@@ -1,5 +1,7 @@
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import { apiGet, resolveCtx } from "@/lib/api";
+import { EmptyNext } from "@/components/empty-next";
+import { appPath } from "@/lib/paths";
 import { PageSub } from "@/components/page-sub";
 import { lp } from "@/lib/paths";
 
@@ -10,6 +12,7 @@ export default async function Reports({ params }: { params: Promise<{ locale: st
   setRequestLocale(locale);
   const t = await getTranslations("reportsUi");
   const ct = await getTranslations("common");
+  const en = await getTranslations("emptyNext");
   const { org, project } = await resolveCtx();
   if (!org || !project) return <p className="text-[var(--muted)]">{ct("empty")}</p>;
   const res = await apiGet<Run[]>(`/api/projects/${project}/crawl-runs`, org);
@@ -19,7 +22,7 @@ export default async function Reports({ params }: { params: Promise<{ locale: st
       <h1 className="text-2xl font-semibold">{t("title")}</h1><PageSub k="reports" />
       <p className="mt-1 text-sm text-[var(--muted)]">{t("body")}</p>
       <p className="mt-2"><a className="text-sm text-[var(--accent)]" href={`${lp(locale)}/dashboard/reports/monthly`}>{locale === "ar" ? "التقرير الشهري (خمسة محاور)" : "Monthly five-pillar report"}</a></p>
-      {runs.length === 0 ? <p className="card mt-4 text-[var(--muted)]">{t("none")}</p> : (
+      {runs.length === 0 ? <EmptyNext title={en("reportsTitle")} body={en("reportsBody")} cta={en("reportsCta")} href={appPath(locale, "/reports/monthly")} /> : (
         <ul className="mt-4 grid gap-2">
           {runs.map((r) => (
             <li key={r.id} className="card flex flex-wrap items-center justify-between gap-3">

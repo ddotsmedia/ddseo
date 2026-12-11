@@ -14,6 +14,7 @@ import { ModeToggle } from "./mode-toggle";
 import { CommandPalette, PaletteButton } from "./command-palette";
 import { Toaster } from "./toast";
 import { PwaRegister, TableCsv } from "./p2-misc";
+import { BottomNav } from "./bottom-nav";
 import { Tour } from "./tour";
 import { Breadcrumbs } from "./breadcrumbs";
 import { ModuleHint, type Hint } from "./module-hint";
@@ -47,7 +48,7 @@ export async function Shell({ locale, children }: { locale: string; children: Re
   const nav = <SideNav groups={groups} locale={locale} />;
   const tabs = tabGroups(locale);
   const seen = new Set<string>();
-  const palettePages = [...groups.flatMap((g) => g.items.filter((i) => !i.external)), ...tabs.flatMap((g) => g.tabs.map((x) => ({ href: L(x.href), label: x.label }))), { href: L("/guide"), label: t("easy.guideTitle") }]
+  const palettePages = [...groups.flatMap((g) => g.items.filter((i) => !i.external)), ...tabs.flatMap((g) => g.tabs.map((x) => ({ href: L(x.href), label: x.label }))), { href: L("/guide"), label: t("easy.guideTitle") }, { href: L("/fixes"), label: x("Speed and duplicate fixes", "إصلاحات السرعة والتكرار") }, { href: L("/search-console-reports"), label: x("Search Console reports", "تقارير Search Console") }, { href: L("/licence"), label: x("Licence", "الترخيص") }, { href: L("/redirects"), label: x("Redirects", "التحويلات") }]
     .filter((p) => (seen.has(p.href) ? false : (seen.add(p.href), true))).map((p) => ({ href: p.href, label: p.label }));
   // Breadcrumb labels: every sidebar page and module tab, keyed by path (no locale).
   const crumbLabels: Record<string, string> = {};
@@ -83,8 +84,9 @@ export async function Shell({ locale, children }: { locale: string; children: Re
             <UserMenu locale={locale} label={t("shell.user")} signOut={t("shell.signOut")} />
           </div>
         </header>
-        <main className="w-full min-w-0 max-w-[1280px] px-4 py-6 md:px-6"><Breadcrumbs locale={locale} labels={crumbLabels} home={t("nav.overview")} /><ModuleTabs groups={tabs} locale={locale} hidden={mode === "simple"} /><ModuleHint hints={hints} locale={locale} close={t("hints.close")} />{children}</main>
+        <main className="app-main-pad w-full min-w-0 max-w-[1280px] px-4 py-6 md:px-6"><Breadcrumbs locale={locale} labels={crumbLabels} home={t("nav.overview")} /><ModuleTabs groups={tabs} locale={locale} hidden={mode === "simple"} /><ModuleHint hints={hints} locale={locale} close={t("hints.close")} />{children}</main>
         <CommandPalette locale={locale} pages={palettePages} projects={projects?.ok ? projects.data.map((p) => ({ id: p.id, name: p.name })) : []} org={org} project={project} />
+        <BottomNav locale={locale} label={x("Main", "رئيسي")} searchLabel={t("easy.searchButton")} items={[{ href: "/", label: x("Today", "اليوم") }, { href: "/site-health", label: x("Health", "الصحة") }, { href: "/actions", label: x("Actions", "الإجراءات") }, { href: "/reports", label: t("shell.reports") }]} />
         <Tour locale={locale} />
         <Toaster />
         <TableCsv locale={locale} />

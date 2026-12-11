@@ -1,5 +1,7 @@
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import { apiGet, resolveCtx } from "@/lib/api";
+import { EmptyNext } from "@/components/empty-next";
+import { appPath } from "@/lib/paths";
 import { AddKeywords, CheckRanks } from "./keyword-forms";
 import { PageSub } from "@/components/page-sub";
 
@@ -25,6 +27,7 @@ export default async function Keywords({ params }: { params: Promise<{ locale: s
   setRequestLocale(locale);
   const t = await getTranslations("keywordsUi");
   const ct = await getTranslations("common");
+  const en = await getTranslations("emptyNext");
   const { org, project } = await resolveCtx();
   if (!org || !project) return <p className="text-[var(--muted)]">{ct("empty")}</p>;
   const [kw, ins] = await Promise.all([apiGet<Row[]>(`/api/projects/${project}/keyword-sets`, org), apiGet<Insights>(`/api/projects/${project}/search-insights`, org)]);
@@ -40,7 +43,7 @@ export default async function Keywords({ params }: { params: Promise<{ locale: s
         <CheckRanks org={org} project={project} />
       </div>
 
-      {kw.data.length === 0 ? <p className="card text-[var(--muted)]">{t("empty")}</p> : (
+      {kw.data.length === 0 ? <EmptyNext title={en("keywordsTitle")} body={en("keywordsBody")} cta={en("keywordsCta")} href={appPath(locale, "/keyword-lists")} /> : (
         <div className="card overflow-x-auto p-0">
           <table className="w-full text-start text-sm">
             <thead><tr className="border-b border-[var(--border)] text-[var(--muted)]"><th className="p-3 text-start">{t("keyword")}</th><th className="p-3 text-start">{t("set")}</th><th className="p-3 text-start">{t("rank")}</th><th className="p-3 text-start">{t("page")}</th></tr></thead>

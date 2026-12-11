@@ -112,4 +112,20 @@ a:focus-visible, button:focus-visible, summary:focus-visible, select:focus-visib
 .guide-code { position: relative; direction: ltr; text-align: left; background: var(--ink); color: #e2e8f0; border-radius: 12px; padding: .8rem 1rem; font-size: .8rem; white-space: pre-wrap; overflow-x: auto; }
 .progress-bar { height: 10px; border-radius: 999px; background: #e2e8f0; overflow: hidden; }
 .progress-bar > span { display: block; height: 100%; background: var(--primary); }
+/* Mobile bottom nav (phones only): five key items, safe-area padding; pages keep clear space below it. */
+.bottom-nav { position: fixed; inset-inline: 0; bottom: 0; z-index: 35; display: grid; grid-template-columns: repeat(5, 1fr); background: var(--surface); border-top: 1px solid var(--border); padding-bottom: env(safe-area-inset-bottom); }
+.bottom-nav a, .bottom-nav button { display: grid; place-items: center; gap: .1rem; min-height: 56px; padding: .35rem .15rem; font-size: .7rem; font-weight: 600; color: var(--muted); text-align: center; }
+.bottom-nav a[aria-current="page"] { color: var(--accent); }
+.app-main-pad { padding-bottom: calc(5rem + env(safe-area-inset-bottom)); }
+@media (min-width: 768px) { .bottom-nav { display: none; } .app-main-pad { padding-bottom: 0; } }
+
+/* Print / Save as PDF: reports, fix lists and audit pages print on paper, in colour, without app chrome. */
+@media print {
+  @page { margin: 14mm; }
+  .app-sidebar, .app-topbar, .no-print, .bottom-nav, .palette-backdrop, .toaster, .tour-card, .tabs, .info-tip, details > summary { display: none !important; }
+  html, body { background: #fff !important; color: #000 !important; }
+  .card, .hero { break-inside: avoid; box-shadow: none; border-color: #9ca3af; }
+  main { max-width: none !important; padding: 0 !important; }
+  a[href]::after { content: none !important; }
+}
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }

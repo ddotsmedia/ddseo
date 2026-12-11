@@ -1,6 +1,8 @@
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import Link from "next/link";
 import { apiGet, resolveCtx } from "@/lib/api";
+import { EmptyNext } from "@/components/empty-next";
+import { appPath } from "@/lib/paths";
 import { SeverityChip } from "@/components/chips";
 import { PageSub } from "@/components/page-sub";
 import { lp } from "@/lib/paths";
@@ -16,6 +18,7 @@ export default async function SiteHealth({ params, searchParams }: { params: Pro
   const t = await getTranslations("siteHealth");
   const h = await getTranslations("health");
   const ct = await getTranslations("common");
+  const en = await getTranslations("emptyNext");
   const { org, project } = await resolveCtx();
   if (!org || !project) return <p className="text-[var(--muted)]">{ct("empty")}</p>;
   const res = await apiGet<Finding[]>(`/api/projects/${project}/findings`, org);
@@ -48,7 +51,7 @@ export default async function SiteHealth({ params, searchParams }: { params: Pro
         <button className="btn">{h("filter")}</button>
       </form>
       {slice.length === 0 ? (
-        <p className="card mt-4 text-[var(--muted)]">{all.length === 0 ? ct("empty") : h("noMatches")}</p>
+        all.length === 0 ? <EmptyNext title={en("siteTitle")} body={en("siteBody")} cta={en("siteCta")} href={appPath(locale, "/")} /> : <p className="card mt-4 text-[var(--muted)]">{h("noMatches")}</p>
       ) : (
         <div className="card mt-4 overflow-x-auto p-0">
           <table className="w-full text-start text-sm">

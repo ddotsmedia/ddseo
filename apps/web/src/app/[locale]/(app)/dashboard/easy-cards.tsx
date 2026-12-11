@@ -19,7 +19,7 @@ export async function DoNextCard({ locale, items, hasCrawl }: { locale: string; 
             <li key={i.findingId} className="grid gap-1 border-b border-[var(--border)] pb-3 last:border-0 last:pb-0">
               <div className="flex flex-wrap items-center gap-2"><span className="font-semibold">{n + 1}.</span><SeverityChip severity={i.severity} /><span className="chip chip-neutral">{i.effortLabel}</span><span className="text-xs text-[var(--muted)]">{t("pagesN", { n: i.affected })}</span></div>
               <p className="text-sm">{i.headline}</p>
-              <Link href={`${lp(locale)}/dashboard/findings/${i.findingId}`} className="text-sm font-medium text-[var(--accent)]">{t("doNextOpen")}</Link>
+              <Link href={`${lp(locale)}/dashboard/findings/${i.findingId}`} className="btn w-fit text-sm" data-testid="fix-this">{t("fixThis")}</Link>
             </li>
           ))}
         </ol>

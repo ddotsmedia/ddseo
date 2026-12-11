@@ -4,11 +4,14 @@ import { apiGet, resolveCtx } from "@/lib/api";
 import { getMode } from "@/lib/mode";
 import { SeverityChip } from "@/components/chips";
 import { CopyButton } from "@/components/copy-button";
+import { InfoTip } from "@/components/info-tip";
+import { PrintButton } from "@/components/print-button";
 import { CreateAction } from "./create-action";
 import { RecheckButton } from "./recheck-button";
 import { lp } from "@/lib/paths";
 
 type Finding = {
+  verification?: { checkedAt: string; before: number | null; after: number | null } | null;
   id: string; project_id: string; rule_id: string; severity: string; state: string; template_key: string; affected_count: number;
   detection_confidence?: string | number; evidence?: { title?: string; recommendation?: string } & Record<string, unknown>;
   urls: { url: string; detail?: unknown }[];
@@ -43,7 +46,7 @@ export default async function FindingDetail({ params }: { params: Promise<{ loca
           <div className="card"><h2 className="font-medium">{e("guideWhat")}</h2><p className="mt-1 text-sm">{g.what}</p></div>
           <div className="card"><h2 className="font-medium">{e("guideWhy")}</h2><p className="mt-1 text-sm">{g.why}</p></div>
           <div className="card">
-            <h2 className="font-medium">{e("guideHow")}</h2>
+            <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="font-medium">{e("guideHow")}</h2><CopyButton label={e("copyAll")} text={g.steps.map((s, i) => `${i + 1}. ${s}`).join("\n")} /></div>
             <ol className="mt-2 list-decimal ps-5 text-sm leading-relaxed">{g.steps.map((s) => <li key={s}>{s}</li>)}</ol>
             {g.generic && <p className="mt-2 text-xs text-[var(--muted)]">{e("guideGeneric")}</p>}
             {g.snippet && (
@@ -61,9 +64,22 @@ export default async function FindingDetail({ params }: { params: Promise<{ loca
           </div>
         </div>
       ) : f.evidence?.recommendation && <p className="card text-sm">{String(f.evidence.recommendation)}</p>}
+      <div className="card" data-testid="before-after">
+        <h2 className="font-medium">{e("beforeAfter")}<InfoTip text={e("tipBeforeAfter")} label={e("helpMetric")} /></h2>
+        {f.verification ? (
+          <>
+            <div className="mt-3 grid grid-cols-2 gap-3 text-center">
+              <div><div className="text-xs text-[var(--muted)]">{e("beforeLabel")}</div><div className="text-2xl font-semibold">{f.verification.before ?? e("unknownValue")}</div></div>
+              <div><div className="text-xs text-[var(--muted)]">{e("afterLabel")}</div><div className="text-2xl font-semibold">{f.verification.after ?? e("unknownValue")}</div></div>
+            </div>
+            <p className="mt-2 text-xs text-[var(--muted)]">{e("verifiedOn", { date: new Date(f.verification.checkedAt).toLocaleDateString(locale) })}</p>
+          </>
+        ) : <p className="mt-2 text-sm text-[var(--muted)]">{e("beforeAfterNone")}</p>}
+      </div>
       <div className="flex flex-wrap items-start gap-3">
         <RecheckButton org={org} findingId={f.id} pageLocal={g?.pageLocal ?? false} disabled={closed} />
         <CreateAction org={org} project={f.project_id} findingId={f.id} title={String(title)} label={`+ ${ct("createAction")}`} />
+        <PrintButton label={e("printPdf")} />
       </div>
       {expert && (
         <dl className="grid grid-cols-[max-content_1fr] gap-x-6 gap-y-2 text-sm">

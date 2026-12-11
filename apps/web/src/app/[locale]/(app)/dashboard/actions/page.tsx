@@ -1,5 +1,7 @@
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import { apiGet, resolveCtx } from "@/lib/api";
+import { EmptyNext } from "@/components/empty-next";
+import { appPath } from "@/lib/paths";
 import { RefreshQueue } from "./refresh-queue";
 import { ActionRow, type ActionItem } from "./action-row";
 import { PageSub } from "@/components/page-sub";
@@ -10,6 +12,7 @@ export default async function Actions({ params }: { params: Promise<{ locale: st
   const t = await getTranslations("actions");
   const u = await getTranslations("actionsUi");
   const ct = await getTranslations("common");
+  const en = await getTranslations("emptyNext");
   const { org, project } = await resolveCtx();
   if (!org || !project) return <p className="text-[var(--muted)]">{ct("empty")}</p>;
   const res = await apiGet<ActionItem[]>(`/api/projects/${project}/actions`, org);
@@ -17,7 +20,7 @@ export default async function Actions({ params }: { params: Promise<{ locale: st
   return (
     <section>
       <h1 className="text-2xl font-semibold">{t("title")}</h1><PageSub k="actions" />
-      {res.data.length === 0 ? <p className="card mt-4 text-[var(--muted)]">{u("empty")}</p> : (
+      {res.data.length === 0 ? <EmptyNext title={en("actionsTitle")} body={en("actionsBody")} cta={en("actionsCta")} href={appPath(locale, "/site-health")} /> : (
         <div className="card mt-4 overflow-x-auto p-0">
           <table className="w-full text-start text-sm">
             <thead><tr className="border-b border-[var(--border)] text-[var(--muted)]">
