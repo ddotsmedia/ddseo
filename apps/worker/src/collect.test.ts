@@ -4,7 +4,7 @@ import { randomUUID } from "node:crypto";
 import { createOrganisation, withTenant } from "@ddseo/db";
 import { openTokens, sealTokens, type GoogleTokens } from "@ddseo/providers";
 import { createProject } from "./repo.js";
-import { collectGoogle } from "./collect.js";
+import { collectGoogle, gscExtraObservations } from "./collect.js";
 
 const ready = process.env.DATABASE_URL;
 const d = ready ? describe : describe.skip;
@@ -39,6 +39,7 @@ d("Google collectors: GSC + GA4 as connected observations", () => {
       const body = JSON.parse(String(init?.body));
       const dims = body.dimensions as string[];
       const spanDays = (new Date(body.endDate).getTime() - new Date(body.startDate).getTime()) / 86_400_000;
+      if (body.type === "discover") return new Response(JSON.stringify({}), { status: 200 });   // C7b: no Discover data in this fixture
       if (spanDays > 40) return new Response(JSON.stringify(baseRows), { status: 200 });   // 3m / 6m baseline windows
       if (dims.includes("query")) return new Response(JSON.stringify(qpRows), { status: 200 });
       return new Response(JSON.stringify(dims[0] === "date" ? gscRows : pageRows), { status: 200 });
@@ -48,6 +49,7 @@ d("Google collectors: GSC + GA4 as connected observations", () => {
       if (inspectStatus !== 200) return new Response("{}", { status: inspectStatus });
       return new Response(JSON.stringify({ inspectionResult: { indexStatusResult: { verdict: "NEUTRAL", coverageState: "Crawled - currently not indexed", robotsTxtState: "ALLOWED" } } }), { status: 200 });
     }
+    if (u.includes("/sitemaps")) return new Response(JSON.stringify({}), { status: 200 });   // C7b: no sitemaps in this fixture
     if (u.includes(":runReport")) {
       if (ga4Status !== 200) return new Response("{}", { status: ga4Status });
       if (ga4Empty) return new Response(JSON.stringify({ metricHeaders: [{ name: "sessions" }] }), { status: 200 });
@@ -84,9 +86,9 @@ d("Google collectors: GSC + GA4 as connected observations", () => {
   it("stores GSC day and page rows and GA4 day rows as connected observations with real values", async () => {
     const id = await mkConnector(orgId, projectId);
     const r = await collectGoogle(orgId, id, deps());
-    expect(r).toMatchObject({ status: "ok", observations: 6 });   // 2 GSC days + 1 GSC page + 1 GA4 day + 2 GA4 sources
+    expect(r).toMatchObject({ status: "ok", observations: 8 });   // 2 GSC days + 1 GSC page + 1 GA4 day + 2 GA4 sources + Discover no_data + sitemaps no_data
 
-    const gsc = (await obs(orgId, projectId, "gsc")).filter((o) => o.subject_id.startsWith("sc-domain:") || o.subject_type === "url");
+    const gsc = (await obs(orgId, projectId, "gsc")).filter((o) => (o.subject_id.startsWith("sc-domain:") || o.subject_type === "url") && !["gsc_discover_day", "gsc_sitemap"].includes(o.subject_type));
     expect(gsc.every((o) => o.info_class === "connected" && o.method === "connector_api" && o.status === "ok")).toBe(true);
     const days = gsc.filter((o) => o.subject_type === "gsc_site_day").map((o) => o.value.clicks).sort();
     expect(days).toEqual([10, 12]);
@@ -230,4 +232,30 @@ d("Google collectors: GSC + GA4 as connected observations", () => {
     qpRows = {}; baseRows = {};
   });
 
+});
+
+describe("GSC Discover and sitemaps (C7b, no database)", () => {
+  const base = { method: "connector_api", sourceVersion: "webmasters-v3", source: "gsc", infoClass: "connected", projectId: "p" };
+  const fetchFor = (routes: Record<string, () => Response>) => (async (u: string) => {
+    for (const k of Object.keys(routes)) if (String(u).includes(k)) return routes[k]!();
+    return new Response("{}", { status: 404 });
+  }) as unknown as typeof fetch;
+  it("discover rows are connected observations; sitemap counts sum per type; none is no_data, a refusal is failed (never zero)", async () => {
+    const f = fetchFor({
+      "searchAnalytics/query": () => new Response(JSON.stringify({ rows: [{ keys: ["2026-12-01"], clicks: 4, impressions: 90, ctr: 0.044, position: 7.1 }] })),
+      "sitemaps": () => new Response(JSON.stringify({ sitemap: [{ path: "https://x.test/sitemap.xml", errors: "0", warnings: "1", contents: [{ type: "web", submitted: "10", indexed: "8" }, { type: "web", submitted: "5" }] }] })),
+    });
+    const out = await gscExtraObservations("t", "https://x.test/", "p", "2026-11-01", "2026-11-28", f);
+    const d = out.find((o) => o.subjectType === "gsc_discover_day" && o.status === "ok");
+    expect(d?.value).toEqual({ clicks: 4, impressions: 90, ctr: 0.044, position: 7.1 });
+    expect(d).toMatchObject(base);
+    const s = out.find((o) => o.subjectType === "gsc_sitemap" && o.status === "ok");
+    expect(s?.value).toMatchObject({ submitted: 15, indexed: 8, errors: 0, warnings: 1 });
+    const refused = await gscExtraObservations("t", "https://x.test/", "p", "2026-11-01", "2026-11-28", (async () => new Response("{}")) as unknown as typeof fetch);
+    expect(refused.filter((o) => o.status === "no_data").length).toBe(2);
+    expect(refused.every((o) => o.value === null)).toBe(true);
+    const failed = await gscExtraObservations("t", "https://x.test/", "p", "2026-11-01", "2026-11-28", (async () => new Response("{}", { status: 500 })) as unknown as typeof fetch);
+    expect(failed.filter((o) => o.status === "failed").length).toBe(2);
+    expect(failed.every((o) => o.value === null)).toBe(true);
+  });
 });

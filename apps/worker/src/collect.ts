@@ -1,6 +1,6 @@
 import { withTenant, type Db } from "@ddseo/db";
 import {
-  GoogleApiError, GoogleAuthError, ga4RunReport, urlInspect, gscSearchAnalytics, openTokens, refreshTokens, sealTokens,
+  GoogleApiError, GoogleAuthError, ga4RunReport, urlInspect, gscSearchAnalytics, gscSitemaps, openTokens, refreshTokens, sealTokens,
   type FetchFn, type GoogleConfig,
 } from "@ddseo/providers";
 import { ObservationInput, AI_REFERRAL_RULE, classifyAiReferral, type ObservationStatus } from "@ddseo/shared";
@@ -141,7 +141,7 @@ export async function inspectPriorityPages(site: string, urls: string[], token: 
   for (const url of urls.slice(0, cap)) {
     try {
       const r = await urlInspect(token, site, url, fetchFn);
-      rows.push({ ...base, subjectId: url, status: r ? "ok" : "no_data", value: r ? { verdict: r.verdict ?? null, coverage_state: r.coverageState ?? null, indexing_state: r.indexingState ?? null, robots_txt_state: r.robotsTxtState ?? null, page_fetch_state: r.pageFetchState ?? null, last_crawl_time: r.lastCrawlTime ?? null, google_canonical: r.googleCanonical ?? null, user_canonical: r.userCanonical ?? null } : null });
+      rows.push({ ...base, subjectId: url, status: r ? "ok" : "no_data", value: r ? { verdict: r.verdict ?? null, coverage_state: r.coverageState ?? null, indexing_state: r.indexingState ?? null, robots_txt_state: r.robotsTxtState ?? null, page_fetch_state: r.pageFetchState ?? null, last_crawl_time: r.lastCrawlTime ?? null, google_canonical: r.googleCanonical ?? null, user_canonical: r.userCanonical ?? null, rich_results: r.richResults?.detectedItems ?? [] } : null });
     } catch (e) {
       if (e instanceof GoogleApiError && e.status === 429) break;   // quota: stop, do not record this URL
       if (e instanceof GoogleApiError) rows.push({ ...base, subjectId: url, status: "failed", value: null });
@@ -149,6 +149,37 @@ export async function inspectPriorityPages(site: string, urls: string[], token: 
     }
   }
   return rows;
+}
+
+/** Discover performance by day and submitted sitemaps (C7b). Empty = no_data (never zero); a failed call is recorded as failed. */
+export async function gscExtraObservations(token: string, site: string, projectId: string, start: string, end: string, fetchFn: FetchFn): Promise<NewObs[]> {
+  const base = { projectId, infoClass: "connected" as const, source: "gsc", method: "connector_api" as const, sourceVersion: "webmasters-v3" };
+  const at = new Date(`${end}T00:00:00Z`);
+  const out: NewObs[] = [];
+  try {
+    const rows = await gscSearchAnalytics(token, site, { startDate: start, endDate: end, dimensions: ["date"], type: "discover" }, fetchFn);
+    if (rows.length === 0) out.push({ ...base, subjectType: "gsc_discover_day", subjectId: site, observedAt: at, status: "no_data", value: null });
+    for (const r of rows) out.push({ ...base, subjectType: "gsc_discover_day", subjectId: site, observedAt: new Date(`${r.keys[0]}T00:00:00Z`), status: "ok", value: { clicks: r.clicks, impressions: r.impressions, ctr: r.ctr, position: r.position } });
+  } catch (e) {
+    if (!(e instanceof GoogleApiError)) throw e;
+    out.push({ ...base, subjectType: "gsc_discover_day", subjectId: site, observedAt: at, status: "failed", value: null });
+  }
+  try {
+    const sm = await gscSitemaps(token, site, fetchFn);
+    if (sm.length === 0) out.push({ ...base, subjectType: "gsc_sitemap", subjectId: site, observedAt: at, status: "no_data", value: null });
+    const num = (v?: string) => (v === undefined || v === "" ? null : Number(v));
+    for (const x of sm) {
+      const c = x.contents ?? [];
+      const sub = c.map((k) => num(k.submitted)).filter((n): n is number => n !== null), idx = c.map((k) => num(k.indexed)).filter((n): n is number => n !== null);
+      out.push({ ...base, subjectType: "gsc_sitemap", subjectId: x.path, observedAt: at, status: "ok", value: {
+        submitted: sub.length ? sub.reduce((a, b) => a + b, 0) : null, indexed: idx.length ? idx.reduce((a, b) => a + b, 0) : null,
+        last_downloaded: x.lastDownloaded ?? null, last_submitted: x.lastSubmitted ?? null, errors: num(x.errors), warnings: num(x.warnings), pending: !!x.isPending, index_file: !!x.isSitemapsIndex } });
+    }
+  } catch (e) {
+    if (!(e instanceof GoogleApiError)) throw e;
+    out.push({ ...base, subjectType: "gsc_sitemap", subjectId: site, observedAt: at, status: "failed", value: null });
+  }
+  return out;
 }
 
 /** Collects GSC and GA4 data for every property selected on a Google connector, as `connected` observations. */
@@ -191,6 +222,7 @@ export async function collectGoogle(orgId: string, connectorId: string, deps: Co
         // Query x page (keyword mapping, cannibalisation, zero-click) and 3/6-month page baselines (content decay).
         const byQP = await gscSearchAnalytics(token, p.external_id, { startDate: gscStart, endDate: gscEnd, dimensions: ["query", "page"], rowLimit: 5000 }, fetchFn);
         await record(gscQueryPageObservations(conn.project_id, gscEnd, byQP));
+        await record(await gscExtraObservations(token, p.external_id, conn.project_id, gscStart, gscEnd, fetchFn));
         for (const [label, span] of [["3m", 90], ["6m", 180]] as const) {
           const end = day(addDays(now, -GSC_LAG_DAYS - days)), start = day(addDays(now, -GSC_LAG_DAYS - days - (span - 1)));
           const rows = await gscSearchAnalytics(token, p.external_id, { startDate: start, endDate: end, dimensions: ["page"], rowLimit: 1000 }, fetchFn);

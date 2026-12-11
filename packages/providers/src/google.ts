@@ -88,13 +88,26 @@ async function apiPost<T>(url: string, accessToken: string, body: unknown, fetch
 }
 
 export interface GscRow { keys: string[]; clicks: number; impressions: number; ctr: number; position: number }
-export interface GscQuery { startDate: string; endDate: string; dimensions: ("date" | "page" | "query" | "country" | "device")[]; rowLimit?: number }
+export interface GscQuery { startDate: string; endDate: string; dimensions: ("date" | "page" | "query" | "country" | "device")[]; rowLimit?: number; type?: "web" | "discover" | "googleNews" | "news" | "image" | "video" }
 
 /** Search Analytics. A response without rows means "no data", which callers must not turn into zeros. */
 export async function gscSearchAnalytics(accessToken: string, siteUrl: string, q: GscQuery, fetchFn: FetchFn = fetch): Promise<GscRow[]> {
   const url = `https://www.googleapis.com/webmasters/v3/sites/${encodeURIComponent(siteUrl)}/searchAnalytics/query`;
-  const out = await apiPost<{ rows?: GscRow[] }>(url, accessToken, { ...q, rowLimit: q.rowLimit ?? 1000, dataState: "final" }, fetchFn);
+  const { type, ...rest } = q;
+  const out = await apiPost<{ rows?: GscRow[] }>(url, accessToken, { ...rest, ...(type && type !== "web" ? { type } : {}), rowLimit: q.rowLimit ?? 1000, dataState: "final" }, fetchFn);
   return out.rows ?? [];
+}
+
+export interface GscSitemap { path: string; lastSubmitted?: string; lastDownloaded?: string; isPending?: boolean; isSitemapsIndex?: boolean; errors?: string; warnings?: string; contents?: { type: string; submitted?: string; indexed?: string }[] }
+
+/** Sitemaps submitted for a property (status and submitted/indexed counts). An empty list means none submitted, not zero pages. */
+export async function gscSitemaps(accessToken: string, siteUrl: string, fetchFn: FetchFn = fetch): Promise<GscSitemap[]> {
+  const url = `https://www.googleapis.com/webmasters/v3/sites/${encodeURIComponent(siteUrl)}/sitemaps`;
+  const res = await fetchFn(url, { headers: { authorization: `Bearer ${accessToken}` } });
+  if (res.status === 401) throw new GoogleAuthError("unauthorized", "access token rejected");
+  if (res.status === 403) throw new GoogleAuthError("forbidden", "no access to this property");
+  if (!res.ok) throw new GoogleApiError(res.status, `google api ${res.status}`);
+  return ((await res.json()) as { sitemap?: GscSitemap[] }).sitemap ?? [];
 }
 
 export interface Ga4Report { dimensionHeaders: { name: string }[]; metricHeaders: { name: string }[]; rows?: { dimensionValues: { value: string }[]; metricValues: { value: string }[] }[] }
@@ -119,14 +132,20 @@ export interface UrlInspection {
   lastCrawlTime?: string;
   googleCanonical?: string;
   userCanonical?: string;
+  /** Rich results detected on the page (from richResultsResult, set by urlInspect). */
+  richResults?: RichResultsResult;
 }
+
+export interface RichResultsResult { verdict?: string; detectedItems?: { richResultType?: string; items?: { name?: string; issues?: { issueMessage?: string; severity?: string }[] }[] }[] }
 
 /**
  * URL Inspection: index status and Google's stated reason for one URL in a verified property.
  * Returns null when Google reports no inspection result. Quota errors surface as GoogleApiError(429).
  */
 export async function urlInspect(accessToken: string, siteUrl: string, inspectionUrl: string, fetchFn: FetchFn = fetch): Promise<UrlInspection | null> {
-  const out = await apiPost<{ inspectionResult?: { indexStatusResult?: UrlInspection } }>(
+  const out = await apiPost<{ inspectionResult?: { indexStatusResult?: UrlInspection; richResultsResult?: RichResultsResult } }>(
     "https://searchconsole.googleapis.com/v1/urlInspection/index:inspect", accessToken, { inspectionUrl, siteUrl }, fetchFn);
-  return out.inspectionResult?.indexStatusResult ?? null;
+  const idx = out.inspectionResult?.indexStatusResult;
+  if (!idx) return null;
+  return { ...idx, richResults: out.inspectionResult?.richResultsResult };
 }
