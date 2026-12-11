@@ -26,28 +26,28 @@ for (const locale of ["en", "ar"]) {
   const rtl = locale === "ar";
 
   // home
-  await page.goto(`/${locale}/welcome`, { waitUntil: "load" });
+  await page.goto(`${locale === "ar" ? "/ar" : ""}${locale === "ar" ? "" : "/"}`, { waitUntil: "load" });
   check((await page.getAttribute("html", "dir")) === (rtl ? "rtl" : "ltr"), `${locale} home`, "text direction");
   check((await page.locator('[data-testid="how-it-works"] li').count()) === 4, `${locale} home`, "How it works has 4 steps");
   check((await page.locator('[data-testid="why-ddseo"] li').count()) === 5, `${locale} home`, "Why DDSEO has 5 reasons");
   check((await page.locator('[data-testid="module-grid"] li').count()) === 10 && (await page.locator('[data-testid^="module-status-"]').count()) === 10, `${locale} home`, "10 modules, each with a Live status");
   check((await page.locator('[data-testid="licence-cta"] a').count()) === 1, `${locale} home`, "licence call to action");
   check((await page.locator('script[type="application/ld+json"]').count()) >= 1, `${locale} home`, "Organization + SoftwareApplication JSON-LD");
-  check(/\/(en|ar)\/welcome$/.test((await page.locator('link[rel="canonical"]').getAttribute("href")) ?? "") && (await page.locator('link[rel="canonical"]').getAttribute("href")).includes(`/${locale}/welcome`), `${locale} home`, "canonical per locale");
+  check(new URL((await page.locator('link[rel="canonical"]').getAttribute("href")) ?? "http://x/").pathname === (locale === "ar" ? "/ar" : "/"), `${locale} home`, "canonical per locale");
   check((await page.locator('link[rel="alternate"][hreflang]').count()) >= 3, `${locale} home`, "hreflang en, ar, x-default");
 
   // module page
-  await page.goto(`/${locale}/product/geo`, { waitUntil: "load" });
+  await page.goto(`${locale === "ar" ? "/ar" : ""}/product/geo`, { waitUntil: "load" });
   check((await page.locator('[data-testid="module-detail"]').count()) === 1 && (await page.locator('[data-testid="sample-badge"]').count()) === 1, `${locale} module`, "measures, source, class, sample finding and a Sample data badge");
   check(/Available now|متاحة الآن/.test(await page.locator('[data-testid="module-availability"]').innerText()), `${locale} module`, "availability text kept");
 
   // tools index + each tool with the API answer mocked
-  await page.goto(`/${locale}/tools`, { waitUntil: "load" });
+  await page.goto(`${locale === "ar" ? "/ar" : ""}/tools`, { waitUntil: "load" });
   check((await page.locator('[data-testid="tools-grid"] li').count()) === 6, `${locale} tools`, "six tools listed");
   const bySlug = { "ai-crawler-checker": "robots", "schema-validator": "schema", "hreflang-checker": "hreflang", "llms-txt-viewer": "llms-txt", "page-speed": "speed" };
   for (const [slug, api] of Object.entries(bySlug)) {
     await page.route(`**/api/public/tools/${api}`, (r) => r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(MOCK[api]) }));
-    await page.goto(`/${locale}/tools/${slug}`, { waitUntil: "load" });
+    await page.goto(`${locale === "ar" ? "/ar" : ""}/tools/${slug}`, { waitUntil: "load" });
     await page.locator(`[data-testid="tool-form-${api}"] input, form input`).first().fill("example.com");
     await page.locator("form button[type=submit]").first().click();
     await page.locator(`[data-testid="tool-result-${api === "llms-txt" ? "llms-txt" : api}"]`).waitFor({ timeout: 8000 }).catch(() => {});
@@ -57,13 +57,13 @@ for (const locale of ["en", "ar"]) {
     await page.unroute(`**/api/public/tools/${api}`);
   }
   // title/meta preview is live and works in Arabic text
-  await page.goto(`/${locale}/tools/title-meta-preview`, { waitUntil: "load" });
+  await page.goto(`${locale === "ar" ? "/ar" : ""}/tools/title-meta-preview`, { waitUntil: "load" });
   await page.locator('[data-testid="meta-title"]').fill("عنوان تجريبي طويل جدا ".repeat(5));
   const g = await page.locator('[data-testid="meta-google-title"]').innerText();
   check(g.endsWith("…") && g.length <= 61, `${locale} meta preview`, "Google title is cut at 60 characters");
   check((await page.locator('[data-testid="meta-title"]').getAttribute("dir")) === "auto", `${locale} meta preview`, "dir=auto for Arabic text");
   // schema paste mode (real API, no outside fetch)
-  await page.goto(`/${locale}/tools/schema-validator`, { waitUntil: "load" });
+  await page.goto(`${locale === "ar" ? "/ar" : ""}/tools/schema-validator`, { waitUntil: "load" });
   await page.getByRole("tab").nth(1).click();
   await page.locator("textarea").fill('{"@context":"https://schema.org","@type":"Organization"}');
   await page.locator("form button[type=submit]").click();
@@ -72,17 +72,17 @@ for (const locale of ["en", "ar"]) {
 
   // static pages
   for (const [path, sel, what] of [["/sample-report", '[data-testid="sample-report"]', "sample report"], ["/agencies", '[data-testid="draft-banner"]', "agencies draft banner"], ["/uae-gcc", '[data-testid="draft-banner"]', "UAE/GCC draft banner"], ["/data-sources", "table", "providers table"], ["/resources", '[data-testid="guide-list"]', "guides list"], ["/resources/arabic-seo-basics", '[data-testid="draft-banner"]', "guide draft banner"], ["/changelog", '[data-testid="changelog"]', "changelog"], ["/faq", '[data-testid="faq-list"]', "FAQ"], ["/status", '[data-testid="status"]', "status"]]) {
-    const resp = await page.goto(`/${locale}${path}`, { waitUntil: "load" });
+    const resp = await page.goto(`${locale === "ar" ? "/ar" : ""}${path}`, { waitUntil: "load" });
     check(resp.status() === 200 && (await page.locator(sel).count()) >= 1, `${locale} ${path}`, what);
     check((await page.getAttribute("html", "dir")) === (rtl ? "rtl" : "ltr"), `${locale} ${path}`, "direction");
   }
-  await page.goto(`/${locale}/sample-report`, { waitUntil: "load" });
+  await page.goto(`${locale === "ar" ? "/ar" : ""}/sample-report`, { waitUntil: "load" });
   check((await page.locator('[data-testid="sample-badge"]').count()) >= 1, `${locale} sample report`, "Sample data badge");
-  await page.goto(`/${locale}/faq`, { waitUntil: "load" });
+  await page.goto(`${locale === "ar" ? "/ar" : ""}/faq`, { waitUntil: "load" });
   check(/FAQPage/.test(await page.locator('script[type="application/ld+json"]').first().innerHTML()), `${locale} faq`, "FAQPage JSON-LD");
 
   // contact form (real API; no mail provider -> stored in the outbox)
-  await page.goto(`/${locale}/contact`, { waitUntil: "load" });
+  await page.goto(`${locale === "ar" ? "/ar" : ""}/contact`, { waitUntil: "load" });
   const f = page.locator('[data-testid="contact-form"]');
   await f.locator("input").nth(0).fill("Sample Tester"); await f.locator("input").nth(1).fill(`t${Date.now()}@example.com`); await f.locator("textarea").fill("Hello, this is a test message.");
   await f.locator("button[type=submit]").click();
@@ -90,7 +90,7 @@ for (const locale of ["en", "ar"]) {
   check((await page.locator('[data-testid="contact-done"]').count()) === 1, `${locale} contact`, "message sent, thank-you shown");
 
   // newsletter double opt-in
-  await page.goto(`/${locale}/resources`, { waitUntil: "load" });
+  await page.goto(`${locale === "ar" ? "/ar" : ""}/resources`, { waitUntil: "load" });
   await page.locator('[data-testid="newsletter-form"] input[type=email]').fill(`n${Date.now()}${locale}@example.com`);
   await page.locator('[data-testid="newsletter-form"] button[type=submit]').click();
   await page.locator('[data-testid="newsletter-sent"]').waitFor({ timeout: 8000 }).catch(() => {});
@@ -106,8 +106,8 @@ for (const locale of ["en", "ar"]) {
   // mobile: no horizontal scroll on the busiest pages
   const m = await browser.newContext({ baseURL: BASE, viewport: { width: 390, height: 800 }, extraHTTPHeaders: { "x-forwarded-for": fakeIp() } });
   const mp = await m.newPage();
-  for (const p of ["/welcome", "/tools", "/tools/title-meta-preview", "/sample-report", "/data-sources", "/faq", "/contact"]) {
-    await mp.goto(`/${locale}${p}`, { waitUntil: "load" });
+  for (const p of ["/", "/tools", "/tools/title-meta-preview", "/sample-report", "/data-sources", "/faq", "/contact"]) {
+    await mp.goto(`${locale === "ar" ? "/ar" : ""}${locale === "ar" && p === "/" ? "" : p}`, { waitUntil: "load" });
     const over = await mp.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     check(over <= 1, `${locale} mobile ${p}`, `no horizontal scroll (${over}px)`);
   }
@@ -118,13 +118,13 @@ for (const locale of ["en", "ar"]) {
 
 // sitemap, robots, social image
 const sm = await (await fetch(`${BASE}/sitemap.xml`)).text();
-check(/\/en\/tools\/page-speed/.test(sm) && /\/ar\/resources\/arabic-seo-basics/.test(sm) && /hreflang="ar"/.test(sm), "sitemap", "lists tools, guides and en/ar alternates");
+check(/\/tools\/page-speed/.test(sm) && !/\/en\//.test(sm) && /\/ar\/resources\/arabic-seo-basics/.test(sm) && /hreflang="ar"/.test(sm), "sitemap", "lists tools, guides and en/ar alternates");
 const rb = await (await fetch(`${BASE}/robots.txt`)).text();
 check(/Sitemap:/.test(rb) && /Disallow: \/api\//.test(rb), "robots", "sitemap line and /api/ disallowed");
 const og = await fetch(`${BASE}/opengraph-image`);
 check(og.status === 200 && /image\/png/.test(og.headers.get("content-type") ?? ""), "og image", "served as PNG");
 // the post-deploy nav smoke account and old pages keep working
-for (const p of ["/en/welcome", "/ar/pricing", "/en/free-ai-check", "/en/methodology"]) check((await fetch(`${BASE}${p}`)).status === 200, "regression", `${p} still 200`);
+for (const p of ["/", "/ar/pricing", "/free-ai-check", "/methodology"]) check((await fetch(`${BASE}${p}`)).status === 200, "regression", `${p} still 200`);
 
 await browser.close();
 console.log(failures.length ? `\n${failures.length} FAILED` : "\nall public-site journeys passed");

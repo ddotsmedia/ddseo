@@ -54,7 +54,7 @@ async function apiTimings(browser) {
     let projects = await timed("/api/projects", "/api/projects", hdr);
     // Seed through the normal API: a project, and one crawl if it has none (not awaited: the checks below must pass with or without a fresh crawl).
     if (projects && projects.length === 0) {
-      const c = await ctx.request.post(`${BASE}/api/projects`, { headers: { ...hdr, origin: BASE }, data: { name: "Smoke", rootUrl: "https://ddotsseo.com/en/welcome" } });
+      const c = await ctx.request.post(`${BASE}/api/projects`, { headers: { ...hdr, origin: BASE }, data: { name: "Smoke", rootUrl: "https://ddotsseo.com/" } });
       rows.push({ check: "seed project", result: c.ok() ? "ok" : "FAIL", detail: String(c.status()) });
       projects = c.ok() ? [await c.json()] : [];
     }
@@ -74,7 +74,7 @@ async function apiTimings(browser) {
     if (!plan || !["free", "growth", "internal"].includes(plan.tier)) fail("plan", `unexpected /api/plan answer: ${JSON.stringify(plan)}`);
   }
   // What the SERVER sees when it renders pages (a page can look empty while the browser-side API works).
-  const d = await timed("server-side view (/en/diag)", "/en/diag");
+  const d = await timed("server-side view (/dashboard/diag)", "/dashboard/diag");
   const bad = d && ["orgs", "projects", "accountStatus"].filter((k) => d[k]?.ok !== true);
   if (!d || bad.length) fail("server-side view", d ? `server render cannot read: ${bad.join(", ")} (${JSON.stringify(d)})` : "no answer");
   await ctx.close();
@@ -84,6 +84,7 @@ async function apiTimings(browser) {
 async function walk(browser, locale, mode) {
   const vp = mode === "mobile" ? { width: 390, height: 800 } : { width: 1280, height: 900 };
   const tag = `${locale}/${mode}`;
+  const P = locale === "ar" ? "/ar" : "", DASH = `${P}/dashboard`;   // clean URLs: en unprefixed, ar under /ar, the app under /dashboard
   const ctx = await signedContext(browser, vp);
   const page = await ctx.newPage();
   let current = "start";
@@ -97,7 +98,7 @@ async function walk(browser, locale, mode) {
     if (mode !== "mobile") return;
     if (!(await page.locator("header details").first().evaluate((d) => d.open))) await page.locator("header details > summary").first().click();
   };
-  await page.goto(`/${locale}`, { waitUntil: "domcontentloaded", timeout: 30_000 });
+  await page.goto(DASH, { waitUntil: "domcontentloaded", timeout: 30_000 });
   await page.locator("main").first().waitFor({ state: "visible", timeout: NAV_TIMEOUT });
   await page.waitForLoadState("networkidle", { timeout: 20_000 }).catch(() => {}); // let React hydrate before touching the menu
   await openMenu();
@@ -119,7 +120,7 @@ async function walk(browser, locale, mode) {
       if (covered) throw new Error("another element covers the link centre");
       await link.click({ timeout: 5000 });
       const hpath = href.split("#")[0];
-      const want = hpath === `/${locale}` ? new RegExp(`^/${locale}/?$`) : new RegExp(hpath.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "/?$");
+      const want = hpath === DASH ? new RegExp(`^${DASH}/?$`) : new RegExp(hpath.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "/?$");
       await page.waitForURL((u) => want.test(u.pathname), { timeout: NAV_TIMEOUT });
       await page.locator("main").first().waitFor({ state: "visible", timeout: NAV_TIMEOUT });
       await page.waitForLoadState("networkidle", { timeout: NAV_TIMEOUT }).catch(() => {});
@@ -132,7 +133,7 @@ async function walk(browser, locale, mode) {
       rows.push({ check: `${tag} ${href}`, result: "FAIL", detail: msg });
       fail(`${tag} ${href}`, msg);
       // a dead link must not hide the rest: reload the app home and carry on
-      await page.goto(`/${locale}`, { waitUntil: "domcontentloaded", timeout: 30_000 }).catch(() => {});
+      await page.goto(DASH, { waitUntil: "domcontentloaded", timeout: 30_000 }).catch(() => {});
       await page.waitForLoadState("networkidle", { timeout: 20_000 }).catch(() => {});
     }
   }
@@ -152,7 +153,7 @@ async function walk(browser, locale, mode) {
   if (mode === "desktop") {
     current = `${tag} easy controls`;
     try {
-      await page.goto(`/${locale}`, { waitUntil: "domcontentloaded", timeout: 30_000 });
+      await page.goto(DASH, { waitUntil: "domcontentloaded", timeout: 30_000 });
       await page.locator('[data-testid="mode-toggle"]').first().waitFor({ state: "visible", timeout: NAV_TIMEOUT });
       await page.waitForLoadState("networkidle", { timeout: NAV_TIMEOUT }).catch(() => {});
       await page.keyboard.press("Control+k");
@@ -167,7 +168,7 @@ async function walk(browser, locale, mode) {
     for (const [path, sel, what] of [["/onboarding", '[data-testid="onboarding"]', "3-question onboarding"], ["/plan", '[data-testid="plan-page"]', "Plan page"], ["", '[data-testid="tool-cards"]', "project tool cards"], ["", '[data-testid="overview-data"]', "Overview shows data (no API-unavailable banner)"], ["/geo/competitors", '[data-testid="competitors"]', "GEO competitors tab"], ["/team", '[data-testid="team-members"]', "team page"], ["/agency", '[data-testid="agency-locked"], [data-testid="agency-clients"]', "agency page"], ["/quick-wins", '[data-testid="quick-wins"], [data-testid="quick-wins-empty"]', "page-2 quick wins"], ["/merge-planner", '[data-testid="merge-empty"], [data-testid="merge-plan"]', "merge planner"], ["/brand-voice", '[data-testid="voice-form"]', "brand voice"], ["/settings", '[data-testid="alerts-form"]', "alert settings"], ["/guide", '[data-testid="help-link"]', "help link"], ["/monitor", '[data-testid="monitor-panel"]', "site monitor"], ["/migration", '[data-testid="migration-tool"]', "migration assistant"], ["/content-check", '[data-testid="content-checker"]', "content checker"], ["/opportunities", '[data-testid="opportunities"]', "opportunities"], ["/competitor-watch", '[data-testid="competitor-watch"]', "competitor watch"], ["/board", '[data-testid="board"]', "actions board"], ["/integrations", '[data-testid="integrations"]', "integrations"], ["/referral", '[data-testid="referral"]', "referral"]]) {
       current = `${tag} ${what}`; events.length = 0;
       try {
-        await page.goto(`/${locale}${path}`, { waitUntil: "domcontentloaded", timeout: 30_000 });
+        await page.goto(`${DASH}${path}`, { waitUntil: "domcontentloaded", timeout: 30_000 });
         await page.locator(sel).first().waitFor({ state: "visible", timeout: NAV_TIMEOUT });
         await page.waitForLoadState("networkidle", { timeout: NAV_TIMEOUT }).catch(() => {});
         if (events.length) throw new Error(events.slice(0, 3).join(" | "));
@@ -177,7 +178,7 @@ async function walk(browser, locale, mode) {
     // public sign-up page and a signed-in visit to /licence (old link) must both work
     current = `${tag} sign-up + old licence link`;
     try {
-      const pub = await ctx.request.get(`${BASE}/${locale}/sign-up`); if (!pub.ok()) throw new Error(`sign-up HTTP ${pub.status()}`);
+      const pub = await ctx.request.get(`${BASE}${P}/sign-up`); if (!pub.ok()) throw new Error(`sign-up HTTP ${pub.status()}`);
       await page.goto(`/${locale}/licence`, { waitUntil: "domcontentloaded", timeout: 30_000 });
       await page.waitForURL((u) => u.pathname.endsWith("/plan"), { timeout: NAV_TIMEOUT });
       rows.push({ check: current, result: "ok", detail: "200 + redirect to /plan" });
@@ -196,8 +197,8 @@ async function walk(browser, locale, mode) {
     rows.push({ check: `${tag} project switcher`, result: "ok", detail: `${n} project(s)` });
     current = `${tag} language toggle`;
     const other = locale === "en" ? "ar" : "en";
-    await page.locator(`header a[href^="/${other}"]`).first().click({ timeout: 5000 });
-    await page.waitForURL((u) => u.pathname.startsWith(`/${other}`), { timeout: NAV_TIMEOUT });
+    await page.locator('header [data-testid="locale-toggle"]').first().click({ timeout: 5000 });
+    await page.waitForURL((u) => (other === "ar" ? u.pathname.startsWith("/ar") : !u.pathname.startsWith("/ar")), { timeout: NAV_TIMEOUT });
     await page.locator("main").first().waitFor({ state: "visible", timeout: NAV_TIMEOUT });
     rows.push({ check: `${tag} language toggle`, result: "ok", detail: `-> ${other}` });
   } catch (e) {
@@ -217,12 +218,12 @@ async function publicPages(browser) {
     const page = await ctx.newPage(); const events = [];
     page.on("pageerror", (e) => events.push(`pageerror: ${String(e).slice(0, 160)}`));
     page.on("response", (r) => { const u = r.url(); if (r.status() >= 400 && u.includes("/_next/")) events.push(`HTTP ${r.status()} ${u.replace(BASE, "").slice(0, 100)}`); });
-    for (const [path, sel, what] of [["/welcome", '[data-testid="instant-check"] input', "home instant check"], ["/welcome", '[data-testid="explainer"]', "SEO/AEO/GEO explainer"], ["/welcome", '[data-testid="plan-card"]', "plan card"], ["/tour", '[data-testid="tour"]', "60-second tour"], ["/pricing", '[data-testid="plan-card"]', "pricing"], ["/request-licence", '[data-testid="licence-request"]', "licence request"], ["/welcome", '[data-testid="how-it-works"]', "home how it works"], ["/tools", '[data-testid="tools-grid"]', "free tools"], ["/tools/title-meta-preview", '[data-testid="tool-result-meta"]', "meta preview tool"], ["/sample-report", '[data-testid="sample-report"]', "sample report"], ["/resources", '[data-testid="guide-list"]', "guides"], ["/faq", '[data-testid="faq-list"]', "FAQ"], ["/contact", '[data-testid="contact-form"]', "contact form"], ["/status", '[data-testid="status"]', "status page"], ["/changelog", '[data-testid="changelog"]', "changelog"], ["/api-docs", '[data-testid="api-docs"]', "API documentation"], ["/demo", '[data-testid="demo-workspace"]', "public demo workspace"], ["/welcome", '[data-testid="cta-demo"]', "home demo link"], ["/welcome", '[data-testid="trust-ticks"]', "home trust ticks"], ["/free-ai-check?site=example.com", '[data-testid="trust-ticks"]', "AI check trust ticks (pre-filled link)"], ...(mode === "mobile" ? [["/welcome", '[data-testid="mobile-bar"]', "sticky mobile bar"]] : [])]) {
+    for (const [path, sel, what] of [["/", '[data-testid="instant-check"] input', "home instant check"], ["/", '[data-testid="explainer"]', "SEO/AEO/GEO explainer"], ["/", '[data-testid="plan-card"]', "plan card"], ["/tour", '[data-testid="tour"]', "60-second tour"], ["/pricing", '[data-testid="plan-card"]', "pricing"], ["/request-licence", '[data-testid="licence-request"]', "licence request"], ["/", '[data-testid="how-it-works"]', "home how it works"], ["/tools", '[data-testid="tools-grid"]', "free tools"], ["/tools/title-meta-preview", '[data-testid="tool-result-meta"]', "meta preview tool"], ["/sample-report", '[data-testid="sample-report"]', "sample report"], ["/resources", '[data-testid="guide-list"]', "guides"], ["/faq", '[data-testid="faq-list"]', "FAQ"], ["/contact", '[data-testid="contact-form"]', "contact form"], ["/status", '[data-testid="status"]', "status page"], ["/changelog", '[data-testid="changelog"]', "changelog"], ["/api-docs", '[data-testid="api-docs"]', "API documentation"], ["/demo", '[data-testid="demo-workspace"]', "public demo workspace"], ["/", '[data-testid="cta-demo"]', "home demo link"], ["/", '[data-testid="trust-ticks"]', "home trust ticks"], ["/free-ai-check?site=example.com", '[data-testid="trust-ticks"]', "AI check trust ticks (pre-filled link)"], ...(mode === "mobile" ? [["/", '[data-testid="mobile-bar"]', "sticky mobile bar"]] : [])]) {
       const where = `${tag} ${what}`; events.length = 0;
       try {
-        await page.goto(`/${locale}${path}`, { waitUntil: "domcontentloaded", timeout: 30_000 });
+        await page.goto(`${locale === "ar" ? "/ar" : ""}${locale === "ar" && path === "/" ? "" : path}`, { waitUntil: "domcontentloaded", timeout: 30_000 });
         await page.locator(sel).first().waitFor({ state: "visible", timeout: NAV_TIMEOUT });
-        if (path === "/welcome" && (await page.getAttribute("html", "dir")) !== (locale === "ar" ? "rtl" : "ltr")) throw new Error("wrong text direction");
+        if (path === "/" && (await page.getAttribute("html", "dir")) !== (locale === "ar" ? "rtl" : "ltr")) throw new Error("wrong text direction");
         await page.waitForLoadState("networkidle", { timeout: NAV_TIMEOUT }).catch(() => {});
         if (events.length) throw new Error(events.slice(0, 3).join(" | "));
         rows.push({ check: where, result: "ok", detail: path });
@@ -241,9 +242,38 @@ async function publicPages(browser) {
   if (!ok) fail("api /api/public/plans", `HTTP ${r.status} in ${ms} ms`);
 }
 
+// 3b) clean URLs: home 200, legacy URLs 301 once to the new URL (no chains), signed-out /dashboard goes to sign-in with next, sitemap/hreflang, admin path 404 on the main host, admin host unchanged
+async function cleanUrls() {
+  const hop = async (path, base = BASE) => { const r = await fetch(`${base}${path}`, { redirect: "manual" }); const loc = r.headers.get("location"); const u = loc ? new URL(loc, base) : null; return { status: r.status, to: u ? u.pathname + u.search : null }; };
+  const check = (name, ok, detail) => { rows.push({ check: `clean urls: ${name}`, result: ok ? "ok" : "FAIL", detail }); if (!ok) fail(`clean urls: ${name}`, detail); };
+  try {
+    for (const p of ["/", "/ar", "/pricing", "/ar/pricing", "/sign-in"]) { const h = await hop(p); check(`${p} serves 200 (no redirect)`, h.status === 200, `HTTP ${h.status}${h.to ? " -> " + h.to : ""}`); }
+    for (const [from, to] of [["/welcome", "/"], ["/en", "/"], ["/en/welcome", "/"], ["/ar/welcome", "/ar"], ["/en/pricing", "/pricing"], ["/en/request-licence", "/request-licence"], ["/en/keywords", "/dashboard/keywords"], ["/keywords", "/dashboard/keywords"], ["/ar/keywords", "/ar/dashboard/keywords"], ["/en/site-health?x=1", "/dashboard/site-health?x=1"]]) {
+      const h = await hop(from); check(`${from} -> 301 ${to}`, h.status === 301 && h.to === to, `HTTP ${h.status} -> ${h.to}`);
+      const t = await hop(to.split("?")[0]); check(`${to.split("?")[0]} is final (no second 301)`, t.status !== 301 && t.status !== 308, `HTTP ${t.status}${t.to ? " -> " + t.to : ""}`);
+    }
+    for (const [p, to] of [["/dashboard", "/sign-in?next="], ["/dashboard/keywords", "/sign-in?next="], ["/ar/dashboard", "/ar/sign-in?next="]]) { const h = await hop(p); check(`signed-out ${p} -> sign-in with next`, h.status >= 300 && h.status < 400 && (h.to ?? "").startsWith(to), `HTTP ${h.status} -> ${h.to}`); }
+    for (const p of ["/en/admin", "/admin", "/ar/admin"]) { const h = await hop(p); check(`${p} is 404 on the main host`, h.status === 404, `HTTP ${h.status}`); }
+    const sm = await (await fetch(`${BASE}/sitemap.xml`)).text(); const locs = [...sm.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => new URL(m[1]).pathname);
+    check("sitemap lists unprefixed en + /ar", locs.includes("/") && locs.includes("/pricing") && locs.includes("/ar") && locs.includes("/ar/pricing") && !locs.some((p) => p === "/en" || p.startsWith("/en/") || p.includes("welcome")), `${locs.length} urls`);
+    check("sitemap has hreflang en/ar/x-default", /hreflang="ar"/.test(sm) && /hreflang="x-default"/.test(sm), "xhtml:link alternates");
+    const html = await (await fetch(`${BASE}/pricing`)).text();
+    check("page canonical + hreflang (en unprefixed, ar under /ar)", /rel="canonical" href="[^"]*\/pricing"/.test(html) && /hreflang="ar" href="[^"]*\/ar\/pricing"/.test(html) && !/\/en\/pricing/.test(html), "/pricing");
+  } catch (e) { check("main-host checks ran", false, String(e.message ?? e).slice(0, 160)); }
+  // admin host: unchanged semantics (root -> admin dashboard, signed-out admin -> its own sign-in); skipped when it cannot be reached
+  const adminBase = process.env.ADMIN_BASE ?? (new URL(BASE).hostname === "ddotsseo.com" ? "https://admin.ddotsseo.com" : null);
+  if (adminBase) {
+    try {
+      const a = await hop("/", adminBase); check("admin host / -> /admin", a.status >= 300 && a.status < 400 && /^(\/ar)?\/admin$/.test(a.to ?? ""), `HTTP ${a.status} -> ${a.to}`);
+      const b = await hop("/admin", adminBase); check("admin host /admin signed out -> /sign-in", b.status >= 300 && b.status < 400 && /\/sign-in$/.test(b.to ?? ""), `HTTP ${b.status} -> ${b.to}`);
+    } catch (e) { rows.push({ check: "clean urls: admin host", result: "skipped", detail: String(e.message ?? e).slice(0, 100) }); }
+  }
+}
+
 const browser = await chromium.launch();
 try {
   await apiTimings(browser);
+  await cleanUrls();
   await publicPages(browser);
   for (const locale of ["en", "ar"]) for (const mode of ["desktop", "mobile"]) if (!process.env.SMOKE_ONLY || process.env.SMOKE_ONLY === `${locale}/${mode}`) await walk(browser, locale, mode);
 } catch (e) {

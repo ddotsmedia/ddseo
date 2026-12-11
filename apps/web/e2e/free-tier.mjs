@@ -29,11 +29,11 @@ for (const locale of ["en", "ar"]) {
   page.on("pageerror", (e) => errors.push(String(e).slice(0, 160)));
 
   // 1) public home offers a free start, no licence wall
-  await page.goto(`/${locale}/welcome`);
+  await page.goto(`${locale === "ar" ? "/ar" : ""}${locale === "ar" ? "" : "/"}`);
   check(await page.locator('[data-testid="cta-start-free"]').count() > 0, `${locale} home`, "has the Start free call to action");
 
   // 2) sign up: no licence key asked; lands on the 3-question onboarding
-  await page.goto(`/${locale}/sign-up`);
+  await page.goto(`${locale === "ar" ? "/ar" : ""}/sign-up`);
   await page.fill('input[name="email"]', email);
   await page.fill('input[name="password"]', PASSWORD);
   await page.click('button[type="submit"]');
@@ -61,11 +61,11 @@ for (const locale of ["en", "ar"]) {
   const second = await ctx.request.post(`${BASE}/api/projects`, { data: { name: "second", rootUrl: "https://second-site.example/" }, headers: { origin: BASE, "x-org-id": org } });
   const body = await second.json().catch(() => ({}));
   check(second.status() === 403 && body.code === "limit_reached" && body.upgrade === true, `${locale} free limit`, `second project refused with an upgrade prompt (HTTP ${second.status()})`);
-  await page.goto(`/${locale}/projects`);
+  await page.goto(`${locale === "ar" ? "/ar" : ""}/dashboard/projects`);
   check(await page.locator("main").first().isVisible(), `${locale} projects`, "projects page still opens on the free plan");
 
   // 5) Plan page: free tier, usage meters, upgrade with a licence key
-  await page.goto(`/${locale}/plan`);
+  await page.goto(`${locale === "ar" ? "/ar" : ""}/dashboard/plan`);
   await page.locator('[data-testid="plan-page"]').waitFor({ state: "visible", timeout: 15_000 });
   check((await page.locator('[data-testid="usage-meters"]').count()) > 0, `${locale} plan`, "usage meters shown");
   const lic = await adminCtx.request.post(`${BASE}/api/admin/licences`, { data: { count: 1, batch: "journey" }, headers: { origin: BASE } });
@@ -81,7 +81,7 @@ for (const locale of ["en", "ar"]) {
   }
 
   // 6) share link: on, expiry shown, read-only for an anonymous visitor, off
-  await page.goto(`/${locale}`);
+  await page.goto(`${locale === "ar" ? "/ar" : ""}/dashboard`);
   await page.locator('[data-testid="share-control"]').waitFor({ state: "visible", timeout: 15_000 });
   await page.locator('[data-testid="share-control"] button').first().click();
   const linkBox = page.locator('[data-testid="share-control"] input[readonly]');

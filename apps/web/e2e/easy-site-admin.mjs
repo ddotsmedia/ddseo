@@ -21,7 +21,7 @@ for (const locale of ["en", "ar"]) {
   const ctx = await browser.newContext({ baseURL: BASE, viewport: { width: 1280, height: 900 } });
   const page = await ctx.newPage(); const errs = [];
   errorsOf(page, errs);
-  await page.goto(`/${locale}/welcome`, { waitUntil: "networkidle" });
+  await page.goto(`${locale === "ar" ? "/ar" : ""}${locale === "ar" ? "" : "/"}`, { waitUntil: "networkidle" });
   const rtl = (await page.getAttribute("html", "dir")) === "rtl";
   check(rtl === (locale === "ar"), `${locale} home`, `direction is ${rtl ? "rtl" : "ltr"}`);
   check((await page.locator('[data-testid="instant-check"] input[name="site"]').count()) === 1, `${locale} home`, "has the one-field instant check in the hero");
@@ -45,40 +45,40 @@ for (const locale of ["en", "ar"]) {
   check(errs.length === 0, `${locale} home`, `no console errors${errs.length ? ": " + errs[0] : ""}`);
 
   // tour: five clicks, sample badge, ends on Start free
-  await page.goto(`/${locale}/tour`, { waitUntil: "networkidle" });
+  await page.goto(`${locale === "ar" ? "/ar" : ""}/tour`, { waitUntil: "networkidle" });
   const first = await page.locator('[data-testid="tour-title"]').innerText();
   for (let i = 0; i < 4; i++) await page.locator("article button.btn:not(.btn-ghost)").click();
   const last = await page.locator('[data-testid="tour-title"]').innerText();
   check(first !== last && (await page.locator('article a[href$="/sign-up"]').count()) === 1, `${locale} tour`, "five steps then Start free");
   // pricing + status pages are public
-  check((await page.goto(`/${locale}/pricing`)).status() === 200, `${locale} pricing`, "public page renders");
+  check((await page.goto(`${locale === "ar" ? "/ar" : ""}/pricing`)).status() === 200, `${locale} pricing`, "public page renders");
   await ctx.close();
 }
 
 // language memory: choose Arabic, then open the bare address
 {
   const ctx = await browser.newContext({ baseURL: BASE }); const page = await ctx.newPage();
-  await page.goto("/en/welcome", { waitUntil: "networkidle" });
+  await page.goto("/", { waitUntil: "networkidle" });
   await page.locator('[data-testid="locale-toggle"]').first().click();
-  await page.waitForURL(/\/ar\/welcome/);
+  await page.waitForURL((u) => u.pathname === "/ar");
   check((await ctx.cookies()).some((c) => c.name === "NEXT_LOCALE" && c.value === "ar"), "language memory", "choosing Arabic is remembered in a cookie");
   await page.goto("/", { waitUntil: "domcontentloaded" });
-  check(/\/ar(\/|$)/.test(new URL(page.url()).pathname), "language memory", `the bare address opens in Arabic (${new URL(page.url()).pathname})`);
+  check(new URL(page.url()).pathname === "/", "language memory", `the bare address stays the English home, no redirect (${new URL(page.url()).pathname})`);
   await ctx.close();
 }
 
 // phone: sticky bar
 {
   const ctx = await browser.newContext({ baseURL: BASE, viewport: { width: 390, height: 800 } }); const page = await ctx.newPage();
-  await page.goto("/en/pricing", { waitUntil: "networkidle" });
+  await page.goto("/pricing", { waitUntil: "networkidle" });
   check(await page.locator('[data-testid="mobile-bar"]').isVisible(), "phone", "sticky bar with Free check is visible");
   await page.locator('[data-testid="mobile-bar"] a').first().click();
-  await page.waitForURL(/\/en\/welcome#instant-check/);
+  await page.waitForURL((u) => u.pathname === "/" && u.hash === "#instant-check");
   check(true, "phone", "Free check goes to the instant check");
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   check(overflow <= 1, "phone", `no sideways scrolling on the home page (${overflow}px)`);
   const desk = await browser.newContext({ baseURL: BASE, viewport: { width: 1280, height: 900 } }); const dp = await desk.newPage();
-  await dp.goto("/en/pricing", { waitUntil: "networkidle" });
+  await dp.goto("/pricing", { waitUntil: "networkidle" });
   check(!(await dp.locator('[data-testid="mobile-bar"]').isVisible()), "desktop", "sticky bar is hidden");
   await desk.close(); await ctx.close();
 }
@@ -97,7 +97,7 @@ await put("whatsapp_number", "+971501234567");
 const lic = { email: `e2e${Date.now().toString(36)}@gmail.com` };
 {
   const ctx = await browser.newContext({ baseURL: BASE }); const page = await ctx.newPage();
-  await page.goto("/en/request-licence", { waitUntil: "networkidle" });
+  await page.goto("/request-licence", { waitUntil: "networkidle" });
   await page.fill('input[name="email"]', lic.email); await page.fill('input[name="site"]', "example.org");
   await page.click('button:has-text("Send confirmation email")');
   await page.waitForSelector("text=Check your email");
@@ -130,7 +130,7 @@ const lic = { email: `e2e${Date.now().toString(36)}@gmail.com` };
   const [e1, e2, e3] = await seed(3);
   const state = async (email) => (await (await adminCtx.request.get(`${BASE}/api/admin/requests`)).json()).find((r) => r.email === email)?.state;
 
-  await page.goto("/en/admin", { waitUntil: "networkidle" });
+  await page.goto("/admin", { waitUntil: "networkidle" });
   check(await page.locator('[data-testid="today-inbox"]').isVisible(), "admin Today", "inbox is the admin home");
   const inbox = await page.locator('[data-testid="today-inbox"]').innerText();
   check(inbox.includes(e1), "admin Today", "pending licence request is listed");
@@ -183,26 +183,26 @@ const lic = { email: `e2e${Date.now().toString(36)}@gmail.com` };
   // user page with tabs, send email, destructive confirm only
   const users = await (await adminCtx.request.get(`${BASE}/api/admin/users?q=${encodeURIComponent("q0-")}`)).json();
   const uid = users[0]?.id ?? (await (await adminCtx.request.get(`${BASE}/api/admin/users`)).json())[0].id;
-  await page.goto(`/en/admin/users/${uid}`, { waitUntil: "networkidle" });
+  await page.goto(`/admin/users/${uid}`, { waitUntil: "networkidle" });
   const tabs = await page.locator('[data-testid="detail-tabs"] a').allInnerTexts();
   check(["Overview", "Licence", "Projects", "Activity", "Emails"].every((t) => tabs.includes(t)), "admin user page", "one page with five tabs");
   await page.locator('button:has-text("Disable")').first().click();
   await page.waitForSelector('[data-testid="admin-dialog"]');
   check(/signs the user out/i.test(await page.locator('[data-testid="admin-dialog"]').innerText()), "admin dialog", "destructive action explains itself in plain words");
   await page.locator('[data-testid="admin-dialog"] button:has-text("Cancel")').click();
-  await page.goto(`/en/admin/users/${uid}?tab=emails`, { waitUntil: "networkidle" });
+  await page.goto(`/admin/users/${uid}?tab=emails`, { waitUntil: "networkidle" });
   await page.click('[data-testid="send-email"] button:has-text("Send email")');
   await page.waitForSelector('[data-testid="send-email"] [role="status"]');
   check(true, "admin user page", "Send email with a template works");
-  await page.goto(`/en/admin/users/${uid}?tab=activity`, { waitUntil: "networkidle" });
+  await page.goto(`/admin/users/${uid}?tab=activity`, { waitUntil: "networkidle" });
   check((await page.locator("main").innerText()).includes("user.email"), "admin user page", "Activity tab shows the send");
 
   // other pages
   for (const p of ["guide", "settings", "requests", "workspaces", "emails", "providers"]) {
-    const r = await page.goto(`/en/admin/${p}`, { waitUntil: "networkidle" });
+    const r = await page.goto(`/admin/${p}`, { waitUntil: "networkidle" });
     check(r.status() === 200 && (await page.locator("main").innerText()).length > 80, `admin ${p}`, "renders");
   }
-  await page.goto("/en/admin/settings", { waitUntil: "networkidle" });
+  await page.goto("/admin/settings", { waitUntil: "networkidle" });
   check((await page.locator(".info-tip").count()) >= 8, "admin settings", "every setting has an info tip");
   check(errs.length === 0, "admin", `no console errors${errs.length ? ": " + errs[0] : ""}`);
 
@@ -217,7 +217,7 @@ const lic = { email: `e2e${Date.now().toString(36)}@gmail.com` };
   const ctx = await browser.newContext({ baseURL: BASE, viewport: { width: 390, height: 800 }, storageState: await adminCtx.storageState() });
   await ctx.addInitScript(() => { try { localStorage.setItem("ddseo_tour_done", "1"); } catch {} });
   const page = await ctx.newPage();
-  await page.goto("/en/admin/users", { waitUntil: "networkidle" });
+  await page.goto("/admin/users", { waitUntil: "networkidle" });
   check(await page.locator('[data-testid="admin-cards"]').isVisible(), "admin phone", "rows are cards");
   check(!(await page.locator("table").first().isVisible()), "admin phone", "the wide table is hidden");
   check(((await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth))) <= 1, "admin phone", "no sideways scrolling");

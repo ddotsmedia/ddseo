@@ -58,13 +58,13 @@ async function probe(page, path, selector, i) {
   return { label, dead };
 }
 
-const pages = (l) => [`/${l}`, `/${l}/settings`, `/${l}/guide`, `/${l}/projects`, `/${l}/actions`, `/${l}/site-health`, `/${l}/reports`, `/${l}/plan`, `/${l}/geo`, `/${l}/geo/prompts`, `/${l}/geo/sources`, `/${l}/geo/models`, `/${l}/geo/competitors`];
+const pages = (l) => { const P = l === "ar" ? "/ar" : ""; return [`${P}/dashboard`, `${P}/dashboard/settings`, `${P}/dashboard/guide`, `${P}/dashboard/projects`, `${P}/dashboard/actions`, `${P}/dashboard/site-health`, `${P}/dashboard/reports`, `${P}/dashboard/plan`, `${P}/dashboard/geo`, `${P}/dashboard/geo/prompts`, `${P}/dashboard/geo/sources`, `${P}/dashboard/geo/models`, `${P}/dashboard/geo/competitors`]; };
 // LINKS_ONLY=1 (post-deploy pipeline): never press buttons in the page body, because on the live Smoke workspace a button can start real work (crawls, shares). Links and header controls only.
 const SELECTORS = process.env.LINKS_ONLY === "1" ? ["main a[href]", "header button", "header a[href]"] : ["main button:not([disabled])", "main a[href]", "header button", "header a[href]"];
 for (const locale of LOCALES) {
   const { ctx, page } = await newPage(locale);
   // 1) empty workspace: the Overview sends a new account to the 3-question onboarding, which must work end to end
-  await page.goto(`/${locale}`, { waitUntil: "domcontentloaded" });
+  await page.goto(locale === "ar" ? "/ar/dashboard" : "/dashboard", { waitUntil: "domcontentloaded" });
   if (page.url().includes("/onboarding") || (await page.locator('[data-testid="onboarding"]').count())) {
     await page.locator('[data-testid="onboard-step1"] input').fill("example.com");
     await page.locator('[data-testid="onboard-step1"] button').click();
@@ -77,7 +77,7 @@ for (const locale of LOCALES) {
   } else ok(`${locale}: workspace already has a project (onboarding skipped)`);
   await page.waitForLoadState("networkidle", { timeout: 15_000 }).catch(() => {});
   const MAX_PER = Number(process.env.MAX_PER ?? 25);   // elements probed per selector and page (the pipeline uses a small number)
-  const pageList = process.env.PAGES ? process.env.PAGES.split(",").map((p) => `/${locale}${p === "home" ? "" : p}`) : pages(locale);
+  const pageList = process.env.PAGES ? process.env.PAGES.split(",").map((p) => `${locale === "ar" ? "/ar" : ""}/dashboard${p === "home" ? "" : p}`) : pages(locale);
   for (const path of pageList) {
     for (const sel of SELECTORS) {
       const probeCount = await (async () => { await page.goto(path, { waitUntil: "domcontentloaded" }); await page.locator("main").first().waitFor({ state: "visible", timeout: 15_000 }).catch(() => {}); return page.locator(sel).count(); })();

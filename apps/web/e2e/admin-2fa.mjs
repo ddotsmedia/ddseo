@@ -26,7 +26,7 @@ await ctx.addInitScript(() => { try { localStorage.setItem("ddseo_tour_done", "1
 const page = await ctx.newPage();
 // auth calls run inside the browser so the Host header is the admin host
 const post = async (_c, path, data) => { const r = await page.evaluate(async ([p, d]) => { const x = await fetch(p, { method: "POST", credentials: "include", headers: { "content-type": "application/json" }, body: JSON.stringify(d) }); return { status: x.status, ok: x.ok, body: await x.json().catch(() => ({})) }; }, [path, data]); return { status: () => r.status, ok: () => r.ok, json: async () => r.body }; };
-await page.goto("/en/sign-in");
+await page.goto("/sign-in");
 
 // non-admin refused on the admin host (same generic answer for sign-up and sign-in)
 const stranger = `stranger-${Date.now()}@journey.test`;
@@ -38,9 +38,9 @@ check((await post(ctx, "/api/auth/sign-in/email", { email: stranger, password: P
 const a1 = await post(ctx, "/api/auth/sign-up/email", { email: EMAIL, password: PW, name: "Admin" });
 const a2 = a1.ok() ? a1 : await post(ctx, "/api/auth/sign-in/email", { email: EMAIL, password: PW });   // re-runs: the account already exists
 check(a2.ok(), `admin signed in on the admin host (${a2.status()})`);
-await page.goto("/en/admin");
-await page.waitForURL(/\/en\/settings/, { timeout: 30_000 }).catch(() => {});
-check(/\/en\/settings/.test(page.url()), `admin without 2FA lands on enrolment (at ${page.url()})`);
+await page.goto("/admin");
+await page.waitForURL(/\/dashboard\/settings/, { timeout: 30_000 }).catch(() => {});
+check(/\/dashboard\/settings/.test(page.url()), `admin without 2FA lands on enrolment (at ${page.url()})`);
 
 const card = page.locator('div.card:has(h2:has-text("Two-factor"))');
 await card.locator('input[name="password"]').fill(PW);
@@ -55,19 +55,19 @@ await page.click('button:has-text("Confirm")');
 await page.waitForSelector('[data-testid="backup-codes"]', { timeout: 20_000 });
 check(true, "backup codes shown once");
 await page.click('[data-testid="codes-saved"]');
-await page.goto("/en/admin");
+await page.goto("/admin");
 await page.waitForLoadState("networkidle");
-check(/\/en\/admin/.test(page.url()), "admin opens after enrolment");
+check(/\/admin/.test(page.url()), "admin opens after enrolment");
 
 // sign out, sign in again: the code is required
-await ctx.clearCookies(); await page.goto("/en/sign-in");
+await ctx.clearCookies(); await page.goto("/sign-in");
 const si = await post(ctx, "/api/auth/sign-in/email", { email: EMAIL, password: PW });
 const body = await si.json();
 check(si.ok() && body.twoFactorRedirect === true, "sign-in now asks for the code");
 const ver = await post(ctx, "/api/auth/two-factor/verify-totp", { code: gen(secret) });
 check(ver.ok(), "code accepted");
-await page.goto("/en/admin");
-check(/\/en\/admin/.test(page.url()), "admin opens after code sign-in");
+await page.goto("/admin");
+check(/\/admin/.test(page.url()), "admin opens after code sign-in");
 
 await browser.close();
 process.exit(failures.length ? 1 : 0);

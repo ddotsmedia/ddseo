@@ -65,7 +65,7 @@ Host ports 3040/3041 were free (no other container published them). Stack starte
 | Migrations (`run --rm --no-deps api node node_modules/@ddseo/db/dist/migrate.js`) | all applied (0001..0029) |
 | Health | postgres, redis, api, web, worker all `running healthy` |
 | `curl http://127.0.0.1:3041/api/health` | 200 `{"ok":true}` |
-| `curl http://127.0.0.1:3040/` | 307 to `/en/welcome` (locale redirect), 200 after following; healthcheck and postcheck follow redirects |
+| `curl http://127.0.0.1:3040/` | 200 directly (clean URLs: public home at `/`, no locale redirect) |
 | Published ports | only `127.0.0.1:3040->3000` (web) and `127.0.0.1:3041->3001` (api); postgres/redis/worker unpublished |
 | Chromium in worker | present in `/ms-playwright`, process runs as non-root `node` |
 | Teardown | `docker compose -p ddseo down` (no `-v`); volumes `ddseo_pg`, `ddseo_redis` left in place |
