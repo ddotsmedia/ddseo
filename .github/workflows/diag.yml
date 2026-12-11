@@ -34,7 +34,7 @@ jobs:
           flt() { sed -E 's/(sk_|AKIA|password=|token=|secret=|cookie: ?)[^ ]*/\1***/Ig; s/[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}/x.x.x.x/g'; }
           echo "== status"; ssh vps status | flt || true
           echo "== images"; ssh vps docker compose -p ddseo images | flt || true
-          for s in api web; do echo "== logs $s"; ssh vps docker compose -p ddseo logs --no-color --tail 200 $s 2>&1 | flt || true; done
+          for s in api web worker; do echo "== logs $s"; ssh vps docker compose -p ddseo logs --no-color --tail 200 $s 2>&1 | flt || true; done
       - name: API timings as Smoke user
         env: { BASE: "https://ddotsseo.com", SMOKE_EMAIL: "${{ secrets.SMOKE_EMAIL }}", SMOKE_PASSWORD: "${{ secrets.SMOKE_PASSWORD }}", CRAWL: "${{ inputs.crawl && '1' || '0' }}" }
         run: node infra/scripts/diag-timings.mjs
