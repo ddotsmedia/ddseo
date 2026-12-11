@@ -101,6 +101,7 @@ jobs:
           BASE: https://ddotsseo.com
           SMOKE_EMAIL: ${{ secrets.SMOKE_EMAIL }}
           SMOKE_PASSWORD: ${{ secrets.SMOKE_PASSWORD }}
+          SMOKE_TOKEN: ${{ secrets.SMOKE_TOKEN }}
           SMOKE_FORCE_FAIL: ${{ github.event_name == 'workflow_dispatch' && inputs.drill_fail_smoke && '1' || '' }}
         run: node infra/scripts/nav-smoke.mjs
       # Dead-click probe on the live Smoke workspace: LINKS_ONLY never presses buttons in page bodies, so it cannot start real work. Reported, not gating, until it has a track record.

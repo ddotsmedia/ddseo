@@ -1,5 +1,14 @@
 import { HttpException, HttpStatus } from "@nestjs/common";
-import { createHmac } from "node:crypto";
+import { createHmac, timingSafeEqual } from "node:crypto";
+
+/** Post-deploy smoke bypass: true only when SMOKE_TOKEN (>=16 chars) is set on the server and the request carries the same value in x-smoke-token (constant-time compare). */
+export function isSmokeRequest(headers: Record<string, unknown> | { get(n: string): string | null }): boolean {
+  const want = process.env.SMOKE_TOKEN; if (!want || want.length < 16) return false;
+  const h = headers as { get?: (n: string) => string | null };
+  const got = String(typeof h.get === "function" ? h.get("x-smoke-token") ?? "" : (headers as Record<string, unknown>)["x-smoke-token"] ?? "");
+  const a = Buffer.from(got), b = Buffer.from(want);
+  return a.length === b.length && timingSafeEqual(a, b);
+}
 
 /** Sliding-window per-key limiter (in-memory, single API instance). Keys are HMAC-hashed IPs so no raw IP is kept. Clock is injectable for tests. */
 export class RateLimiter {

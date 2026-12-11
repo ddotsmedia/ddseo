@@ -3,6 +3,7 @@ import { APIError, createAuthMiddleware } from "better-auth/api";
 import { twoFactor } from "better-auth/plugins";
 import type pg from "pg";
 import { sendMail } from "./mail.js";
+import { isSmokeRequest } from "./ratelimit.js";
 import { getSetting, isAdminEmail } from "./admin.service.js";
 
 /** Email/password + TOTP 2FA. Identity only; tenancy lives in memberships (RLS). */
@@ -44,6 +45,11 @@ ${url}` }); } },
     // Google sign-in appears only when the OAuth client is configured.
     ...(process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET ? { socialProviders: { google: { clientId: process.env.GOOGLE_CLIENT_ID, clientSecret: process.env.GOOGLE_CLIENT_SECRET } } } : {}),
     user: { modelName: "users", fields: { createdAt: "created_at" } },
+    // Normal users keep real limits (sign-in keeps the strict default). Session reads are not a guessing surface and the web app calls them on every page, so they are exempt; the rest gets a roomier window. The post-deploy smoke (x-smoke-token = SMOKE_TOKEN, a secret in GitHub + server env) is exempt.
+    rateLimit: { window: 60, max: 300, customRules: {
+      "/get-session": false,
+      "/**": (req: Request, cur: { window: number; max: number }) => (isSmokeRequest(req.headers) ? false : cur),
+    } },
     advanced: { database: { generateId: "uuid" } },
     plugins: [twoFactor({ issuer: "DDSEO" })],
   });

@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { RateLimiter, enforce, hashIp, clientIp } from "./ratelimit.js";
+import { RateLimiter, enforce, hashIp, clientIp, isSmokeRequest } from "./ratelimit.js";
 
 describe("per-IP rate limiter", () => {
   it("allows N hits per window, blocks the next, and frees after the window", () => {
@@ -18,5 +18,15 @@ describe("per-IP rate limiter", () => {
     const req = { headers: { "x-forwarded-for": "9.9.9.9" }, ip: "1.1.1.1" };
     expect(clientIp(req)).toBe("1.1.1.1");
     process.env.TRUST_PROXY = "1"; expect(clientIp(req)).toBe("9.9.9.9"); delete process.env.TRUST_PROXY;
+  });
+  it("smoke token bypasses only with the exact secret; unset or wrong stays limited", () => {
+    delete process.env.SMOKE_TOKEN; expect(isSmokeRequest({ "x-smoke-token": "x".repeat(20) })).toBe(false);
+    process.env.SMOKE_TOKEN = "s".repeat(24);
+    expect(isSmokeRequest({ "x-smoke-token": "s".repeat(24) })).toBe(true);
+    expect(isSmokeRequest(new Headers({ "x-smoke-token": "s".repeat(24) }))).toBe(true);
+    expect(isSmokeRequest({ "x-smoke-token": "s".repeat(23) + "t" })).toBe(false);
+    expect(isSmokeRequest({})).toBe(false);
+    delete process.env.SMOKE_TOKEN;
+    const l = new RateLimiter(); for (let i = 0; i < 2; i++) l.take("u", 2, 1000); expect(l.take("u", 2, 1000).ok).toBe(false);
   });
 });
