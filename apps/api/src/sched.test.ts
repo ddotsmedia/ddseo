@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { collectGate, dubaiDay, inWindow, isWeeklyDay, schedFlag, sweepScheduledCollection } from "./sched.js";
+import { collectGate, dubaiDay, inWindow, isWeeklyDay, schedFlag, sweepScheduledCollection, sweepPsi } from "./sched.js";
 
 const keys = { DFS_LOGIN: "x", DFS_PASSWORD: "y" };
 const at = (dubaiHourNum: number) => new Date(Date.UTC(2026, 11, 11, (dubaiHourNum - 4 + 24) % 24, 30));
@@ -44,5 +44,14 @@ describe("weekly rank schedule day", () => {
     expect(isWeeklyDay(new Date(Date.UTC(2026, 11, 14, 2, 0)))).toBe(true);    // Mon 14 Dec 06:00 Dubai
     expect(isWeeklyDay(new Date(Date.UTC(2026, 11, 13, 21, 0)))).toBe(true);   // Sun 21:00 UTC = Mon 01:00 Dubai
     expect(isWeeklyDay(new Date(Date.UTC(2026, 11, 15, 2, 0)))).toBe(false);
+  });
+  it("PSI sweep is inert without PAGESPEED_API_KEY, off Mondays, outside the window and under load (no DB access)", async () => {
+    const pool = { query: () => { throw new Error("must not be called"); } } as never;
+    const tasks = { enqueue: async () => { throw new Error("no"); } };
+    const mon = (h: number) => new Date(Date.UTC(2026, 11, 14, h - 4, 30));   // Monday 14 Dec
+    expect((await sweepPsi(pool, tasks, { env: {}, now: mon(5), load5: 0 })).reason).toBe("no_key");
+    expect((await sweepPsi(pool, tasks, { env: { PAGESPEED_API_KEY: "k" }, now: at(2), load5: 0 })).reason).toBe("not_monday");
+    expect((await sweepPsi(pool, tasks, { env: { PAGESPEED_API_KEY: "k" }, now: mon(15), load5: 0 })).reason).toBe("outside_window");
+    expect((await sweepPsi(pool, tasks, { env: { PAGESPEED_API_KEY: "k" }, now: mon(5), load5: 9 })).reason).toBe("load");
   });
 });

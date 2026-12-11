@@ -96,6 +96,18 @@ d("api: complete SEO chunk C4a (redirect cleanup, duplicate fixes, CWV list, six
     expect(JSON.stringify(audit.body)).not.toMatch(/"score"/);
   });
 
+  it("the six-step audit is reused by the share link and the print page; client-audit carries the agency brand slot", async () => {
+    expect((await h.get(`/api/projects/${projA}/client-audit`).set(as(A, orgA))).body).toHaveProperty("brand", null);
+    const sh = await h.post(`/api/projects/${projA}/report-share`).set(as(A, orgA)).send({});
+    expect(sh.status).toBeLessThan(300);
+    const pub = await h.get(`/api/public/shared/${sh.body.token}?lang=ar`);
+    expect(pub.status).toBe(200);
+    expect(pub.body.audit.steps.map((x: { key: string }) => x.key)).toEqual(["crawl", "speed", "titles", "content", "links", "plan"]);
+    expect(pub.body.audit.lang).toBe("ar");
+    const doc = await h.get(`/api/projects/${projA}/white-label-report?lang=en`).set(as(A, orgA));
+    expect(doc.text).toContain("1 Crawl"); expect(doc.text).toContain("6 Action plan");
+  });
+
   it("cross-tenant: workspace B cannot read A's CWV list or audit", async () => {
     expect((await h.get(`/api/projects/${projA}/client-audit`).set(as(B, orgB))).status).toBe(404);
     expect((await h.get(`/api/projects/${projA}/cwv-fixes`).set(as(B, orgB))).status).toBe(404);

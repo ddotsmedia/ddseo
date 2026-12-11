@@ -5,8 +5,9 @@ import { useLocale } from "next-intl";
 import { pub } from "@/lib/public-client";
 import { t2 } from "@/lib/public-content";
 import { lp } from "@/lib/paths";
+import { ClientAuditView, type AuditData } from "@/components/audit-view";
 
-type Result = { host: string; pagesCrawled: number; limit: number; partial: boolean; findingsBySeverity: Record<string, number>; totalFindings: number; topFindings: { id: string; title: string; severity: string; affectedUrls: number; recommendation: string }[]; aiBots: { bot: string; status: string }[]; llmsTxt: string };
+type Result = { host: string; pagesCrawled: number; limit: number; partial: boolean; findingsBySeverity: Record<string, number>; totalFindings: number; topFindings: { id: string; title: string; severity: string; affectedUrls: number; recommendation: string }[]; aiBots: { bot: string; status: string }[]; llmsTxt: string; audit?: { en: AuditData; ar: AuditData } };
 
 export default function FreeAudit() {
   const locale = useLocale();
@@ -51,6 +52,7 @@ export default function FreeAudit() {
             <p className="text-sm text-[var(--muted)]">{t2({ en: `${res.pagesCrawled} pages checked (limit ${res.limit})${res.partial ? " — stopped early" : ""}. ${res.totalFindings} findings.`, ar: `تم فحص ${res.pagesCrawled} صفحة (الحد ${res.limit})${res.partial ? " — توقف مبكرًا" : ""}. ${res.totalFindings} ملاحظة.` }, locale)}</p>
             <ul className="mt-3 flex flex-wrap gap-3 text-sm">{Object.entries(res.findingsBySeverity).map(([k, v]) => <li key={k} className="card px-3 py-1">{t2(sevLabel[k]!, locale)}: {v}</li>)}</ul>
           </div>
+          {res.audit && <div><h3 className="mb-2 font-medium">{t2({ en: "Your audit in 6 steps", ar: "تدقيقك في 6 خطوات" }, locale)}</h3><ClientAuditView locale={locale} audit={res.audit[locale === "ar" ? "ar" : "en"]} print={false} /></div>}
           <div>
             <h3 className="font-medium">{t2({ en: "Top issues", ar: "أهم المشكلات" }, locale)}</h3>
             <ul className="mt-2 grid gap-3">{res.topFindings.map((f) => (

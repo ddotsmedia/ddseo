@@ -170,3 +170,48 @@ export function buildClientAudit(inputs: AuditStepInput[]): ClientAudit {
   const plan = steps.flatMap((s) => s.top).sort((a, b) => SEV[b.severity] - SEV[a.severity] || b.count - a.count).slice(0, 5);
   return { version: "client-audit-v1", steps: [...steps, { key: "plan", status: plan.length ? "issues" : steps.some((s) => s.status === "no_data") ? "no_data" : "ok", issueCount: plan.length, top: plan.slice(0, 3), fix: plan[0]?.fix ?? null }], plan, info_class: "observed" };
 }
+
+// ---- Plain labels + step mapping shared by the client audit, share link, print page and the free audit
+/** Plain labels for the six-step audit. Issue text is English + Arabic here; rule titles stay in the rules pack. */
+export const AUDIT_TEXT: Record<string, { en: string; ar: string; fixEn: string; fixAr: string }> = {
+  "http-error-status": { en: "Pages return 4xx or 5xx", ar: "صفحات ترجع 4xx أو 5xx", fixEn: "Redirect or fix the broken pages (Redirect cleanup)", fixAr: "حوّل الصفحات المعطلة أو أصلحها (تنظيف التحويلات)" },
+  "broken-internal-link": { en: "Internal links to error pages", ar: "روابط داخلية إلى صفحات خطأ", fixEn: "Update the links to point at a live page", fixAr: "حدّث الروابط لتشير إلى صفحة تعمل" },
+  "redirect-loop": { en: "Redirect loops", ar: "حلقات تحويل", fixEn: "Break the loop so each URL ends on one page", fixAr: "اكسر الحلقة ليصل كل رابط إلى صفحة واحدة" },
+  "redirect-chain": { en: "Redirect chains", ar: "سلاسل تحويل", fixEn: "Point the first URL straight at the final page (one hop)", fixAr: "وجّه الرابط الأول مباشرة إلى الصفحة النهائية (قفزة واحدة)" },
+  "title-missing": { en: "Pages without a title", ar: "صفحات بلا عنوان", fixEn: "Write a unique title for each page", fixAr: "اكتب عنواناً فريداً لكل صفحة" },
+  "title-duplicate": { en: "Duplicate titles", ar: "عناوين مكررة", fixEn: "Give each page its own title (Duplicate fixes)", fixAr: "امنح كل صفحة عنواناً خاصاً (إصلاح التكرار)" },
+  "meta-description-missing": { en: "Pages without a meta description", ar: "صفحات بلا وصف ميتا", fixEn: "Write a short description for each key page", fixAr: "اكتب وصفاً قصيراً لكل صفحة مهمة" },
+  "meta-description-duplicate": { en: "Duplicate meta descriptions", ar: "أوصاف ميتا مكررة", fixEn: "Write a unique description for each page", fixAr: "اكتب وصفاً فريداً لكل صفحة" },
+  "thin-page-vs-template": { en: "Thin pages", ar: "صفحات ضعيفة المحتوى", fixEn: "Add useful text or merge the page (Merge planner)", fixAr: "أضف محتوى مفيداً أو ادمج الصفحة (مخطط الدمج)" },
+  "thin-collection-page": { en: "Thin category pages", ar: "صفحات فئات ضعيفة", fixEn: "Add a short intro and the key questions to each category", fixAr: "أضف مقدمة قصيرة وأسئلة أساسية لكل فئة" },
+  "near-duplicate-content": { en: "Near-duplicate pages", ar: "صفحات شبه مكررة", fixEn: "Pick one canonical page per group (Duplicate fixes)", fixAr: "اختر صفحة معيارية واحدة لكل مجموعة (إصلاح التكرار)" },
+  "canonical-target-not-ok": { en: "Canonical points to an error or redirect", ar: "الرابط المعياري يشير إلى خطأ أو تحويل", fixEn: "Point the canonical at the final live URL", fixAr: "وجّه الرابط المعياري إلى الرابط النهائي الذي يعمل" },
+  "hreflang-target-not-ok": { en: "Hreflang points to an error or redirect", ar: "hreflang يشير إلى خطأ أو تحويل", fixEn: "Point each alternate at a live URL", fixAr: "وجّه كل نسخة بديلة إلى رابط يعمل" },
+  "robots-txt-error": { en: "robots.txt returns an error", ar: "robots.txt يرجع خطأ", fixEn: "Make /robots.txt return 200", fixAr: "اجعل /robots.txt يرجع 200" },
+  "internal-link-to-redirect": { en: "Internal links to redirecting URLs", ar: "روابط داخلية تشير إلى تحويلات", fixEn: "Update internal links to the final URL", fixAr: "حدّث الروابط الداخلية إلى الرابط النهائي" },
+  "temporary-redirect-persistent": { en: "Temporary redirects that stayed", ar: "تحويلات مؤقتة بقيت دائماً", fixEn: "Make the redirect permanent (301) if it is final", fixAr: "اجعل التحويل دائماً (301) إذا كان نهائياً" },
+  "broken-external-link": { en: "Links to broken external pages", ar: "روابط إلى صفحات خارجية معطلة", fixEn: "Replace or remove the broken external links", fixAr: "استبدل الروابط الخارجية المعطلة أو أزلها" },
+};
+export const AUDIT_STEP_RULES: Record<"crawl" | "titles" | "content" | "links", string[]> = {
+  crawl: ["http-error-status", "broken-internal-link", "redirect-loop", "redirect-chain"],
+  titles: ["title-missing", "title-duplicate", "meta-description-missing", "meta-description-duplicate"],
+  content: ["thin-page-vs-template", "thin-collection-page", "near-duplicate-content"],
+  links: ["canonical-target-not-ok", "hreflang-target-not-ok", "robots-txt-error", "internal-link-to-redirect", "temporary-redirect-persistent", "broken-external-link"],
+};
+
+const SEV_ORDER: AuditSeverity[] = ["critical", "high", "medium", "low"];
+/** Six-step audit from finding rows. `speed` is the poor-CWV page count (null = not measured). */
+export function auditFromFindings(f: { rule_id: string; severity: AuditSeverity; affected_count: number }[], o: { crawl: boolean; speed: { poor: number; fix: string } | null }, L: "en" | "ar"): ClientAudit {
+  const issue = (ids: string[]): AuditIssue[] => ids.map((id) => {
+    const rows = f.filter((x) => x.rule_id === id);
+    const T = AUDIT_TEXT[id];
+    return { severity: rows.reduce<AuditSeverity>((a, r) => (SEV_ORDER.indexOf(r.severity) < SEV_ORDER.indexOf(a) ? r.severity : a), "low"), count: rows.reduce((s, r) => s + r.affected_count, 0), title: T ? T[L] : id, fix: T ? T[L === "ar" ? "fixAr" : "fixEn"] : "", source: "findings" };
+  });
+  return buildClientAudit([
+    { key: "crawl", available: o.crawl, issues: issue(AUDIT_STEP_RULES.crawl) },
+    { key: "speed", available: !!o.speed, issues: o.speed?.poor ? [{ severity: "high", count: o.speed.poor, title: L === "ar" ? "صفحات بمؤشرات Core Web Vitals سيئة" : "Pages with poor Core Web Vitals", fix: o.speed.fix, source: "psi" }] : [] },
+    { key: "titles", available: o.crawl, issues: issue(AUDIT_STEP_RULES.titles) },
+    { key: "content", available: o.crawl, issues: issue(AUDIT_STEP_RULES.content) },
+    { key: "links", available: o.crawl, issues: issue(AUDIT_STEP_RULES.links) },
+  ]);
+}

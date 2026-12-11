@@ -1,7 +1,7 @@
 import { BadRequestException, Body, ConflictException, Controller, Get, HttpCode, Inject, NotFoundException, Param, Post, Req, ServiceUnavailableException } from "@nestjs/common";
 import { AI_BOTS, checkAiBots, crawl, guardedFetch, llmsTxtPresence, type GuardOptions, type PageRecord } from "@ddseo/crawler";
 import { RULES, runAudit } from "@ddseo/audit-rules";
-import { assistantCards, FREE_LIMITS, GROWTH_LIMITS, LICENCE_DAYS, VERIFIED_FREE_CRAWL_PAGES, generateLicenceKey, hashLicenceKey } from "@ddseo/shared";
+import { auditFromFindings, type AuditSeverity, assistantCards, FREE_LIMITS, GROWTH_LIMITS, LICENCE_DAYS, VERIFIED_FREE_CRAWL_PAGES, generateLicenceKey, hashLicenceKey } from "@ddseo/shared";
 import { createHash, randomBytes } from "node:crypto";
 import type pg from "pg";
 import { sendMail, turnstileVerify, type SendFn, type TurnstileFn } from "./mail.js";
@@ -93,12 +93,14 @@ export class PublicController {
       const s = await crawl({ startUrl: u.origin + "/", maxPages: 50, maxDepth: 3, concurrency: 2, perHostIntervalMs: this.deps.perHostIntervalMs ?? 500, guard: this.deps.guard, userAgent: "DDSEOBot-free-audit", shouldStop: () => Date.now() - started > 150_000, onPage: (p) => { pages.push(p); } });
       if (pages.length === 0 || pages.every((p) => p.fetchStatus !== "ok")) { job.status = "failed"; job.error = "We could not reach that website. Check the address and that it is public."; return; }
       const findings = runAudit(pages, s.sitemapUrls, RULES, s.robotsStatus, s.robotsBlocked);
+      const auditRows = findings.map((f) => ({ rule_id: f.ruleId, severity: f.severity as AuditSeverity, affected_count: f.urls.length }));
       const sev = { critical: 0, high: 0, medium: 0, low: 0 };
       for (const f of findings) sev[f.severity]++;
       const order = { critical: 0, high: 1, medium: 2, low: 3 };
       job.result = {
         host: u.hostname, pagesCrawled: pages.length, limit: 50, partial: s.stoppedEarly, findingsBySeverity: sev, totalFindings: findings.length,
         topFindings: [...findings].sort((a, b) => order[a.severity] - order[b.severity] || b.urls.length - a.urls.length).slice(0, 10).map((f) => ({ id: f.ruleId, title: f.title, severity: f.severity, affectedUrls: f.urls.length, recommendation: f.recommendation })),
+        audit: { en: auditFromFindings(auditRows, { crawl: true, speed: null }, "en"), ar: auditFromFindings(auditRows, { crawl: true, speed: null }, "ar") },
         aiBots: checkAiBots(s.robotsTxt, u.origin), llmsTxt: llmsTxtPresence(s.llmsTxtStatus), sitemapUrls: s.sitemapUrls.length,
         cta: { text: "Request a free licence key", href: "/request-licence" },
       };

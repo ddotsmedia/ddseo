@@ -12,8 +12,8 @@ import { sweepMonitors } from "./monitor.js";
 import { deliverDue, scanEvents } from "./events.js";
 import { sweepCompetitors } from "./competitor.js";
 import { sweepSheetExports } from "./integrations.controller.js";
-import { schedFlag, sweepScheduledCollection } from "./sched.js";
-import { BullAiQueue, BullRankQueue } from "./queue.js";
+import { schedFlag, sweepScheduledCollection, sweepPsi } from "./sched.js";
+import { BullAiQueue, BullRankQueue, BullTaskQueue } from "./queue.js";
 
 const pool = getPool();
 // Deleting expired workspaces needs the owner role (observations are append-only for the runtime role). Without DB_OWNER_URL notices still go out but nothing is deleted.
@@ -43,6 +43,8 @@ if (schedulersOn) setInterval(tick("webhooks", async () => { await scanEvents(po
 if (schedulersOn) setInterval(tick("competitors", () => sweepCompetitors(pool)), 3_600_000).unref();
 if (schedulersOn) setInterval(tick("sheets", () => sweepSheetExports(pool)), 3_600_000).unref();
 // Scheduled rank + AI collection: inert without DFS_LOGIN/DFS_PASSWORD, only 01:00-06:00 Asia/Dubai, skipped while the 5-min load is above SCHED_MAX_LOAD5 (default 3.0). Independent of DDSEO_SCHEDULERS (DDSEO_SCHED_COLLECT=off disables it); the admin "schedulers" pause still applies.
+// Weekly PageSpeed collection: inert without PAGESPEED_API_KEY (same window and load guard).
+if (process.env.PAGESPEED_API_KEY) { const psiQ = new BullTaskQueue(); setInterval(tick("scheduled_psi", () => sweepPsi(pool, psiQ)), 1_800_000).unref(); }
 if (process.env.DFS_LOGIN && process.env.DFS_PASSWORD) {
   const queues = { rank: new BullRankQueue(), ai: new BullAiQueue() };
   setInterval(tick("scheduled_collect", () => sweepScheduledCollection(pool, queues)), 1_800_000).unref();

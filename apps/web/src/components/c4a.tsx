@@ -8,7 +8,6 @@ import { toast } from "./toast";
 type Batch = { id: string; kind: string; groupKey: string; title: string; status: string; payload: { rows: { from: string; to: string; hops: number }[]; loops: string[]; needsTarget: string[] } };
 type Canon = { id: string; title: string; status: string; payload: { ruleId: string; plan: { target: string | null; reason: string; members: { url: string; pointsTo: string | null }[] } } };
 type Cwv = { source: string; sample: boolean; note: string; pages: { url: string; device: string; status: "ok" | "no_data"; lcp: { ms: number | null; rating: string | null }; cls: { value: number | null; rating: string | null }; inp: { ms: number | null; rating: string | null }; fixes: { fixId: string; text: string; estimatedSavingMs: number | null; estimatedSavingBytes: number | null }[] }[] };
-type Audit = { steps: { key: string; status: "ok" | "issues" | "no_data"; issueCount: number; top: { severity: string; count: number; title: string; fix: string }[]; fix: string | null }[]; plan: { title: string; fix: string; count: number }[] };
 const FORMATS = ["nginx", "apache", "cloudflare", "vercel", "netlify", "wordpress"] as const;
 
 /** Shared row actions: approve or dismiss an approval-queue item. Nothing is applied to the customer site. */
@@ -98,24 +97,4 @@ export function FixList({ org, project, locale, cwv, duplicates, canWrite }: { o
   );
 }
 
-export function ClientAuditView({ locale, audit }: { locale: string; audit: Audit }) {
-  const x = bi(locale);
-  const label: Record<string, { en: string; ar: string }> = {
-    crawl: { en: "1 Crawl", ar: "1 الزحف" }, speed: { en: "2 Speed and mobile", ar: "2 السرعة والجوال" }, titles: { en: "3 Titles and headings", ar: "3 العناوين والترويسات" },
-    content: { en: "4 Content gaps", ar: "4 فجوات المحتوى" }, links: { en: "5 Links and indexing", ar: "5 الروابط والفهرسة" }, plan: { en: "6 Action plan", ar: "6 خطة العمل" },
-  };
-  const statusText = (s: string) => (s === "ok" ? x("No issues found", "لا مشكلات") : s === "issues" ? x("Issues found", "مشكلات") : x("No data yet (not measured, not zero)", "لا بيانات بعد (لم تُقس، وليست صفراً)"));
-  return (
-    <div className="grid gap-3" data-testid="client-audit">
-      {audit.steps.map((s) => (
-        <article key={s.key} className="card" data-testid="audit-step">
-          <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="font-medium">{x(label[s.key]!.en, label[s.key]!.ar)}</h2><span className={`chip ${s.status === "ok" ? "chip-pass" : "chip-neutral"}`}>{statusText(s.status)}</span></div>
-          {s.top.length > 0 && <ul className="mt-2 grid list-disc gap-0.5 ps-5 text-sm">{s.top.map((t) => <li key={t.title}>{t.title} ({t.count})</li>)}</ul>}
-          {s.fix && <p className="mt-2 text-sm"><b>{x("Fix", "الإصلاح")}:</b> {s.fix}</p>}
-        </article>
-      ))}
-      <button type="button" className="btn btn-ghost w-fit" onClick={() => window.print()}>{x("Print or save as PDF", "طباعة أو حفظ PDF")}</button>
-    </div>
-  );
-}
-
+export { ClientAuditView } from "./audit-view";

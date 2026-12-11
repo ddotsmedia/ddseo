@@ -7,7 +7,7 @@ export const stripDash = (p: string): string => stripLocale(p).replace(/^\/dashb
 
 /** First path segments of the signed-in app. Before the clean-URL move these lived at /en/<seg>; now at /dashboard/<seg>. */
 export const APP_ROUTES: readonly string[] = [
-  "actions", "aeo", "agency", "ai-actions", "analytics", "backlinks", "behaviour", "board", "brand", "brand-voice", "changes", "citation-opportunities", "competitor-watch", "content", "content-check", "diag", "domain-overview",
+  "actions", "aeo", "agency", "agency-issues", "ai-actions", "analytics", "backlinks", "behaviour", "board", "brand", "brand-voice", "changes", "citation-opportunities", "competitor-watch", "content", "content-check", "diag", "domain-overview",
   "experiments", "findings", "geo", "guide", "integrations", "keyword-explorer", "keyword-gap", "keyword-lists", "keyword-map", "keywords", "kpis", "licence", "local", "logs", "merge-planner", "migration", "modules", "monitor", "onboarding",
   "opportunities", "plan", "platform-presence", "projects", "prompt-research", "proof", "quick-wins", "rank-tracker", "referral", "rendering", "reports", "reputation", "roadmap", "search-visibility", "settings", "setup", "site-health", "team", "where-you-appear", "client-audit", "fixes", "redirects",
 ];

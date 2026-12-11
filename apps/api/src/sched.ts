@@ -54,3 +54,21 @@ export async function sweepScheduledCollection(pool: pg.Pool, q: { rank: RankQue
   }
   return { gate, rank, ai };
 }
+
+/** Weekly PageSpeed collection (Monday, Asia/Dubai, inside the collection window and under the load guard). Inert without PAGESPEED_API_KEY. At most SCHED_PSI_MAX projects per tick, once per project per day. */
+export async function sweepPsi(pool: pg.Pool, tasks: { enqueue(d: { orgId: string; projectId: string; kind: string; params: Record<string, unknown>; dedupeKey: string }): Promise<void> }, opts: { env?: Env; now?: Date; load5?: number } = {}): Promise<{ queued: number; reason: string }> {
+  const env = opts.env ?? process.env, now = opts.now ?? new Date();
+  if (!env.PAGESPEED_API_KEY) return { queued: 0, reason: "no_key" };
+  if (!isWeeklyDay(now)) return { queued: 0, reason: "not_monday" };
+  if (!inWindow(now, Number(env.SCHED_WINDOW_START_H ?? 1) || 1, Number(env.SCHED_WINDOW_END_H ?? 6) || 6)) return { queued: 0, reason: "outside_window" };
+  if ((opts.load5 ?? os.loadavg()[1]!) > (Number(env.SCHED_MAX_LOAD5 ?? 3.0) || 3.0)) return { queued: 0, reason: "load" };
+  const day = dubaiDay(now), cap = Number(env.SCHED_PSI_MAX ?? 10) || 10;
+  const orgs = (await pool.query("SELECT DISTINCT redeemed_org AS org FROM licences WHERE status = 'redeemed' AND NOT suspended AND expires_at > now() AND redeemed_org IS NOT NULL")).rows as { org: string }[];
+  let queued = 0;
+  for (const { org } of orgs) {
+    if (queued >= cap) break;
+    const ps = await withTenant(org, async (db) => (await db.query("SELECT id FROM projects WHERE archived_at IS NULL AND NOT is_demo")).rows as { id: string }[], pool).catch(() => []);
+    for (const p of ps) { if (queued >= cap) break; await tasks.enqueue({ orgId: org, projectId: p.id, kind: "psi_collect", params: {}, dedupeKey: `psi:${p.id}:${day}` }); queued++; }
+  }
+  return { queued, reason: "ok" };
+}
