@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { post } from "@/lib/client";
 import { lp } from "@/lib/paths";
+import { SignedInRedirect } from "@/components/signed-in-redirect";
 
 /** Free account: no card, no licence key. Sign-up creates the account and its free workspace, then onboarding starts. */
 /** Only same-site paths are followed after sign-in (invitation links). */
@@ -33,6 +34,7 @@ export default function SignUp() {
 
   return (
     <section className="mx-auto w-full max-w-sm" data-testid="sign-up">
+      <SignedInRedirect />
       <h1 className="text-2xl font-semibold">{t("title")}</h1>
       <p className="mt-1 text-sm text-[var(--muted)]">{t("sub")}</p>
       <form onSubmit={onSubmit} className="mt-4 flex flex-col gap-3">

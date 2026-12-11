@@ -2,6 +2,7 @@
 import { useState } from "react";
 import { useLocale } from "next-intl";
 import { lp } from "@/lib/paths";
+import { SignedInRedirect } from "@/components/signed-in-redirect";
 
 export default function Forgot() {
   const ar = useLocale() === "ar", locale = useLocale();
@@ -13,6 +14,7 @@ export default function Forgot() {
   }
   return (
     <section className="max-w-sm">
+      <SignedInRedirect />
       <h1 className="text-2xl font-semibold">{ar ? "استعادة كلمة المرور" : "Reset your password"}</h1>
       {done ? <p role="status" className="mt-4 text-sm">{ar ? "إذا كان البريد مسجلاً فقد أرسلنا رابط إعادة التعيين." : "If that email has an account, we sent a reset link."}</p> : (
         <form onSubmit={onSubmit} className="mt-4 flex flex-col gap-3">

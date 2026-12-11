@@ -21,6 +21,8 @@ export function adminGate(pathname: string, rawHost: string | null | undefined, 
   if (pathname === "/" || pathname === "") return { action: "redirect", to: `${pre}/admin` };
   if (m && rest === "") return { action: "redirect", to: `${pre}/admin` };
   if (isAdminPath) return hasSession ? { action: "allow" } : { action: "redirect", to: `${pre}/sign-in` };
+  // A signed-in admin on the admin host skips its sign-in page (a non-admin lands on the admin-only message, not a loop).
+  if (hasSession && /^\/sign-in\/?$/.test(rest))return { action: "redirect", to: `${pre}/admin` };
   if (ADMIN_HOST_OK.test(rest)) return { action: "allow" };
   if (ADMIN_HOST_SETTINGS.test(rest)) return hasSession ? { action: "allow" } : { action: "redirect", to: `${pre}/sign-in` };
   return { action: "redirect", to: `${pre}/admin` };

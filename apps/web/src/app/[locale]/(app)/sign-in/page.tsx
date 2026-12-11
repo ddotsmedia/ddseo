@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { lp } from "@/lib/paths";
+import { SignedInRedirect } from "@/components/signed-in-redirect";
 
 // Better Auth lives on the API (/api/auth/*). The base URL is public because the browser posts to it.
 const AUTH_URL = ""; // same-origin: next.config rewrites /api/* to the API
@@ -59,6 +60,7 @@ export default function SignIn() {
 
   return (
     <section className="max-w-sm">
+      <SignedInRedirect />
       <h1 className="text-2xl font-semibold">{t("title")}</h1>
       <form onSubmit={onSubmit} className="mt-4 flex flex-col gap-3">
         <label className="flex flex-col gap-1 text-sm">
