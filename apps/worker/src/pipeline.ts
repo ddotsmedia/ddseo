@@ -22,7 +22,18 @@ export interface RunOptions {
 }
 
 /** One crawl job: resumable crawl → stored pages/observations → findings → technical verification. */
-export async function runCrawlJob(orgId: string, runId: string, o: RunOptions = {}): Promise<{ status: string; pages: number; findings: number; reportKey?: string | null }> {
+type CrawlJobResult = { status: string; pages: number; findings: number; reportKey?: string | null };
+/** Runs a crawl; any throw marks the run failed with a reason immediately (no waiting for the stale sweep), then rethrows. */
+export async function runCrawlJob(orgId: string, runId: string, o: RunOptions = {}): Promise<CrawlJobResult> {
+  try { return await runCrawlJobInner(orgId, runId, o); }
+  catch (e) {
+    const reason = `Crawl failed: ${(e as Error).message}`.slice(0, 500);
+    await withTenant(orgId, (db) => db.query("UPDATE crawl_runs SET status = 'failed', finished_at = now(), failure_reason = $2 WHERE id = $1 AND status = 'running'", [runId, reason]), o.pool).catch(() => undefined);
+    throw e;
+  }
+}
+
+async function runCrawlJobInner(orgId: string, runId: string, o: RunOptions): Promise<CrawlJobResult> {
   const t = <T>(fn: Parameters<typeof withTenant<T>>[1]) => withTenant<T>(orgId, fn, o.pool);
   const run = await t(async (db) => (await db.query(
     "SELECT r.*, p.root_url, p.name AS project_name, p.is_demo FROM crawl_runs r JOIN projects p ON p.id = r.project_id WHERE r.id = $1", [runId])).rows[0]);

@@ -1,4 +1,4 @@
-import { FilesystemStorage, R2Storage, type StorageProvider } from "@ddseo/shared";
+import { FilesystemStorage, resolveEvidenceDir, R2Storage, type StorageProvider } from "@ddseo/shared";
 import { guardedProbes } from "@ddseo/crawler";
 import { pingIndexNow } from "@ddseo/providers";
 import { renderHtmlToPdf } from "./pdf.js";
@@ -10,7 +10,7 @@ export function storageFromEnv(env: NodeJS.ProcessEnv = process.env): StoragePro
   if (account && key && secret && bucket) {
     return new R2Storage({ endpoint: `https://${account}.r2.cloudflarestorage.com`, accessKeyId: key, secretAccessKey: secret, bucket });
   }
-  return new FilesystemStorage(env.EVIDENCE_DIR ?? "./data/evidence");
+  return new FilesystemStorage(resolveEvidenceDir(env));
 }
 
 /** Worker/CLI options from the environment. SITE_PROBES=1 enables outbound probes (external links, http->https, TLS). */

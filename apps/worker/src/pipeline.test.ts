@@ -47,6 +47,15 @@ d("thin slice: crawl → finding → action → verified fix (blueprint §13)", 
     expect(failedObs[0].n).toBe(0);
   });
 
+  it("a crawl that throws marks the run failed with a reason immediately", async () => {
+    const run = await newRun();
+    const storage = { put: async () => { throw new Error("EACCES: permission denied, mkdir 'data'"); }, get: async () => null, delete: async () => {} };
+    await expect(runCrawlJob(orgId, run, { guard, perHostIntervalMs: 0, pool, storage })).rejects.toThrow(/EACCES/);
+    const [r] = await q("SELECT status, failure_reason FROM crawl_runs WHERE id = $1", [run]);
+    expect(r.status).toBe("failed");
+    expect(r.failure_reason).toMatch(/EACCES/);
+  });
+
   it("after the fix, a recrawl verifies the action with evidence", async () => {
     const [f] = await q("SELECT id FROM findings WHERE project_id = $1 AND rule_id = 'title-missing'", [projectId]);
     const [a] = await q(

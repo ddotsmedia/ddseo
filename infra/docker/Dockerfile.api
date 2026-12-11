@@ -25,6 +25,8 @@ COPY --from=nodebin /node /usr/local/bin/node
 ENV NODE_ENV=production API_HOST=0.0.0.0 API_PORT=3001
 WORKDIR /app
 COPY --from=build --chown=node:node /out /app
+RUN mkdir -p /var/lib/ddseo/evidence && chown node:node /var/lib/ddseo/evidence
+ENV EVIDENCE_DIR=/var/lib/ddseo/evidence
 USER node
 EXPOSE 3001
 HEALTHCHECK --interval=15s --timeout=5s --start-period=30s --retries=5 CMD wget -q -O /dev/null http://127.0.0.1:3001/api/health || exit 1

@@ -4,7 +4,7 @@ import { priorityScore, PRIORITY_VERSION, type PriorityComponents } from "@ddseo
 import { RULESET_VERSION } from "@ddseo/audit-rules";
 import type pg from "pg";
 import type { Response } from "express";
-import { FilesystemStorage, R2Storage, type StorageProvider } from "@ddseo/shared";
+import { FilesystemStorage, resolveEvidenceDir, R2Storage, type StorageProvider } from "@ddseo/shared";
 import { CRAWL_QUEUE, type CrawlQueue } from "./queue.js";
 import { assertWithinLimit } from "./usage.js";
 import { failStaleRuns } from "./stale.js";
@@ -13,7 +13,7 @@ import { AuthGuard, PG_POOL, Roles, Tenant, TenantGuard, type TenantCtx } from "
 /** Same selection rule as the worker: R2 when configured, else the local evidence dir. */
 export function storageFromEnv(env = process.env): StorageProvider {
   const { R2_ACCOUNT_ID: a, R2_ACCESS_KEY_ID: k, R2_SECRET_ACCESS_KEY: s, R2_BUCKET: b } = env;
-  return a && k && s && b ? new R2Storage({ endpoint: `https://${a}.r2.cloudflarestorage.com`, accessKeyId: k, secretAccessKey: s, bucket: b }) : new FilesystemStorage(env.EVIDENCE_DIR ?? "./data/evidence");
+  return a && k && s && b ? new R2Storage({ endpoint: `https://${a}.r2.cloudflarestorage.com`, accessKeyId: k, secretAccessKey: s, bucket: b }) : new FilesystemStorage(resolveEvidenceDir(env));
 }
 
 const WRITE = ["owner", "admin", "analyst"] as const;

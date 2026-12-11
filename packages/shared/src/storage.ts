@@ -1,4 +1,6 @@
 import { createHash } from "node:crypto";
+import { mkdirSync, accessSync, constants } from "node:fs";
+import { tmpdir } from "node:os";
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { S3Client, PutObjectCommand, GetObjectCommand, DeleteObjectCommand } from "@aws-sdk/client-s3";
@@ -78,4 +80,16 @@ export async function readEvidence(store: StorageProvider, ref: EvidenceRef): Pr
   if (!body) return null;
   const sha = createHash("sha256").update(body).digest("hex");
   return sha === ref.sha256 ? body : null;
+}
+
+/** Evidence directory: EVIDENCE_DIR (empty counts as unset) else ./data/evidence; if not writable (non-root container), falls back to the OS temp dir with a warning. */
+export function resolveEvidenceDir(env: NodeJS.ProcessEnv = process.env): string {
+  const dir = env.EVIDENCE_DIR || "./data/evidence";
+  try { mkdirSync(dir, { recursive: true }); accessSync(dir, constants.W_OK); return dir; }
+  catch (e) {
+    const fb = join(tmpdir(), "ddseo-evidence");
+    console.warn(JSON.stringify({ level: "warn", msg: "evidence.dir_unwritable", dir, fallback: fb, err: (e as Error).message }));
+    mkdirSync(fb, { recursive: true });
+    return fb;
+  }
 }

@@ -38,6 +38,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 COPY --from=nodebin /node /usr/local/bin/node
 WORKDIR /app
 COPY --from=build --chown=node:node /out /app
+RUN mkdir -p /var/lib/ddseo/evidence && chown node:node /var/lib/ddseo/evidence
+ENV EVIDENCE_DIR=/var/lib/ddseo/evidence
 COPY --from=build /ms-playwright /ms-playwright
 USER node
 HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --retries=3 CMD pgrep -f "dist/main.js" > /dev/null || exit 1

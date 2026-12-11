@@ -31,3 +31,16 @@ describe("evidence storage", () => {
     await expect(store.put("../escape", enc.encode("x"), "text/plain")).rejects.toThrow("invalid storage key");
   });
 });
+
+describe("resolveEvidenceDir", () => {
+  it("uses a writable EVIDENCE_DIR, treats empty as unset, falls back to tmpdir when unwritable", async () => {
+    const { resolveEvidenceDir } = await import("./storage.js");
+    const ok = await mkdtemp(join(tmpdir(), "ddseo-ev-"));
+    expect(resolveEvidenceDir({ EVIDENCE_DIR: ok })).toBe(ok);
+    // a path beneath a regular file can never be created, on any OS or user
+    const blocker = join(ok, "file");
+    (await import("node:fs")).writeFileSync(blocker, "x");
+    const fb = resolveEvidenceDir({ EVIDENCE_DIR: join(blocker, "sub") });
+    expect(fb).toBe(join(tmpdir(), "ddseo-evidence"));
+  });
+});
