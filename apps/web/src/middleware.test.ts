@@ -29,7 +29,7 @@ describe("middleware: legacy redirects, gating, matcher", () => {
   });
   it("matcher covers pages but not the API, Next internals, files or the OG image", () => {
     const re = new RegExp(`^${config.matcher[0]}$`);
-    for (const p of ["/", "/pricing", "/ar/dashboard/keywords", "/dashboard/diag"]) expect(re.test(p), p).toBe(true);
+    for (const p of ["/", "/pricing", "/ar/dashboard/keywords", "/dashboard/diag", "/api-docs", "/ar/api-docs"]) expect(re.test(p), p).toBe(true);
     for (const p of ["/api/orgs", "/_next/static/a.js", "/sitemap.xml", "/robots.txt", "/sw.js", "/icons/icon-192.png", "/opengraph-image"]) expect(re.test(p), p).toBe(false);
   });
 });

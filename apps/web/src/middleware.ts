@@ -31,5 +31,5 @@ export default function middleware(req: NextRequest) {
 
 export const config = {
   // Everything except the API, Next internals, files with an extension (sitemap.xml, robots.txt, icons, sw.js) and the OG image route.
-  matcher: ["/((?!api|_next|_vercel|opengraph-image|.*\\..*).*)"],
+  matcher: ["/((?!api/|_next|_vercel|opengraph-image|.*\\..*).*)"],
 };
