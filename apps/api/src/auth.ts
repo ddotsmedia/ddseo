@@ -3,7 +3,7 @@ import { APIError, createAuthMiddleware } from "better-auth/api";
 import { twoFactor } from "better-auth/plugins";
 import type pg from "pg";
 import { sendMail } from "./mail.js";
-import { getSetting } from "./admin.service.js";
+import { getSetting, isAdminEmail } from "./admin.service.js";
 
 /** Email/password + TOTP 2FA. Identity only; tenancy lives in memberships (RLS). */
 export function createAuth(pool: pg.Pool) {
@@ -25,6 +25,11 @@ ${url}
 If you did not ask for this, ignore this email.` }); } },
     // Admin switches: sign-up can be closed; disabled users cannot start a session.
     hooks: { before: createAuthMiddleware(async (ctx) => {
+      // Admin host safety until email (Resend) is configured: only addresses in the admins table may sign up or sign in there. One generic answer, so it reveals nothing about which accounts exist.
+      if ((ctx.path === "/sign-up/email" || ctx.path === "/sign-in/email") && process.env.ADMIN_HOST && !process.env.RESEND_API_KEY) {
+        const h = String(ctx.headers?.get("x-forwarded-host") ?? ctx.headers?.get("host") ?? "").split(",")[0]!.trim().toLowerCase().replace(/:d+$/, "");
+        if (h === process.env.ADMIN_HOST.trim().toLowerCase() && !(await isAdminEmail(pool, String((ctx.body as { email?: unknown } | undefined)?.email ?? "")).catch(() => false))) throw new APIError("UNAUTHORIZED", { message: "Invalid email or password." });
+      }
       if (ctx.path === "/sign-up/email" && !(await getSetting(pool, "signup_open").catch(() => true))) throw new APIError("FORBIDDEN", { message: "Sign-up is closed right now." });
     }) },
     databaseHooks: { session: { create: { before: async (session) => {

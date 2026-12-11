@@ -1,13 +1,13 @@
 #!/usr/bin/env node
-// Image size gate (owner 2026-12-11): web 250, api 240, worker 750 MB targets (1 MB = 1,000,000 bytes, as `docker images` shows).
+// Image size gate (owner 2026-12-11, re-baselined 2026-12-11): web 180, api 170, worker 540 MB targets, CI flattened figures (1 MB = 1,000,000 bytes, as `docker images` shows).
 // Above target = warning; above target x 1.2 = failure (exit 1). Runs in deploy.yml after the build and BEFORE the push to ghcr.
 // Usage: image-gate.mjs api=<image-ref> web=<image-ref> worker=<image-ref>   (measures `docker image inspect --format {{.Size}}`)
-//        image-gate.mjs --bytes api=232000000 web=238000000 worker=738000000   (dry run, no docker)
+//        image-gate.mjs --bytes api=165000000 web=175000000 worker=530000000   (dry run, no docker)
 import { execFileSync } from "node:child_process";
 import { appendFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 
-export const TARGET_MB = { web: 250, api: 240, worker: 750 };
+export const TARGET_MB = { web: 180, api: 170, worker: 540 };
 export const FAIL_FACTOR = 1.2;
 const MB = 1_000_000;
 

@@ -458,4 +458,28 @@ d("api: admin panel", () => {
       expect((await http.get("/api/admin/dashboard").set(as(plain)).set("x-forwarded-host", "admin.ddotsseo.com")).status).toBe(403);   // still needs admin rights
     } finally { if (prev === undefined) delete process.env.ADMIN_HOST; else process.env.ADMIN_HOST = prev; }
   });
+  it("admin host without email provider: only admins in the table can sign up or sign in (generic error); main host unaffected; admin pages need 2FA", async () => {
+    const prev = { h: process.env.ADMIN_HOST, r: process.env.RESEND_API_KEY, f: process.env.ADMIN_REQUIRE_2FA };
+    process.env.ADMIN_HOST = "admin.ddotsseo.com"; delete process.env.RESEND_API_KEY; process.env.ADMIN_REQUIRE_2FA = "1";
+    const onAdmin = (path: string, body: object) => http.post(path).set("Origin", ORIGIN).set("x-forwarded-host", "admin.ddotsseo.com").send(body);
+    try {
+      const PW = "correct-horse-battery", stranger = `stranger-${randomUUID().slice(0, 8)}@gmail.com`;
+      const su = await onAdmin("/api/auth/sign-up/email", { email: stranger, password: PW, name: "S" });
+      expect(su.status).toBe(401); expect(su.body.message).toBe("Invalid email or password.");
+      expect((await pool.query("SELECT 1 FROM users WHERE email = $1", [stranger])).rowCount).toBe(0);
+      const si = await onAdmin("/api/auth/sign-in/email", { email: plain.email, password: PW });   // real, existing non-admin account
+      const si2 = await onAdmin("/api/auth/sign-in/email", { email: `nobody-${randomUUID().slice(0, 8)}@gmail.com`, password: PW });
+      expect(si.status).toBe(401); expect(si.body).toEqual(si2.body);                              // no user enumeration
+      const ok = await onAdmin("/api/auth/sign-in/email", { email: admin.email, password: "correct-horse-battery" });
+      expect(ok.status).toBe(200);
+      const ck = (ok.headers["set-cookie"] as unknown as string[]).map((c) => c.split(";")[0]).join("; ");
+      const dash = await http.get("/api/admin/dashboard").set({ Cookie: ck, Origin: ORIGIN }).set("x-forwarded-host", "admin.ddotsseo.com");
+      expect(dash.status).toBe(403); expect(dash.body.code).toBe("admin_2fa_required");           // no admin data before enrolment
+      expect((await http.post("/api/auth/sign-in/email").set("Origin", ORIGIN).send({ email: plain.email, password: PW })).status).toBe(200);   // main host unaffected
+    } finally {
+      if (prev.h === undefined) delete process.env.ADMIN_HOST; else process.env.ADMIN_HOST = prev.h;
+      if (prev.r !== undefined) process.env.RESEND_API_KEY = prev.r;
+      process.env.ADMIN_REQUIRE_2FA = prev.f ?? "0";
+    }
+  });
 });
