@@ -1,7 +1,8 @@
 import { BadRequestException, Body, ConflictException, Controller, Get, HttpCode, Inject, NotFoundException, Param, ParseUUIDPipe, Post, Query, UseGuards } from "@nestjs/common";
 import type pg from "pg";
 import { AdminGuard, Adm } from "./admin.guard.js";
-import { NOT_INTERNAL, audit, cached, eachOrg, type AdminCtx } from "./admin.service.js";
+import { ADMIN_LIMITER, NOT_INTERNAL, audit, cached, eachOrg, type AdminCtx } from "./admin.service.js";
+import { outreachLink, prefillSite } from "@ddseo/shared";
 import { sendMail } from "./mail.js";
 import { PG_POOL } from "./tenant.js";
 
@@ -170,5 +171,19 @@ export class AdminTodayController {
       await c.query("COMMIT");
       await sendMail(this.pool, { to: r.email, kind: "licence", subject: "Your free DDSEO licence key", body: `Your licence key: ${key}\n\nSign in, open Settings, then Plan, and enter it. It gives you ${LICENCE_DAYS} days of Growth.`, dedupeKey: `licence:${lic.id}` });
     } catch (e) { await c.query("ROLLBACK").catch(() => {}); throw e; } finally { c.release(); }
+  }
+
+  /** Personalised free-AI-check links for outreach: /free-ai-check?site=example.com with UTM tags. Stateless (nothing is stored about the prospect); rate limited per admin and logged without the site list. */
+  @Post("outreach-links") @HttpCode(200)
+  async outreachLinks(@Adm() a: AdminCtx, @Body() body: { sites?: string[] | string; campaign?: string; locale?: string }) {
+    if (!ADMIN_LIMITER.take(`outreach:${a.userId}`, 20, 3_600_000).ok) throw new BadRequestException("Too many link batches this hour. Try again later.");
+    const raw = Array.isArray(body?.sites) ? body!.sites : String(body?.sites ?? "").split(/[s,;]+/);
+    const sites = [...new Map(raw.map((x) => String(x).trim()).filter(Boolean).map((x) => [prefillSite(x) ?? x, x] as const)).values()].slice(0, 100);
+    if (!sites.length) throw new BadRequestException("Add at least one website.");
+    const base = process.env.PUBLIC_BASE_URL ?? "https://ddotsseo.com";
+    const loc = body?.locale === "ar" ? "ar" : "en", campaign = String(body?.campaign ?? "outreach");
+    const links = sites.map((site) => ({ site, url: outreachLink(base, site, loc, campaign) }));
+    await audit(this.pool, a, "outreach.links", "free-ai-check", undefined, { count: links.filter((l) => l.url).length, campaign: campaign.slice(0, 40) });
+    return { links, invalid: links.filter((l) => !l.url).length };
   }
 }

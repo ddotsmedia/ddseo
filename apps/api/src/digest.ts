@@ -1,5 +1,6 @@
 import { withTenant } from "@ddseo/db";
-import { doNext, weeklyDigestText, type Lang } from "@ddseo/shared";
+import { digestExtraLines, doNext, weeklyDigestText, type Lang } from "@ddseo/shared";
+import { projectChanges } from "./alerts.js";
 import type pg from "pg";
 import { sendMail, type SendFn } from "./mail.js";
 
@@ -12,7 +13,7 @@ export function weekKey(d: Date): string {
   return `${t.getUTCFullYear()}-W${String(Math.ceil(((t.getTime() - y0.getTime()) / 86_400_000 + 1) / 7)).padStart(2, "0")}`;
 }
 
-/** Weekly "Your SEO this week": top 3 wins and top 3 to-dos in plain language. Monday (UTC) from 06:00; dedupe key makes any extra run a no-op. Users can opt out in Settings. Returns emails sent or queued. */
+/** Weekly "Your SEO this week": top 3 wins and top 3 to-dos in plain language, plus (when measured) new critical issues, ranking drops and the AI mention change. Monday (UTC) from 06:00; dedupe key makes any extra run a no-op. Users can opt out in Settings. Returns emails sent or queued. */
 export async function sendWeeklyDigests(pool: pg.Pool, o: { now?: Date; send?: SendFn; baseUrl?: string; force?: boolean } = {}): Promise<number> {
   const now = o.now ?? new Date();
   if (!o.force && !(now.getUTCDay() === 1 && now.getUTCHours() >= 6)) return 0;
@@ -23,7 +24,7 @@ export async function sendWeeklyDigests(pool: pg.Pool, o: { now?: Date; send?: S
        LEFT JOIN user_prefs p ON p.user_id = u.id
       WHERE m.role IN ('owner','admin','analyst') AND NOT oi.is_demo AND u.disabled_at IS NULL AND coalesce(p.weekly_email, true)
         AND NOT EXISTS (SELECT 1 FROM internal_accounts ia WHERE ia.email = lower(u.email))
-        AND NOT EXISTS (SELECT 1 FROM licences l WHERE l.redeemed_org = m.org_id AND l.status = 'redeemed' AND (l.suspended OR l.expires_at < $1))`, [now])).rows;
+        AND NOT EXISTS (SELECT 1 FROM licences l WHERE l.redeemed_org = coalesce((SELECT agency_org_id FROM agency_link_index WHERE client_org_id = m.org_id), m.org_id) AND l.status = 'redeemed' AND (l.suspended OR l.expires_at < $1))`, [now])).rows;
   const byOrg = new Map<string, typeof rows>();
   for (const r of rows) byOrg.set(r.org_id, [...(byOrg.get(r.org_id) ?? []), r]);
   const wk = weekKey(now);
@@ -35,13 +36,13 @@ export async function sendWeeklyDigests(pool: pg.Pool, o: { now?: Date; send?: S
       for (const p of ps) {
         const wins = (await db.query<{ title: string | null; rule_id: string; n: number }>("SELECT evidence->>'title' AS title, rule_id, affected_count AS n FROM findings WHERE project_id = $1 AND state = 'resolved' AND resolved_at > $2::timestamptz - interval '7 days' ORDER BY array_position(ARRAY['critical','high','medium','low'], severity), affected_count DESC LIMIT 3", [p.id, now])).rows;
         const open = (await db.query<{ id: string; rule_id: string; severity: string; affected_count: number; title: string | null }>("SELECT id, rule_id, severity, affected_count, evidence->>'title' AS title FROM findings WHERE project_id = $1 AND state IN ('open','in_action')", [p.id])).rows;
-        out.push({ ...p, wins, open });
+        out.push({ ...p, wins, open, extra: await projectChanges(db, p.id, now, 7) });
       }
       return out;
     }, pool);
     for (const m of members) for (const p of projects) {
       const todos = doNext(p.open.map((f) => ({ id: f.id, ruleId: f.rule_id, severity: f.severity, affected: f.affected_count, title: f.title })), m.locale, 3).map((x) => ({ title: x.title, effortLabel: x.effortLabel }));
-      const { subject, body } = weeklyDigestText({ project: p.name, wins: p.wins.map((w) => ({ title: w.title ?? w.rule_id, pages: w.n || undefined })), todos, link: `${base}/${m.locale}`, lang: m.locale });
+      const { subject, body } = weeklyDigestText({ project: p.name, wins: p.wins.map((w) => ({ title: w.title ?? w.rule_id, pages: w.n || undefined })), todos, link: `${base}/${m.locale}`, lang: m.locale, extra: digestExtraLines(p.extra, m.locale) });
       if ((await sendMail(pool, { to: m.email, kind: "weekly_digest", subject, body, dedupeKey: `digest:${m.user_id}:${p.id}:${wk}` }, o.send)) !== "duplicate") sent++;
     }
   }

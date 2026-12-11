@@ -3,6 +3,7 @@ import { StatusChip } from "@/components/chips";
 import { AccountForms } from "./account-forms";
 import { TwoFactor } from "./two-factor";
 import { PrefsForm } from "./prefs-form";
+import { AlertsForm } from "@/components/p1-misc";
 import { DeleteAccount } from "@/components/no-workspace";
 import { PageSub } from "@/components/page-sub";
 
@@ -30,6 +31,7 @@ export default async function Settings({ params }: { params: Promise<{ locale: s
         ))}
       </ul>
       <PrefsForm />
+      <AlertsForm locale={locale} />
       <AccountForms />
       <TwoFactor />
       <DeleteAccount locale={locale} />

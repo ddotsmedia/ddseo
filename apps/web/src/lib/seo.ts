@@ -8,7 +8,7 @@ export const LOCALES = ["en", "ar"] as const;
 
 /** Every indexable public path (without locale). Used by sitemap.ts and the tests. */
 export const PUBLIC_PATHS: string[] = [
-  "/welcome", "/tools", "/sample-report", "/agencies", "/uae-gcc", "/resources", "/data-sources", "/faq", "/contact", "/changelog", "/status",
+  "/welcome", "/demo", "/tools", "/sample-report", "/agencies", "/uae-gcc", "/resources", "/data-sources", "/faq", "/contact", "/changelog", "/status",
   "/pricing", "/tour", "/methodology", "/compare", "/old-vs-new-seo", "/free-audit", "/free-ai-check", "/request-licence",
   ...PUBLIC_MODULES.map((m) => `/product/${m.slug}`), ...GUIDES.map((g) => `/resources/${g.slug}`), ...TOOLS.map((t) => `/tools/${t.slug}`),
   "/legal/terms", "/legal/privacy", "/legal/refund", "/legal/data-retention",

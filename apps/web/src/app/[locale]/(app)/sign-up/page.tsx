@@ -4,6 +4,8 @@ import { useLocale, useTranslations } from "next-intl";
 import { post } from "@/lib/client";
 
 /** Free account: no card, no licence key. Sign-up creates the account and its free workspace, then onboarding starts. */
+/** Only same-site paths are followed after sign-in (invitation links). */
+const nextPath = () => { try { const n = new URLSearchParams(window.location.search).get("next"); return n && new RegExp("^/[a-z]{2}/[A-Za-z0-9_/?=&%.-]*$").test(n) && !n.startsWith("//") ? n : null; } catch { return null; } };
 export default function SignUp() {
   const t = useTranslations("signUp");
   const locale = useLocale();
@@ -21,6 +23,8 @@ export default function SignUp() {
     try {
       const res = await fetch("/api/auth/sign-up/email", { method: "POST", credentials: "include", headers: { "content-type": "application/json" }, body: JSON.stringify({ email, password, name: email.split("@")[0] }) });
       if (!res.ok) { const d = await res.json().catch(() => ({})); setError(res.status === 403 ? t("closed") : /exist/i.test(String(d?.message ?? "")) ? t("exists") : t("failed")); setPending(false); return; }
+      const nx = nextPath();
+      if (nx) { window.location.href = nx; return; }   // an invitation link: join that workspace instead of creating a free one first
       const w = await post("/api/account/workspace", "");
       window.location.href = `/${locale}/${w.ok ? "onboarding" : ""}`;
     } catch { setError(t("failed")); setPending(false); }

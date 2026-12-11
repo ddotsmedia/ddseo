@@ -1,7 +1,7 @@
 import { BadRequestException, Body, ConflictException, Controller, Get, HttpCode, Inject, NotFoundException, Param, Post, Req, ServiceUnavailableException } from "@nestjs/common";
 import { AI_BOTS, checkAiBots, crawl, guardedFetch, llmsTxtPresence, type GuardOptions, type PageRecord } from "@ddseo/crawler";
 import { RULES, runAudit } from "@ddseo/audit-rules";
-import { FREE_LIMITS, GROWTH_LIMITS, LICENCE_DAYS, VERIFIED_FREE_CRAWL_PAGES, generateLicenceKey, hashLicenceKey } from "@ddseo/shared";
+import { assistantCards, FREE_LIMITS, GROWTH_LIMITS, LICENCE_DAYS, VERIFIED_FREE_CRAWL_PAGES, generateLicenceKey, hashLicenceKey } from "@ddseo/shared";
 import { createHash, randomBytes } from "node:crypto";
 import type pg from "pg";
 import { sendMail, turnstileVerify, type SendFn, type TurnstileFn } from "./mail.js";
@@ -11,7 +11,7 @@ import { getSetting, notifyOwner } from "./admin.service.js";
 import { analyseInstant } from "./instant-check.js";
 
 export const PUBLIC_DEPS = Symbol("PUBLIC_DEPS");
-export interface AnswerSample { prompt: string; mentioned: boolean; cited: boolean }
+export interface AnswerSample { prompt: string; mentioned: boolean; cited: boolean; assistant?: string; recommended?: boolean }
 export interface PublicDeps {
   guard?: GuardOptions; perHostIntervalMs?: number; limiter?: RateLimiter;
   send?: SendFn; turnstile?: TurnstileFn;
@@ -132,6 +132,7 @@ export class PublicController {
       structuredData: { types: [...types], organisation: [...types].some((t) => /^(Organization|LocalBusiness|Corporation)$/.test(t)) },
       sitemapDeclared: robotsTxt ? /^sitemap:/im.test(robotsTxt) : null,
       answerSampling: sampling,
+      assistants: assistantCards(sampling.status === "ok" ? sampling.samples : null),   // one card per assistant; "not_tested" unless that assistant really answered
       note: "Observed from your public pages. These are readiness signals, not a ranking or a visibility score.",
       cta: { text: "Request a free licence key", href: "/request-licence" },
     };

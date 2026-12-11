@@ -10,6 +10,7 @@ import { PUBLIC_DEPS, type PublicDeps } from "./public.controller.js";
 import { CRAWL_QUEUE, type CrawlQueue } from "./queue.js";
 import { RateLimiter, clientIp, enforce } from "./ratelimit.js";
 import { ProjectsController } from "./controllers.js";
+import { brandFor } from "./agency.controller.js";
 import { WorkController } from "./work.controller.js";
 import { AuthGuard, PG_POOL, Roles, Tenant, TenantGuard, UserId, type TenantCtx } from "./tenant.js";
 
@@ -190,6 +191,23 @@ export class EasyController {
     res.end("﻿" + (items.length ? toCsv(fixListRows(items, L)) : "severity,issue,pages_affected,effort,how_to_fix,example_pages\r\n"));
   }
 
+  // ---- white-label report: print-ready HTML with the agency's logo, name and colour (Save as PDF in the browser). Plain DDSEO branding when none is set.
+  @Get("projects/:projectId/white-label-report")
+  async whiteLabel(@Tenant() t: TenantCtx, @Param("projectId", ParseUUIDPipe) projectId: string, @Query("lang") l: string | undefined, @Res() res: Response) {
+    const L = lang(l), ar = L === "ar";
+    const v = await this.tx(t, async (db) => { await this.requireProject(db, projectId); return shareView(db, projectId, L); });
+    const brand = await brandFor(this.pool, t.orgId);
+    const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
+    const colour = brand?.colour ?? "#0f766e", name = brand?.name ?? "DDSEO";
+    const sev = ["critical", "high", "medium", "low"].map((s) => `<td><b>${v.bySeverity[s] ?? 0}</b><br>${esc(s)}</td>`).join("");
+    const rows = v.issues.map((i) => `<section><h2>${esc(i.title)} <small>${esc(i.severity)} · ${i.affected} ${ar ? "صفحة" : "pages"} · ${esc(i.effort)}</small></h2><p>${esc(i.what)}</p><ol>${i.steps.map((x) => `<li>${esc(x)}</li>`).join("")}</ol></section>`).join("");
+    const pct = v.progress.percent;
+    res.setHeader("x-content-type-options", "nosniff");
+    res.setHeader("content-type", "text/html; charset=utf-8");
+    res.setHeader("content-security-policy", "default-src 'none'; style-src 'unsafe-inline'; img-src data:");
+    res.end(`<!doctype html><html lang="${L}" dir="${ar ? "rtl" : "ltr"}"><head><meta charset="utf-8"><title>${esc(name)} - ${esc(v.project.name)}</title><style>body{font:14px/1.5 system-ui,sans-serif;max-width:820px;margin:2rem auto;padding:0 1rem;color:#0b1b3f}header{display:flex;align-items:center;gap:1rem;border-bottom:4px solid ${colour};padding-bottom:.8rem}header img{max-height:56px;max-width:180px}h1{font-size:22px;margin:0}h2{font-size:16px;margin:0}small{color:#475569;font-weight:400}section{border-top:1px solid #e2e8f0;padding:.8rem 0;break-inside:avoid}table{border-collapse:collapse;margin:1rem 0}td{border:1px solid #e2e8f0;padding:.5rem 1rem;text-align:center}.bar{height:8px;background:#e2e8f0;border-radius:4px}.bar i{display:block;height:8px;background:${colour};border-radius:4px}.foot{color:#475569;font-size:12px;margin-top:2rem}@media print{.noprint{display:none}}</style></head><body><header>${brand?.logo ? `<img src="${brand.logo}" alt="">` : ""}<div><h1>${esc(name)}</h1><div>${esc(v.project.name)} · ${esc(v.project.url)}</div></div></header><p class="noprint">${ar ? "للحفظ كملف PDF استخدم طباعة المتصفح." : "To save as PDF, use your browser's Print and choose Save as PDF."}</p><h2>${ar ? "ملخص" : "Summary"}</h2>${pct === null ? "" : `<div class="bar"><i style="width:${Math.round(pct)}%"></i></div><p>${ar ? "نسبة المشكلات الحرجة والعالية المُصلحة" : "Critical and high issues fixed"}: ${Math.round(pct)}%</p>`}<table><tr>${sev}</tr></table>${rows || `<p>${ar ? "لا توجد مشكلات مفتوحة." : "No open issues."}</p>`}<p class="foot">${v.lastCrawl ? esc(new Date(v.lastCrawl.finishedAt ?? Date.now()).toISOString().slice(0, 10)) : ""} · ${ar ? "بيانات مرصودة من فحص الموقع." : "Observed from a crawl of the site."}</p></body></html>`);
+  }
+
   // ---- one-click shareable read-only report link (30 days, revocable)
   @Post("projects/:projectId/report-share")
   @Roles(...WRITE)
@@ -226,6 +244,22 @@ export class EasyController {
   }
 }
 
+/** The read-only report data behind share links and the white-label report. Counts, guides and the site's own page addresses only. */
+export async function shareView(db: Db, projectId: string, L: Lang) {
+    const p = (await db.query<{ name: string; root_url: string; is_demo: boolean }>("SELECT name, root_url, is_demo FROM projects WHERE id = $1 AND archived_at IS NULL", [projectId])).rows[0];
+    if (!p) throw new NotFoundException("This link has expired or was turned off.");
+    const open = await openFindings(db, projectId);
+    const bySeverity: Record<string, number> = {};
+    for (const f of open) bySeverity[f.severity] = (bySeverity[f.severity] ?? 0) + 1;
+    const last = (await db.query<{ finished_at: Date | null; pages_crawled: number }>("SELECT finished_at, pages_crawled FROM crawl_runs WHERE project_id = $1 AND status = 'completed' ORDER BY finished_at DESC NULLS LAST LIMIT 1", [projectId])).rows[0] ?? null;
+    return {
+      info_class: "observed", isDemo: p.is_demo, project: { name: p.name, url: p.root_url }, lastCrawl: last ? { finishedAt: last.finished_at, pages: last.pages_crawled } : null,
+      bySeverity, progress: await progressFor(db, projectId),
+      doNext: doNext(open.map((f) => ({ id: f.id, ruleId: f.rule_id, severity: f.severity, affected: f.affected_count, title: f.title })), L, 3).map(({ score: _s, ...x }) => x),
+      issues: open.slice(0, 25).map((f) => { const g = guideFor(f.rule_id, L, { title: f.title ?? undefined, recommendation: f.recommendation ?? undefined }); return { severity: f.severity, title: f.title ?? f.rule_id, affected: f.affected_count, what: g.what, why: g.why, steps: g.steps, effort: g.effort }; }),
+    };
+}
+
 /** Public read-only view behind a share link. No login; the token is the only key and expires. Never exposes anything but counts, guides and the site's own page addresses. */
 @Controller("api/public")
 export class SharedReportController {
@@ -239,20 +273,8 @@ export class SharedReportController {
     const idx = (await this.pool.query<{ org_id: string; project_id: string }>("SELECT org_id, project_id FROM report_share_index WHERE token_hash = $1 AND expires_at > now()", [sha(token)])).rows[0];
     if (!idx) throw new NotFoundException("This link has expired or was turned off.");
     const L = lang(l);
-    return withTenant(idx.org_id, async (db) => {
-      const p = (await db.query<{ name: string; root_url: string; is_demo: boolean }>("SELECT name, root_url, is_demo FROM projects WHERE id = $1 AND archived_at IS NULL", [idx.project_id])).rows[0];
-      if (!p) throw new NotFoundException("This link has expired or was turned off.");
-      const open = await openFindings(db, idx.project_id);
-      const bySeverity: Record<string, number> = {};
-      for (const f of open) bySeverity[f.severity] = (bySeverity[f.severity] ?? 0) + 1;
-      const last = (await db.query<{ finished_at: Date | null; pages_crawled: number }>("SELECT finished_at, pages_crawled FROM crawl_runs WHERE project_id = $1 AND status = 'completed' ORDER BY finished_at DESC NULLS LAST LIMIT 1", [idx.project_id])).rows[0] ?? null;
-      return {
-        info_class: "observed", isDemo: p.is_demo, project: { name: p.name, url: p.root_url }, lastCrawl: last ? { finishedAt: last.finished_at, pages: last.pages_crawled } : null,
-        bySeverity, progress: await progressFor(db, idx.project_id),
-        doNext: doNext(open.map((f) => ({ id: f.id, ruleId: f.rule_id, severity: f.severity, affected: f.affected_count, title: f.title })), L, 3).map(({ score: _s, ...x }) => x),
-        issues: open.slice(0, 25).map((f) => { const g = guideFor(f.rule_id, L, { title: f.title ?? undefined, recommendation: f.recommendation ?? undefined }); return { severity: f.severity, title: f.title ?? f.rule_id, affected: f.affected_count, what: g.what, why: g.why, steps: g.steps, effort: g.effort }; }),
-      };
-    }, this.pool);
+    const view = await withTenant(idx.org_id, (db) => shareView(db, idx.project_id, L), this.pool);
+    return { ...view, brand: await brandFor(this.pool, idx.org_id) };
   }
 }
 

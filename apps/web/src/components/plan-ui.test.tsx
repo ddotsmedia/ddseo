@@ -31,10 +31,10 @@ describe("free-tier UI (plan 3A)", () => {
     expect(renderToString(<UsageMeters meters={m} locale="ar" />)).toContain("صفحات تم فحصها");
   });
   it("checklist shows open steps as links and disappears when everything is done", () => {
-    const labels = { title: "Get set up", done: "done", dismiss: "Hide", show: "Show", steps: Object.fromEntries(["site", "audit", "competitors", "prompts", "keywords"].map((k) => [k, { label: k, href: `/${k}` }])) };
-    const part = renderToString(<ChecklistWidget locale="en" labels={labels} steps={[{ id: "site", done: true }, { id: "audit", done: false }, { id: "competitors", done: false }, { id: "prompts", done: false }, { id: "keywords", done: false }]} />);
-    expect(part.replace(/<!-- -->/g, "")).toContain("1/5</span>"); expect(part).toContain('href="/en/audit"'); expect(part).not.toContain('href="/en/site"');
-    expect(renderToString(<ChecklistWidget locale="en" labels={labels} steps={["site", "audit", "competitors", "prompts", "keywords"].map((id) => ({ id, done: true }))} />)).toBe("");
+    const labels = { title: "Get set up", done: "done", dismiss: "Hide", show: "Show", steps: Object.fromEntries(["site", "audit", "google", "keywords", "prompts", "team"].map((k) => [k, { label: k, href: `/${k}` }])) };
+    const part = renderToString(<ChecklistWidget locale="en" labels={labels} steps={[{ id: "site", done: true }, { id: "audit", done: false }, { id: "google", done: false }, { id: "keywords", done: false }, { id: "prompts", done: false }, { id: "team", done: false }]} />);
+    expect(part.replace(/<!-- -->/g, "")).toContain("1/6</span>"); expect(part).toContain('href="/en/audit"'); expect(part).not.toContain('href="/en/site"');
+    expect(renderToString(<ChecklistWidget locale="en" labels={labels} steps={["site", "audit", "google", "keywords", "prompts", "team"].map((id) => ({ id, done: true }))} />)).toBe("");
   });
   it("breadcrumbs: Overview > page, nothing on the Overview itself", () => {
     mockPath = "/ar/plan";

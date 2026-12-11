@@ -284,7 +284,7 @@ export function fixListRows(items: { severity: string; title: string; affected: 
 }
 
 // ---- weekly email "Your SEO this week"
-export function weeklyDigestText(o: { project: string; wins: { title: string; pages?: number }[]; todos: { title: string; effortLabel: string }[]; link: string; lang: Lang }): { subject: string; body: string } {
+export function weeklyDigestText(o: { project: string; wins: { title: string; pages?: number }[]; todos: { title: string; effortLabel: string }[]; link: string; lang: Lang; extra?: string[] }): { subject: string; body: string } {
   const ar = o.lang === "ar";
   const wins = o.wins.slice(0, 3), todos = o.todos.slice(0, 3);
   const lines: string[] = [];
@@ -293,6 +293,7 @@ export function weeklyDigestText(o: { project: string; wins: { title: string; pa
   lines.push(...(wins.length ? wins.map((w, i) => `${i + 1}. ${w.title}${w.pages ? (ar ? ` (${w.pages} صفحة)` : ` (${w.pages} pages)`) : ""}`) : [ar ? "لا مشكلات حُلّت هذا الأسبوع بعد. ابدأ بالمهمة الأولى أدناه." : "No issues were fixed this week yet. Start with the first to-do below."]));
   lines.push("", ar ? "أهم 3 مهام" : "Top 3 to-dos");
   lines.push(...(todos.length ? todos.map((t, i) => `${i + 1}. ${t.title} - ${t.effortLabel}`) : [ar ? "لا مهام عاجلة. أحسنت." : "Nothing urgent. Well done."]));
+  if (o.extra?.length) lines.push(...o.extra);
   lines.push("", `${ar ? "افتح لوحتك" : "Open your dashboard"}: ${o.link}`, "", ar ? "لإيقاف هذا البريد افتح الإعدادات وأوقف الملخص الأسبوعي." : "To stop this email, open Settings and turn off the weekly summary.");
   return { subject: ar ? `موقعك هذا الأسبوع: ${o.project}` : `Your SEO this week: ${o.project}`, body: lines.join("\n") };
 }

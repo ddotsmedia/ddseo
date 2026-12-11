@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { TRUST_TICKS } from "@/lib/prefill";
 import type { Metadata } from "next";
 import { HOME, PUBLIC_MODULES, t2 } from "@/lib/public-content";
 import { HOW, MODULE_DETAIL, WHY } from "@/lib/site-content";
@@ -32,7 +33,9 @@ export default async function Welcome({ params }: { params: Promise<{ locale: st
               <Link href={`/${locale}/free-audit`} className="underline text-[var(--on-dark)]">{t2(HOME.ctaAudit, locale)}</Link>
               <Link href={`/${locale}/free-ai-check`} className="underline text-[var(--on-dark)]">{t2(HOME.ctaAi, locale)}</Link>
               <Link href={`/${locale}/sign-up`} className="underline text-[var(--on-dark)]" data-testid="cta-start-free">{t2(HOME.ctaLic, locale)}</Link>
+              <Link href={`/${locale}/demo`} className="underline text-[var(--on-dark)]" data-testid="cta-demo">{L("Explore the live demo (no sign-up)", "استكشف النسخة التجريبية (بلا تسجيل)")}</Link>
             </div>
+            <ul className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-[var(--on-dark)]" data-testid="trust-ticks">{TRUST_TICKS.map((x) => <li key={x.en}>✓ {t2(x, locale)}</li>)}</ul>
           </div>
           <div className="hidden text-[var(--text)] lg:block" aria-hidden={false}>
             <SampleFrame locale={locale} title={L("What a finding looks like", "هكذا تبدو الملاحظة")} rows={[[L("Pages crawled", "الصفحات المفحوصة"), "100"], [L("Missing canonical", "بلا canonical"), "12"], [L("GPTBot", "GPTBot"), L("blocked", "محظور")], [L("Mentioned in AI answers", "مذكور في إجابات الذكاء"), "6 / 20"]]} note={L("Every finding links to the page, the rule and the evidence.", "كل ملاحظة ترتبط بالصفحة والقاعدة والدليل.")} />

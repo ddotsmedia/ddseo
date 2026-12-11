@@ -766,8 +766,11 @@
     "site": "Add your website",
     "audit": "See your first audit",
     "competitors": "Add a competitor",
-    "prompts": "Track your first AI questions",
-    "keywords": "Track your first keywords"
+    "prompts": "Track 5 AI questions",
+    "keywords": "Track 10 keywords",
+    "google": "Connect Google (optional)",
+    "team": "Invite a teammate (optional)",
+    "skip": "Skip"
   },
   "hints": {
     "close": "Got it",

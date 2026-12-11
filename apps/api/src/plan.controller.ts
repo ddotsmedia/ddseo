@@ -3,7 +3,7 @@ import { randomBytes } from "node:crypto";
 import { resolveTxt } from "node:dns/promises";
 import { guardedFetch } from "@ddseo/crawler";
 import { withTenant, createOrganisation, type Db } from "@ddseo/db";
-import { checklistProgress, detectMarket, normaliseSite, pageHasVerifyTag, suggestPromptsAndKeywords, txtHasVerify, verifyMetaTag, verifyTxtValue, type Lang, VERIFIED_FREE_CRAWL_PAGES } from "@ddseo/shared";
+import { WIZARD_KEYWORDS, WIZARD_PROMPTS, checklistProgress, detectMarket, normaliseSite, pageHasVerifyTag, suggestPromptsAndKeywords, txtHasVerify, verifyMetaTag, verifyTxtValue, type Lang, VERIFIED_FREE_CRAWL_PAGES } from "@ddseo/shared";
 import type pg from "pg";
 import { AI_QUEUE, type AiQueue } from "./queue.js";
 import { CRAWL_QUEUE, type CrawlQueue } from "./queue.js";
@@ -241,20 +241,22 @@ export class PlanController {
     return { removed: true };
   }
 
-  // ---- onboarding checklist (5 steps), derived from the data
+  // ---- getting-started wizard (6 steps), derived from the data so it resumes by itself
   @Get("projects/:projectId/onboarding-checklist")
   @UseGuards(AuthGuard, TenantGuard)
   async checklist(@Tenant() t: TenantCtx, @Param("projectId", ParseUUIDPipe) projectId: string) {
     return this.tx(t, async (db) => {
       if (!(await db.query("SELECT 1 FROM projects WHERE id = $1", [projectId])).rows[0]) throw new NotFoundException("project not found");
       const has = async (sql: string) => !!(await db.query(sql, [projectId])).rows[0];
-      return checklistProgress({
+      const count = async (sql: string) => Number((await db.query(sql, [projectId])).rows[0].n);
+      return { ...checklistProgress({
         site: true,
         audit: await has("SELECT 1 FROM crawl_runs WHERE project_id = $1 AND status = 'completed' LIMIT 1"),
-        competitors: await has("SELECT 1 FROM competitors WHERE project_id = $1 LIMIT 1"),
-        prompts: await has("SELECT 1 FROM prompt_cohorts WHERE project_id = $1 LIMIT 1"),
-        keywords: await has("SELECT 1 FROM keyword_sets WHERE project_id = $1 LIMIT 1"),
-      });
+        google: await has("SELECT 1 FROM connectors WHERE project_id = $1 AND provider = 'google' AND status IN ('connected','partial') LIMIT 1"),
+        keywords: await count("SELECT count(*)::int n FROM keywords k JOIN keyword_sets s ON s.id = k.keyword_set_id WHERE s.project_id = $1") >= WIZARD_KEYWORDS,
+        prompts: await count("SELECT count(*)::int n FROM prompts p JOIN prompt_cohorts c ON c.id = p.cohort_id WHERE c.project_id = $1 AND c.version = (SELECT max(version) FROM prompt_cohorts x WHERE x.project_id = c.project_id AND x.name = c.name)") >= WIZARD_PROMPTS,
+        team: !!(await db.query("SELECT 1 FROM memberships WHERE org_id = $1 OFFSET 1 LIMIT 1", [t.orgId])).rows[0] || !!(await db.query("SELECT 1 FROM team_invites WHERE org_id = $1 LIMIT 1", [t.orgId])).rows[0],
+      }), counts: { keywords: await count("SELECT count(*)::int n FROM keywords k JOIN keyword_sets s ON s.id = k.keyword_set_id WHERE s.project_id = $1"), prompts: await count("SELECT count(*)::int n FROM prompts p JOIN prompt_cohorts c ON c.id = p.cohort_id WHERE c.project_id = $1"), keywordsNeeded: WIZARD_KEYWORDS, promptsNeeded: WIZARD_PROMPTS } };
     });
   }
 }

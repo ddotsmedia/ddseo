@@ -200,7 +200,7 @@ d("api: free tier, upgrade by licence key, verification, onboarding, share toggl
     expect(fin.body.runId).toBeTruthy(); expect(["queued", "needs_key"]).toContain(fin.body.aiCheck);
     const pid = fin.body.projectId as string;
     const ck = (await h.get(`/api/projects/${pid}/onboarding-checklist`).set(as(u, o))).body;
-    expect(ck).toMatchObject({ total: 5, done: 4 }); expect(ck.steps.find((s: { id: string }) => s.id === "audit").done).toBe(false);   // the crawl has not completed yet
+    expect(ck).toMatchObject({ total: 6, done: 3 }); expect(ck.steps.find((s: { id: string }) => s.id === "audit").done).toBe(false);   // the crawl has not completed yet
     expect((await h.get(`/api/projects/${pid}/tools`).set(as(u, o))).body).toMatchObject({ audit: { state: "setup" }, rank: { state: "ready", tracked: 10 }, ai: { state: "waiting" }, backlinks: { state: "setup" }, local: { state: "setup" } });
     // again with the same site: reuses the project instead of failing
     expect((await h.post("/api/onboarding/finish").set(as(u, o)).send({ site: "acme-onboard.ae", competitors: [], prompts: [], keywords: [] })).body).toMatchObject({ existing: true, projectId: pid });

@@ -37,3 +37,10 @@ export async function del(path: string, orgId: string): Promise<{ ok: boolean; s
     return { ok: res.ok, status: res.status, data: await res.json().catch(() => undefined) };
   } catch { return { ok: false, status: 0 }; }
 }
+export async function patch(path: string, orgId: string, body?: unknown): Promise<{ ok: boolean; status: number; data?: any; error?: string }> {
+  try {
+    const res = await fetch(path, { method: "PATCH", credentials: "include", headers: { "content-type": "application/json", "x-org-id": orgId }, body: JSON.stringify(body ?? {}) });
+    const data = await res.json().catch(() => undefined);
+    return { ok: res.ok, status: res.status, data, error: res.ok ? undefined : describeError(res.status, data) };
+  } catch { return { ok: false, status: 0, error: "Could not reach the server. Try again shortly." }; }
+}

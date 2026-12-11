@@ -24,3 +24,11 @@ export function runOptionsFromEnv(env: NodeJS.ProcessEnv = process.env): RunOpti
     probes: env.SITE_PROBES === "1" ? guardedProbes({}, env.CRAWL_USER_AGENT) : undefined,
   };
 }
+
+const SURFACES = ["chatgpt", "gemini", "claude", "perplexity", "google_ai_mode"] as const;
+/** AI answer surfaces collected for prompt tracking. Claude is on by default (DataForSEO LLM responses); override with AI_SURFACES=chatgpt,claude,... Unknown names are ignored. Grok is not offered by any provider yet. */
+export function aiSurfaces(env: NodeJS.ProcessEnv = process.env): { surface: (typeof SURFACES)[number]; method: "ai_interface" }[] {
+  const wanted = (env.AI_SURFACES ?? "chatgpt,perplexity,claude").split(",").map((s) => s.trim().toLowerCase());
+  const list = SURFACES.filter((s) => wanted.includes(s));
+  return (list.length ? list : (["chatgpt", "claude", "perplexity"] as const)).map((surface) => ({ surface, method: "ai_interface" as const }));
+}

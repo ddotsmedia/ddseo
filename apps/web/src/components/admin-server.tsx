@@ -14,7 +14,7 @@ export const tableLabels = (locale: string): TableLabels => {
 
 const TABS: [string, string, string][] = [
   ["", "Today", "اليوم"], ["/users", "Users", "المستخدمون"], ["/workspaces", "Workspaces", "مساحات العمل"], ["/licences", "Licences", "التراخيص"], ["/requests", "Requests", "الطلبات"],
-  ["/projects", "Projects", "المشاريع"], ["/queues", "Queues", "الطوابير"], ["/providers", "Providers", "المزوّدون"], ["/system", "System", "النظام"], ["/emails", "Emails", "البريد"],
+  ["/projects", "Projects", "المشاريع"], ["/queues", "Queues", "الطوابير"], ["/providers", "Providers", "المزوّدون"], ["/system", "System", "النظام"], ["/emails", "Emails", "البريد"], ["/outreach", "Outreach links", "روابط التواصل"],
   ["/settings", "Settings", "الإعدادات"], ["/admins", "Admins", "المسؤولون"], ["/audit", "Audit log", "سجل التدقيق"], ["/guide", "Guide", "الدليل"],
 ];
 

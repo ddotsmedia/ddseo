@@ -13,6 +13,8 @@ import { ShareControl } from "@/components/share-control";
 import { ShareDownload } from "@/components/share-download";
 import { InfoTip } from "@/components/info-tip";
 import { getMode } from "@/lib/mode";
+import { WorkflowHome } from "@/components/workflow-home";
+import { WhiteLabelButton } from "@/components/p1-misc";
 
 type Q3 = { citedByAi: { citationRate: number | null; answers: number | null }; contentMatchesIntent: { ctaMissingPages: number | null; contactRouteMissingPages: number | null; bofuGaps: number | null }; proofWeShow: { pages: number | null; data: number | null; examples: number | null; authors: number | null } };
 
@@ -80,11 +82,12 @@ export default async function Overview({ params }: { params: Promise<{ locale: s
         </div>
         <div className="grid gap-2 justify-items-end">
         <CrawlButton org={org} project={project} activeRun={o.latestRun?.id} activeStatus={o.latestRun?.status} disabledReason={o.crawlable ? undefined : at("sampleProject")} />
-        {!o.isDemo && <><ShareControl org={org} project={project} /><ShareDownload org={org} project={project} /></>}
+        {!o.isDemo && <><ShareControl org={org} project={project} /><ShareDownload org={org} project={project} /><WhiteLabelButton org={org} project={project} locale={locale} label={ar ? "تقرير بعلامتك" : "White-label report"} /></>}
         </div>
       </div>
 
-      {cl.ok && !o.isDemo && <ChecklistWidget steps={cl.data.steps} locale={locale} labels={{ title: ot("title"), done: ot("done"), dismiss: ot("dismiss"), show: ot("show"), steps: { site: { label: ot("site"), href: "/projects" }, audit: { label: ot("audit"), href: "/site-health" }, competitors: { label: ot("competitors"), href: "/geo/competitors" }, prompts: { label: ot("prompts"), href: "/geo/prompts" }, keywords: { label: ot("keywords"), href: "/keywords" } } }} />}
+      {cl.ok && !o.isDemo && <ChecklistWidget steps={cl.data.steps} locale={locale} labels={{ title: ot("title"), done: ot("done"), dismiss: ot("dismiss"), show: ot("show"), skip: ot("skip"), steps: { site: { label: ot("site"), href: "/projects" }, audit: { label: ot("audit"), href: "/site-health" }, google: { label: ot("google"), href: "/setup" }, keywords: { label: ot("keywords"), href: "/keywords" }, prompts: { label: ot("prompts"), href: "/geo/prompts" }, team: { label: ot("team"), href: "/team" } } }} optional={["google", "team"]} />}
+      {!expert && <WorkflowHome locale={locale} />}
       <ToolCards org={org} project={project} locale={locale} />
 
       {easy.ok && (

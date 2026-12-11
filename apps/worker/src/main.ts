@@ -9,7 +9,7 @@ import { storageFromEnv } from "./config.js";
 import { googleConfigFromEnv } from "@ddseo/providers";
 import { encKeyFromEnv } from "@ddseo/shared";
 import { closePool } from "@ddseo/db";
-import { runOptionsFromEnv } from "./config.js";
+import { aiSurfaces, runOptionsFromEnv } from "./config.js";
 
 const role = process.argv.find((a) => a.startsWith("--role="))?.split("=")[1] ?? "worker";
 if (role !== "worker") { console.error(`role ${role} not implemented yet`); process.exit(1); }
@@ -25,7 +25,7 @@ const { DFS_LOGIN, DFS_PASSWORD } = process.env;
 const ranker = DFS_LOGIN && DFS_PASSWORD ? startRankWorker({ serp: new DataForSeoSerp({ login: DFS_LOGIN, password: DFS_PASSWORD }), storage: storageFromEnv(), maxUsd: Number(process.env.RANK_MAX_USD_PER_RUN ?? 1), useBudget: process.env.USE_BUDGET !== "0" }) : null;
 if (!ranker) console.warn(JSON.stringify({ level: "warn", msg: "rank.disabled", reason: "DFS_LOGIN/DFS_PASSWORD not set" }));
 ranker?.on("failed", (job, e) => console.error(JSON.stringify({ level: "error", msg: "rank.failed", job: job?.id, err: e.message })));
-const aiWorker = DFS_LOGIN && DFS_PASSWORD ? startAiWorker({ provider: new DataForSeoAi({ login: DFS_LOGIN, password: DFS_PASSWORD }), surfaces: [{ surface: "chatgpt", method: "ai_interface" }, { surface: "perplexity", method: "ai_interface" }], maxUsd: Number(process.env.AI_MAX_USD_PER_RUN ?? 1), useBudget: process.env.USE_BUDGET !== "0" }) : null;
+const aiWorker = DFS_LOGIN && DFS_PASSWORD ? startAiWorker({ provider: new DataForSeoAi({ login: DFS_LOGIN, password: DFS_PASSWORD }), surfaces: aiSurfaces(), maxUsd: Number(process.env.AI_MAX_USD_PER_RUN ?? 1), useBudget: process.env.USE_BUDGET !== "0" }) : null;
 aiWorker?.on("failed", (job, e) => console.error(JSON.stringify({ level: "error", msg: "ai.failed", job: job?.id, err: e.message })));
 const taskWorker = startTaskWorker({ render_check: renderTask(), ...(googleCfg && process.env.TOKEN_ENC_KEY ? { merchant_sync: merchantTask({ cfg: googleCfg, key: encKeyFromEnv() }), gbp_sync: gbpSyncTask({ cfg: googleCfg, key: encKeyFromEnv() }) } : {}), ...(DFS_LOGIN && DFS_PASSWORD ? { local_grid: localGridTask({ maps: (q, m) => mapsRank({ login: DFS_LOGIN, password: DFS_PASSWORD }, q, m) }) } : {}) });
 taskWorker.on("failed", (job, e) => console.error(JSON.stringify({ level: "error", msg: "task.failed", job: job?.id, err: e.message })));

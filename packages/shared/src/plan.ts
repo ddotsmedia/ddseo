@@ -46,8 +46,10 @@ export function pageHasVerifyTag(html: string, token: string): boolean {
 }
 export const txtHasVerify = (records: string[][], token: string) => records.some((r) => r.join("") === verifyTxtValue(token));
 
-/** Onboarding checklist (5 steps); `done` flags come from the data. */
-export const CHECKLIST_STEPS = ["site", "audit", "competitors", "prompts", "keywords"] as const;
+/** Getting-started wizard (plan 2S): 6 steps; `done` flags come from the data, so it resumes by itself. google and team are optional (skippable in the UI). */
+export const CHECKLIST_STEPS = ["site", "audit", "google", "keywords", "prompts", "team"] as const;
+export const OPTIONAL_STEPS: readonly string[] = ["google", "team"];
+export const WIZARD_KEYWORDS = 10, WIZARD_PROMPTS = 5;
 export type ChecklistStep = (typeof CHECKLIST_STEPS)[number];
 export function checklistProgress(done: Partial<Record<ChecklistStep, boolean>>) {
   const steps = CHECKLIST_STEPS.map((id) => ({ id, done: !!done[id] }));

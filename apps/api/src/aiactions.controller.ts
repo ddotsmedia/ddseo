@@ -1,6 +1,6 @@
 import { BadRequestException, Body, Controller, Get, HttpException, Inject, NotFoundException, Param, ParseUUIDPipe, Post, Query, UseGuards } from "@nestjs/common";
 import { withTenant, type Db } from "@ddseo/db";
-import { briefPrompt, parseBrief, parseTitleMeta, parseUpgrades, titleMetaPrompt, topicCoverage, upgradePrompt } from "@ddseo/shared";
+import { EMPTY_VOICE, briefPrompt, parseVoice, voiceFlagsFor, parseBrief, parseTitleMeta, parseUpgrades, titleMetaPrompt, topicCoverage, upgradePrompt } from "@ddseo/shared";
 import { AI_ACTIONS_VERSION, PERCEPTION_VERSION, aggregatePerception, parsePerception, perceptionPrompt, type Perception, longTailPrompt, parseAngles, parseLongTail, serpPrompt, type SerpItemIn } from "@ddseo/shared";
 import type pg from "pg";
 import { SUMMARY_LLM, type SummaryLlm } from "./llm.js";
@@ -118,7 +118,10 @@ export class AiActionsController {
     let out: T;
     try { out = await call(); } catch (e) { if (e instanceof BadRequestException) throw e; throw new HttpException({ code: "ai_unavailable", message: "The AI service did not give a usable answer. Please try again." }, 502); }
     const saved = await this.save(db, t, userId, projectId, kind, subject, input, out);
-    return { id: saved.id, infoClass: "generated", model: this.llm.model, subject, evidence: input, result: out };
+    // Brand voice (plan 2S): flags only, computed on the way out, never stored and never a rewrite.
+    const vr = (await db.query("SELECT voice FROM brand_voice WHERE project_id = $1", [projectId])).rows[0];
+    const voiceFlags = vr ? voiceFlagsFor(kind, out, parseVoice(vr.voice ?? EMPTY_VOICE)) : null;
+    return { id: saved.id, infoClass: "generated", model: this.llm.model, subject, evidence: input, result: out, voiceFlags };
   }
 
   /** Content brief v2: built from the stored top results, their People Also Ask questions and the terms most titles share. */

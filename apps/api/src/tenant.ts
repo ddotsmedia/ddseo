@@ -41,7 +41,7 @@ export class TenantGuard implements CanActivate {
     if (!role) throw new ForbiddenException();
     // An expired, suspended or revoked licence makes the workspace read-only (renewal requests stay possible).
     if (!["GET", "HEAD", "OPTIONS"].includes(req.method) && !String(req.path).endsWith("/licence/request-renewal")) {
-      const lic = (await this.pool.query("SELECT status, suspended, redeemed_at, expires_at FROM licences WHERE redeemed_org = $1 AND status = 'redeemed'", [orgId])).rows[0];
+      const lic = (await this.pool.query("SELECT status, suspended, redeemed_at, expires_at FROM licences WHERE redeemed_org = coalesce((SELECT agency_org_id FROM agency_link_index WHERE client_org_id = $1), $1) AND status = 'redeemed'", [orgId])).rows[0];
       let s = licenceState(lic).state;
       if ((await this.pool.query("SELECT 1 FROM workspace_overrides WHERE org_id = $1 AND suspended", [orgId])).rows[0]) s = "suspended";   // admin hard suspension (works without a licence)
       // No licence = the free plan (limits are enforced in usage.ts); a licence is an upgrade, never a gate.

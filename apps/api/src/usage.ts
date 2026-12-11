@@ -56,7 +56,7 @@ export interface PlanInfo { tier: Tier; verified: boolean; limits: LimitSet | nu
  *  - expired/suspended licences stay read-only (TenantGuard) and are not limited further here.
  */
 export async function planOf(pool: pg.Pool, orgId: string): Promise<PlanInfo> {
-  const lic = (await pool.query("SELECT status, suspended, redeemed_at, expires_at FROM licences WHERE redeemed_org = $1 AND status = 'redeemed'", [orgId])).rows[0];
+  const lic = (await pool.query("SELECT status, suspended, redeemed_at, expires_at FROM licences WHERE redeemed_org = coalesce((SELECT agency_org_id FROM agency_link_index WHERE client_org_id = $1), $1) AND status = 'redeemed'", [orgId])).rows[0];
   const state = licenceState(lic).state;
   if (state === "active") return { tier: "growth", verified: false, limits: await effectiveLimits(pool, orgId, planLimits("growth", false)!), licenceState: state };
   if (state === "expired" || state === "suspended") return { tier: "growth", verified: false, limits: null, licenceState: state };

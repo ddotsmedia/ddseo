@@ -25,3 +25,4 @@ export * from "./local.js";
 export * from "./roadmap.js";
 export * from "./easy.js";
 export * from "./plan.js";
+export * from "./p1.js";

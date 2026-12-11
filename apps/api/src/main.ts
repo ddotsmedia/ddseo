@@ -3,6 +3,7 @@ import { getPool } from "@ddseo/db";
 import { createApp } from "./app.js";
 import { storageFromEnv } from "./work.controller.js";
 import { sendDueReminders } from "./reminders.js";
+import { sendInstantAlerts } from "./alerts.js";
 import { sendWeeklyDigests } from "./digest.js";
 import { sweepExpiredWorkspaces } from "./retention.js";
 import { sweepStaleRuns } from "./stale.js";
@@ -18,6 +19,7 @@ const schedulersOn = (process.env.DDSEO_SCHEDULERS ?? "on").toLowerCase() !== "o
 // The admin panel can also pause the sweeps at runtime (Settings -> schedulers); checked on every tick.
 const sweepsAllowed = async () => (await getSetting(pool, "schedulers_on").catch(() => true)) !== false;
 // Licence reminders (day 75, day 88, expiry): idempotent via the outbox, so an hourly sweep is safe.
+if (schedulersOn) setInterval(() => { sweepsAllowed().then(async (ok) => { if (ok) await sendInstantAlerts(pool); }).catch((e) => console.error(JSON.stringify({ level: "warn", msg: "alerts.failed", err: (e as Error).message }))); }, 3_600_000).unref();
 if (schedulersOn) setInterval(() => { sweepsAllowed().then(async (ok) => { if (ok) await sendDueReminders(pool); }).catch((e) => console.error(JSON.stringify({ level: "warn", msg: "reminders.failed", err: (e as Error).message }))); }, 3_600_000).unref();
 // Weekly "Your SEO this week" email (Mondays, UTC; per-user opt-out in Settings; deduped per user, project and week).
 if (schedulersOn) setInterval(() => { sweepsAllowed().then(async (ok) => { if (ok) await sendWeeklyDigests(pool); }).catch((e) => console.error(JSON.stringify({ level: "warn", msg: "digest.failed", err: (e as Error).message }))); }, 3_600_000).unref();

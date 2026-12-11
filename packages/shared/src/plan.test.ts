@@ -23,8 +23,8 @@ describe("plans", () => {
     expect(txtHasVerify([[verifyTxtValue("nope")]], tok)).toBe(false);
   });
   it("checklist progress", () => {
-    expect(checklistProgress({})).toMatchObject({ done: 0, total: 5, next: "site", complete: false });
-    expect(checklistProgress({ site: true, audit: true, competitors: true, prompts: true, keywords: true })).toMatchObject({ done: 5, complete: true, next: null });
+    expect(checklistProgress({})).toMatchObject({ done: 0, total: 6, next: "site", complete: false });
+    expect(checklistProgress({ site: true, audit: true, google: true, prompts: true, keywords: true, team: true })).toMatchObject({ done: 6, complete: true, next: null });
   });
   it("suggestions are editable starting points, capped, and Arabic when asked", () => {
     const en = suggestPromptsAndKeywords({ brand: "Acme", topics: ["crm software", "crm software", "invoicing"], lang: "en" });

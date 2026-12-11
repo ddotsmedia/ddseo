@@ -5,6 +5,7 @@ import { SeverityChip } from "@/components/chips";
 import { DoNextCard, ProgressCard, type DoNextItem, type Progress } from "../../../(app)/easy-cards";
 
 type Shared = {
+  brand: { name: string; logo: string | null; colour: string } | null;
   isDemo: boolean; project: { name: string; url: string }; lastCrawl: { finishedAt: string | null; pages: number } | null; progress: Progress; doNext: DoNextItem[];
   issues: { severity: string; title: string; affected: number; what: string; why: string; steps: string[]; effort: string }[];
 };
@@ -19,6 +20,7 @@ export default async function SharedReport({ params }: { params: Promise<{ local
   const r = res.data;
   return (
     <section className="grid gap-6" data-testid="shared-report">
+      {r.brand && <div className="flex items-center gap-3 border-b-4 pb-3" style={{ borderColor: r.brand.colour }} data-testid="shared-brand">{r.brand.logo && <img src={r.brand.logo} alt="" className="max-h-12 max-w-[10rem]" />}<span className="text-lg font-semibold">{r.brand.name}</span></div>}
       <div>
         <h1 className="text-2xl font-semibold">{t("sharedTitle", { name: r.project.name })}</h1>
         <p className="mt-1 text-sm text-[var(--muted)]">{t("sharedReadonly")}{r.lastCrawl?.finishedAt ? ` · ${new Date(r.lastCrawl.finishedAt).toLocaleDateString(locale)}` : ""}</p>
@@ -35,7 +37,7 @@ export default async function SharedReport({ params }: { params: Promise<{ local
             </li>))}</ul>
         )}
       </div>
-      <Link href={`/${locale}/sign-up`} className="btn w-fit">{t("sharedCta")}</Link>
+      {!r.brand && <Link href={`/${locale}/sign-up`} className="btn w-fit">{t("sharedCta")}</Link>}
     </section>
   );
 }

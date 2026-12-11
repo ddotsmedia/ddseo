@@ -21,7 +21,7 @@ d("api: public tools (free audit, free AI check, licence request)", () => {
     app = await createApp(pool, { queue: noQ, collectQueue: noQ, rankQueue: noQ, aiQueue: noQ, publicDeps: {
       guard: { allowLoopbackForTesting: true }, perHostIntervalMs: 0, limiter,
       send: async (m) => { sent.push(m); return true; }, turnstile: async () => humans,
-      sampleAnswers: async (brand) => [{ prompt: `best ${brand}`, mentioned: true, cited: false }],
+      sampleAnswers: async (brand) => [{ prompt: `best ${brand}`, mentioned: true, cited: false }, { prompt: `${brand} reviews`, assistant: "claude", mentioned: true, cited: false, recommended: true }, { prompt: `${brand} vs rival`, assistant: "gemini", mentioned: false, cited: false }],
     } });
     await app.init(); http = request(app.getHttpServer());
   });
@@ -76,8 +76,11 @@ d("api: public tools (free audit, free AI check, licence request)", () => {
     expect(r.body.answerSampling).toMatchObject({ status: "ok" });
     expect(r.body.cta.text).toBe("Request a free licence key");
     expect(Object.keys(r.body)).not.toContain("score");
+    // one card per assistant; only assistants that really answered get a result, the rest stay "not tested"
+    expect(Object.fromEntries(r.body.assistants.map((a: { id: string; status: string }) => [a.id, a.status]))).toEqual({ chatgpt: "not_tested", gemini: "not_mentioned", claude: "recommends", perplexity: "not_tested", google_ai_overviews: "not_tested" });
     const nob = await http.post("/api/public/ai-check").send({ url: site.origin });
     expect(nob.body.answerSampling).toMatchObject({ status: "not_run", reason: "needs_provider" });
+    expect(nob.body.assistants.map((a: { status: string }) => a.status)).toEqual(["not_tested", "not_tested", "not_tested", "not_tested", "not_tested"]);   // never a pre-filled "does not recommend you"
   });
 
   it("licence request: Turnstile, verified email, one licence per email and per company domain, key shown once", async () => {

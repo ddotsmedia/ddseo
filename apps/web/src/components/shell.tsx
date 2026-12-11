@@ -2,7 +2,8 @@ import { Suspense, type ReactNode } from "react";
 import Link from "next/link";
 import { getTranslations } from "next-intl/server";
 import { MODULES } from "@/lib/modules";
-import { apiGet, getProjects, resolveCtx } from "@/lib/api";
+import { apiGet, getOrgs, getProjects, resolveCtx } from "@/lib/api";
+import { HelpLink, OrgSwitcher } from "./p1-misc";
 import { AutoWorkspace, DeleteAccount } from "./no-workspace";
 import { SiteBanner } from "./site-banner";
 import { LocaleToggle, ProjectSwitcher, UserMenu } from "./shell-client";
@@ -23,6 +24,7 @@ export async function Shell({ locale, children }: { locale: string; children: Re
   // Independent calls run together; each has an 8 s cap (apiGet), so a hung API degrades instead of freezing the page.
   const [ctx, adminStatus] = await Promise.all([resolveCtx(), apiGet<{ admin: boolean }>("/api/account/status")]);
   const { org, project, noWorkspace } = ctx;
+  const orgsRes = await getOrgs();
   const projects = org ? await getProjects(org) : null; // already fetched (and memoised) by resolveCtx
   const isAdmin = adminStatus.ok && adminStatus.data.admin;
   const degraded = !org && !noWorkspace; // orgs call failed or timed out: say so instead of showing dead-looking empty pages
@@ -37,7 +39,7 @@ export async function Shell({ locale, children }: { locale: string; children: Re
       { href: L("/actions"), label: t("nav.actions") }, { href: L("/kpis"), label: x("Goals & outcomes", "الأهداف والنتائج") }, { href: L("/roadmap"), label: x("Roadmap and checklist", "خارطة الطريق") },
       { href: L("/experiments"), label: x("Experiments", "التجارب") }, { href: L("/reports"), label: t("shell.reports") }] },
     { title: t("shell.settings"), items: [
-      { href: L("/settings"), label: t("shell.settings") }, { href: L("/projects"), label: t("shell.projects") }, { href: L("/setup"), label: t("shell.setup") }, { href: L("/plan"), label: t("shell.plan") }] },
+      { href: L("/settings"), label: t("shell.settings") }, { href: L("/projects"), label: t("shell.projects") }, { href: L("/setup"), label: t("shell.setup") }, { href: L("/team"), label: x("Team", "الفريق") }, { href: L("/agency"), label: x("Agency", "الوكالة") }, { href: L("/plan"), label: t("shell.plan") }] },
     ...(isAdmin ? [{ title: x("Admin", "الإدارة"), items: [{ href: process.env.ADMIN_HOST ? `https://${process.env.ADMIN_HOST}/${locale}/admin` : L("/admin"), label: x("Admin panel", "لوحة الإدارة"), external: true }] }] : []),
   ];
   const nav = <SideNav groups={groups} locale={locale} />;
@@ -67,13 +69,14 @@ export async function Shell({ locale, children }: { locale: string; children: Re
             <summary className="btn btn-ghost cursor-pointer list-none" aria-label={t("shell.menu")}>☰</summary>
             <div className="app-sidebar absolute start-0 top-full z-30 mt-1 max-h-[80vh] w-64 overflow-y-auto rounded-xl p-2 shadow-lg">{nav}</div>
           </details>
+          {orgsRes.ok && <OrgSwitcher orgs={orgsRes.data} current={org} label={x("Workspace", "مساحة العمل")} locale={locale} />}
           {org && projects?.ok && projects.data.length > 0
             ? <ProjectSwitcher org={org} current={project} projects={projects.data} label={t("shell.project")} />
             : <select aria-label={t("shell.project")} className="input max-w-[16rem]" disabled><option>{degraded ? t("stateUi.apiSlow") : t("shell.noProjects")}</option></select>}
           <div className="ms-auto flex items-center gap-2">
             <PaletteButton label={t("easy.searchButton")} />
             <ModeToggle mode={mode} />
-            <Link href={L("/guide")} className="btn btn-ghost" aria-label={t("easy.helpLink")}>?</Link>
+            <HelpLink locale={locale} label={t("easy.helpLink")} />
             <LocaleToggle locale={locale} label={t("shell.language")} />
             <UserMenu locale={locale} label={t("shell.user")} signOut={t("shell.signOut")} />
           </div>
