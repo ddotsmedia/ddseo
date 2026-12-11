@@ -6,7 +6,7 @@ import { HOW, MODULE_DETAIL, WHY } from "@/lib/site-content";
 import { SITE, pageMeta } from "@/lib/seo";
 import { InstantCheck } from "@/components/instant-check";
 import { Explainer, PlanCard } from "@/components/public-sections";
-import { SampleFrame } from "@/components/site-ui";
+import { SampleBadge } from "@/components/site-ui";
 import { JsonLd } from "@/components/json-ld";
 
 export async function generateMetadata({ params }: { params: Promise<{ locale: string }> }): Promise<Metadata> {
@@ -38,7 +38,7 @@ export default async function Welcome({ params }: { params: Promise<{ locale: st
             <ul className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-[var(--on-dark)]" data-testid="trust-ticks">{TRUST_TICKS.map((x) => <li key={x.en}>✓ {t2(x, locale)}</li>)}</ul>
           </div>
           <div className="hidden text-[var(--text)] lg:block" aria-hidden={false}>
-            <SampleFrame locale={locale} title={L("What a finding looks like", "هكذا تبدو الملاحظة")} rows={[[L("Pages crawled", "الصفحات المفحوصة"), "100"], [L("Missing canonical", "بلا canonical"), "12"], [L("GPTBot", "GPTBot"), L("blocked", "محظور")], [L("Mentioned in AI answers", "مذكور في إجابات الذكاء"), "6 / 20"]]} note={L("Every finding links to the page, the rule and the evidence.", "كل ملاحظة ترتبط بالصفحة والقاعدة والدليل.")} />
+            <figure className="card grid gap-2 p-2" data-testid="hero-shot"><div className="flex justify-end px-1 pt-1"><SampleBadge locale={locale} /></div><img src={`/hero/demo-${locale === "ar" ? "ar" : "en"}.webp`} width={960} height={1123} loading="eager" alt={L("DDSEO demo workspace: next fixes, progress and AI assistant answers for a sample clinic website", "مساحة عمل DDSEO التجريبية: الإصلاحات التالية والتقدم وإجابات مساعدي الذكاء لموقع عيادة تجريبي")} className="h-auto w-full rounded-lg" /><figcaption className="px-2 pb-1 text-xs text-[var(--muted)]">{L("Sample data, not a real customer.", "بيانات تجريبية وليست لعميل حقيقي.")}</figcaption></figure>
           </div>
         </div>
       </section>

@@ -92,4 +92,8 @@ describe("free tool wording", () => {
     expect(renderToString(<SampleFrame locale="ar" title="t" rows={[["a", "1"]]} />)).toContain("بيانات تجريبية");
     expect(renderToString(<DraftBanner locale="en" />)).toContain("Draft");
   });
+  it("hero screenshots exist for en and ar and stay under 150 KB", async () => {
+    const fs = await import("node:fs");
+    for (const l of ["en", "ar"]) { const f = new URL(`../../public/hero/demo-${l}.webp`, import.meta.url); expect(fs.statSync(f).size).toBeLessThan(150 * 1024); }
+  });
 });

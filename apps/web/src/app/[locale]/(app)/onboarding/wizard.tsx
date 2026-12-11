@@ -96,6 +96,7 @@ export function Wizard({ org, locale }: { org: string; locale: string }) {
               {!det.reachable && <p className="text-xs text-[var(--muted)]">{t("unreachable")}</p>}
             </div>
             <p className="text-sm text-[var(--muted)]">{det.competitorsNeedKey ? t("q2noKey") : t("q2sub")}</p>
+            {det.competitorsNeedKey && <p className="text-xs text-[var(--muted)]" data-testid="competitor-tip">{t("q2tip")}</p>}
             <ul className="grid gap-1">{picked.map((c) => <li key={c} className="flex items-center justify-between rounded border border-[var(--border)] px-3 py-1.5 text-sm"><span dir="ltr">{c}</span><button type="button" className="text-red-600" onClick={() => setPicked(picked.filter((x) => x !== c))} aria-label={t("remove", { c })}>×</button></li>)}</ul>
             {picked.length < 3 && <div className="flex gap-2"><input className="input min-w-0 flex-1" dir="ltr" value={manual} onChange={(e) => setManual(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); addManual(); } }} placeholder="competitor.com" aria-label={t("addRival")} /><button type="button" className="btn btn-ghost" onClick={addManual}>{t("add")}</button></div>}
             {errBox}
@@ -111,6 +112,7 @@ export function Wizard({ org, locale }: { org: string; locale: string }) {
               <div className="grid gap-3">
                 <label className="grid gap-1 text-sm">{t("prompts")}<textarea className="input min-h-28" value={prompts} onChange={(e) => setPrompts(e.target.value)} /></label>
                 <label className="grid gap-1 text-sm">{t("keywords")}<textarea className="input min-h-24" dir="ltr" value={keywords} onChange={(e) => setKeywords(e.target.value)} /></label>
+                <p className="chip chip-neutral w-fit text-xs" data-testid="template-note">{t("templateNote")}</p>
                 <p className="text-xs text-[var(--muted)]">{t("planHint")}</p>
               </div>
             )}
