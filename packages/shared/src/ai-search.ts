@@ -94,3 +94,57 @@ export function routineState(observed: Partial<Record<AutoKey, string | null>>, 
     return { key: it.key, state: "open", at: null };
   });
 }
+
+// ---- Concept gaps and correction checklist (C7b). Class generated: every row links the sentence it came from. No score.
+export const CONCEPTS_VERSION = "concepts-v1";
+export type ConceptStatus = "linked" | "gap" | "not_seen" | "no_data";
+export interface ConceptRow { concept: string; status: ConceptStatus; brandModels: string[]; competitorsLinked: string[]; evidence: { surface: string; model: string | null; observedAt: string; sentence: string }[] }
+export interface CorrectionAction { id: string; kind: "fix_on_site" | "schema_sameas" | "fix_at_source" | "earn_citation" | "clarify_name"; en: string; ar: string; evidence: string[] }
+
+const sentences = (t: string) => t.split(/(?<=[.!?\n])\s+/);
+
+/** Services the brand wants to be known for vs what each model links to the brand (sentence that names the brand) and to competitors. */
+export function conceptGaps(wanted: string[], answers: ClarityAnswer[], brandName: string, competitors: string[]): { version: string; infoClass: "generated"; concepts: ConceptRow[] } {
+  const concepts = [...new Set(wanted.map((w) => w.trim()).filter(Boolean))];
+  const rows: ConceptRow[] = concepts.map((c) => ({ concept: c, status: "no_data" as ConceptStatus, brandModels: [], competitorsLinked: [], evidence: [] }));
+  const brand = norm(brandName);
+  for (const a of answers) {
+    const label = `${a.surface}${a.model ? ` · ${a.model}` : ""}`;
+    for (const sent of sentences(a.answerText)) {
+      const ns = norm(sent);
+      const names = ns.includes(brand) ? "brand" : competitors.find((cp) => cp && ns.includes(norm(cp))) ? "competitor" : null;
+      if (!names) continue;
+      for (const r of rows) {
+        if (!ns.includes(norm(r.concept))) continue;
+        if (names === "brand") { if (!r.brandModels.includes(label)) r.brandModels.push(label); }
+        else { const cp = competitors.find((x) => x && ns.includes(norm(x)))!; if (!r.competitorsLinked.includes(cp)) r.competitorsLinked.push(cp); }
+        if (r.evidence.length < 3) r.evidence.push({ surface: a.surface, model: a.model, observedAt: a.observedAt, sentence: sent.slice(0, 240) });
+      }
+    }
+  }
+  for (const r of rows) {
+    if (answers.length === 0) continue;
+    r.status = r.brandModels.length ? "linked" : r.competitorsLinked.length ? "gap" : "not_seen";
+  }
+  return { version: CONCEPTS_VERSION, infoClass: "generated", concepts: rows };
+}
+
+/** Fix tasks from the clarity result and the concept gaps. Each task names its evidence (surface, model, sentence or fact). */
+export function correctionChecklist(o: { facts: BrandFacts | null; clarity: ReturnType<typeof brandClarity>; gaps: ConceptRow[]; ownDomain: string }): CorrectionAction[] {
+  const out: CorrectionAction[] = [];
+  const ev = (surface: string, model: string | null, at: string) => `${surface}${model ? ` · ${model}` : ""} · ${at.slice(0, 10)}`;
+  for (const m of o.clarity.models) {
+    for (const f of m.factFlags) {
+      out.push({ id: `fix-${m.surface}-${m.model ?? ""}-${f.fact}`, kind: "fix_on_site", en: `Check "${f.fact}" on your site: AI said "${f.claim}"; your facts sheet says ${f.expected}. Make the page state it clearly.`, ar: `تحقق من «${f.fact}» في موقعك: قال الذكاء الاصطناعي «${f.claim}»، وورقة حقائقك تقول ${f.expected}. اجعل الصفحة تذكرها بوضوح.`, evidence: [ev(m.surface, m.model, m.observedAt)] });
+      for (const s of m.sources.filter((d) => d && !o.ownDomain.includes(d)).slice(0, 3)) {
+        out.push({ id: `source-${s}-${f.fact}`, kind: "fix_at_source", en: `${s} is cited for the wrong fact (${f.fact}). Ask it to correct or update the listing.`, ar: `يُستشهد بـ ${s} في حقيقة خاطئة (${f.fact}). اطلب تصحيح الإدراج أو تحديثه.`, evidence: [ev(m.surface, m.model, m.observedAt)] });
+      }
+    }
+    if (m.nameCorrect === "not_mentioned") out.push({ id: `name-${m.surface}-${m.model ?? ""}`, kind: "clarify_name", en: "The model does not name your brand. Make the brand name and what it does clear on the homepage and About page.", ar: "لا يذكر النموذج علامتك. وضّح اسم العلامة وما تقدمه في الصفحة الرئيسية وصفحة من نحن.", evidence: [ev(m.surface, m.model, m.observedAt)] });
+  }
+  if (o.facts && o.facts.sameAs.length === 0) out.push({ id: "schema-sameas", kind: "schema_sameas", en: "Add sameAs links (your profiles and listings) to the Organization schema on your site.", ar: "أضف روابط sameAs (ملفاتك وإدراجاتك) إلى مخطط Organization في موقعك.", evidence: ["brand facts: sameAs is empty"] });
+  for (const g of o.gaps.filter((r) => r.status === "gap")) {
+    out.push({ id: `earn-${g.concept}`, kind: "earn_citation", en: `Publish or strengthen a page on "${g.concept}". ${g.competitorsLinked.join(", ")} is linked to it in AI answers; you are not.`, ar: `انشر صفحة عن «${g.concept}» أو قوِّ صفحة موجودة. ${g.competitorsLinked.join("، ")} مرتبط به في إجابات الذكاء الاصطناعي وأنت لست كذلك.`, evidence: g.evidence.map((e) => `${ev(e.surface, e.model, e.observedAt)}: "${e.sentence}"`) });
+  }
+  return out;
+}
