@@ -234,5 +234,20 @@ await page.screenshot({ path: OUT + "6-overview-ar.png", fullPage: true });
   for (const l of lic.ok() ? await lic.json() : []) if (l.bound_email === lemail) await actx.request.post(`${BASE}/api/admin/licences/${l.id}/revoke`, { data: {} });
   await actx.close();
 }
+// Theme C polish: Ctrl+K palette opens and navigates; phone bottom nav is visible at 390px and its links work.
+await page.goto(`${BASE}/dashboard/actions`);
+await page.keyboard.press("Control+k");
+await page.waitForSelector('[data-testid="palette"]');
+await page.keyboard.type("Fixes");
+await page.keyboard.press("Enter");
+await page.waitForURL(/\/dashboard\/fixes/);
+ok(true, "Ctrl+K palette opens and navigates to Speed and duplicate fixes");
+await page.setViewportSize({ width: 390, height: 844 });
+await page.goto(`${BASE}/dashboard/actions`);
+ok(await page.locator('[data-testid="bottom-nav"]').isVisible(), "bottom nav visible at phone width");
+await page.click('[data-testid="bottom-nav"] a:has-text("Reports")');
+await page.waitForURL(/\/dashboard\/reports/);
+ok(true, "bottom nav link opens Reports");
+await page.setViewportSize({ width: 1280, height: 900 });
 await browser.close();
 console.log("SMOKE OK");

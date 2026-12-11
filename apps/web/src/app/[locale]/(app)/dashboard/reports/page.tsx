@@ -3,6 +3,7 @@ import { apiGet, resolveCtx } from "@/lib/api";
 import { EmptyNext } from "@/components/empty-next";
 import { appPath } from "@/lib/paths";
 import { PageSub } from "@/components/page-sub";
+import { PrintButton } from "@/components/print-button";
 import { lp } from "@/lib/paths";
 
 type Run = { id: string; status: string; pages_crawled: number; finished_at: string | null; has_report: boolean; has_pdf: boolean };
@@ -19,7 +20,7 @@ export default async function Reports({ params }: { params: Promise<{ locale: st
   const runs = res.ok ? res.data.filter((r) => r.has_report) : [];
   return (
     <section>
-      <h1 className="text-2xl font-semibold">{t("title")}</h1><PageSub k="reports" />
+      <h1 className="text-2xl font-semibold">{t("title")}</h1><PageSub k="reports" /><div className="no-print"><PrintButton label={en("printPdf")} /></div>
       <p className="mt-1 text-sm text-[var(--muted)]">{t("body")}</p>
       <p className="mt-2"><a className="text-sm text-[var(--accent)]" href={`${lp(locale)}/dashboard/reports/monthly`}>{locale === "ar" ? "التقرير الشهري (خمسة محاور)" : "Monthly five-pillar report"}</a></p>
       {runs.length === 0 ? <EmptyNext title={en("reportsTitle")} body={en("reportsBody")} cta={en("reportsCta")} href={appPath(locale, "/reports/monthly")} /> : (

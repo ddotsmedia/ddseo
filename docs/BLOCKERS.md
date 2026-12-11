@@ -58,3 +58,4 @@
 - C7b Links: Search Console's Links report has no API. Linking sites need the Backlinks provider (DataForSEO keys: DFS_LOGIN/DFS_PASSWORD).
 - C7b e2e: apps/web/e2e/signed-in-auth.mjs could not run: the local web dev server (port 3010) did not answer /sign-up within 150 s during this session (dev compile hang), so the browser journey is unverified. Owner: restart `pnpm local` and rerun.
 - 2026-12-11 C7c Trial licence: RESEND_API_KEY missing, so verification emails stay in the outbox ("no_provider"); built against the injected sender and the dev link; trials start only when the owner clicks a link (or after the key exists and mail is delivered).
+- 2026-12-11 Theme C polish: no local ddseo_test database in this session, so api DB tests (work, changes) skipped; the recheck before/after change is typecheck-only until they run. axe script needs the local app running (not run here).
