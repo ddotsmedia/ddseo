@@ -8,3 +8,14 @@ const orgs = JSON.parse((await get("/api/orgs")).body); const org = orgs[0]?.id;
 const prj = JSON.parse((await get("/api/projects", org)).body); const pid = prj[0]?.id;
 if (!pid) { console.log("no project"); process.exit(1); }
 for (const p of ["three-questions", "easy?lang=en", "onboarding-checklist", "overview", "actions", "action-suggestions"]) await get(`/api/projects/${pid}/${p}`, org);
+console.log("project", prj[0].name, prj[0].root_url);
+const ov = JSON.parse((await get(`/api/projects/${pid}/overview`, org)).body);
+console.log("lastCrawl", JSON.stringify(ov.lastCrawl), "latestRun", JSON.stringify(ov.latestRun));
+if (process.env.CRAWL === "1" && !ov.lastCrawl && !ov.crawlInProgress) {
+  const c = await fetch(`${BASE}/api/projects/${pid}/crawl-runs`, { method: "POST", headers: { cookie, "x-org-id": org, "content-type": "application/json", origin: BASE }, body: "{}" });
+  console.log("crawl start", c.status, (await c.text()).slice(0, 200));
+}
+for (const loc of ["en", "ar"]) {
+  const t = Date.now(); const x = await fetch(`${BASE}/${loc}`, { headers: { cookie: `${cookie}; ddseo_ctx=${org}:${pid}` } }); const h = await x.text();
+  console.log("SSR", loc, x.status, `${Date.now() - t}ms`, "unavailable-banner:", /role="alert"/.test(h) && /unavailable|غير متاح/i.test(h));
+}
