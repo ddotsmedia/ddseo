@@ -166,17 +166,18 @@ async function walk(browser, locale, mode) {
       await page.keyboard.press("Escape");
       await page.locator('[data-testid="palette"]').waitFor({ state: "hidden", timeout: 5000 });
       rows.push({ check: `${tag} easy controls`, result: "ok", detail: "mode toggle + palette" });
-      // palette navigates: type a sidebar page name, Enter, land on that page
+      // palette navigates: type a sidebar page's exact label, choose the result whose text equals it, land on that page.
+      // fill() focuses and types in one step (no keyboard race); the option is awaited, not guessed by Enter.
       current = `${tag} palette navigates`;
       const target = hrefs.find((h) => h.startsWith("/") && h !== DASH && h.split("/").length === DASH.split("/").length + 1 && !h.includes("#"));
       const name = target ? (await page.locator(`${linkSel}[href="${target}"]`).first().innerText()).trim().split(/\r?\n/)[0] : "";
       if (target && name) {
         await page.keyboard.press("Control+k");
-        await page.locator('[data-testid="palette"]').waitFor({ state: "visible", timeout: 5000 });
-        await page.keyboard.type(name);
-        await sleep(300);
-        await page.keyboard.press("Enter");
-        await page.waitForURL((u) => u.pathname.replace(/\/$/, "").endsWith(target.replace(/\/$/, "")), { timeout: NAV_TIMEOUT });
+        const pal = page.locator('[data-testid="palette"]');
+        await pal.waitFor({ state: "visible", timeout: 5000 });
+        await pal.locator("input.palette-input").fill(name);
+        await pal.getByRole("option", { name, exact: true }).first().click({ timeout: 15_000 });
+        await page.waitForURL((u) => u.pathname.replace(/\/$/, "").endsWith(target.replace(/\/$/, "")), { timeout: 15_000 });
         rows.push({ check: current, result: "ok", detail: target });
       } else rows.push({ check: current, result: "skipped", detail: "no sidebar page to type" });
     } catch (e) { const msg = String(e.message ?? e).split("\n")[0].slice(0, 200); rows.push({ check: current, result: "FAIL", detail: msg }); fail(current, msg); }
