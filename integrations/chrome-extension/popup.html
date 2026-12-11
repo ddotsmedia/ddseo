@@ -1,0 +1,14 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>DDSEO page check</title>
+<style>
+  :root { color-scheme: light dark; --bg:#fff; --ink:#0b1d33; --muted:#5b6b7c; --line:#d8e0e8; --accent:#0f766e; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#0b1d33; --ink:#e6f1ff; --muted:#9fb6d0; --line:#24405f; --accent:#2dd4bf; } }
+  body { margin:0; width:380px; background:var(--bg); color:var(--ink); font:13px/1.45 system-ui,"Segoe UI",Tahoma,sans-serif; }
+  header { padding:10px 14px; border-bottom:1px solid var(--line); display:flex; justify-content:space-between; align-items:center; gap:8px; }
+  header b { font-size:15px; } #host { color:var(--muted); font-size:12px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; max-width:200px; direction:ltr; }
+  ul { list-style:none; margin:0; padding:6px 10px; max-height:380px; overflow:auto; } li { padding:6px 4px; border-bottom:1px solid var(--line); } li b { display:inline-block; min-width:7.5em; }
+  .tag { display:inline-block; font-size:11px; font-weight:600; padding:0 6px; border-radius:8px; margin-inline-end:6px; } .pass{background:#d1fae5;color:#065f46} .fail{background:#fee2e2;color:#991b1b} .warn{background:#fef3c7;color:#92400e} .info{background:#e2e8f0;color:#334155}
+  footer { padding:8px 14px 12px; display:grid; gap:6px; } button { font:inherit; font-weight:600; padding:8px 10px; border-radius:8px; border:1px solid var(--line); background:transparent; color:var(--ink); cursor:pointer; } button.primary { background:var(--accent); border-color:var(--accent); color:#fff; } small { color:var(--muted); }
+</style></head>
+<body><header><b>DDSEO</b><span id="host"></span></header><ul id="list" aria-live="polite"></ul><footer><button class="primary" id="open"></button><button id="copy"></button><small id="privacy"></small></footer>
+<script type="module" src="popup.js"></script></body></html>

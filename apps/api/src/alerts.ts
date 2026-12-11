@@ -2,6 +2,7 @@ import { withTenant, type Db } from "@ddseo/db";
 import { BIG_AI_DROP_POINTS, aiMentionChange, instantAlertText, rankDrops, type DigestExtras, type Lang, type RankPoint } from "@ddseo/shared";
 import type pg from "pg";
 import { sendMail, sendWhatsapp, type SendFn, type WhatsappFn } from "./mail.js";
+import { pushToUsers, type PushFn } from "./events.js";
 
 /** What changed for one project in the last `days` days: new critical findings, big rank drops, AI mention change. Only measured data; a missing check is never a change. */
 export async function projectChanges(db: Db, projectId: string, now: Date, days: number, aiDays = 7): Promise<DigestExtras & { critical: { id: string; title: string; pages: number }[]; latestRankAt: string | null }> {
@@ -28,7 +29,7 @@ export async function projectChanges(db: Db, projectId: string, now: Date, days:
 }
 
 /** Instant alerts: new critical findings, big rank drops, fewer AI answers mentioning the brand. Each goes to every eligible member by email and (if set up) WhatsApp; the outbox dedupe keys make repeated sweeps no-ops. Returns messages sent or queued. */
-export async function sendInstantAlerts(pool: pg.Pool, o: { now?: Date; send?: SendFn; sendWa?: WhatsappFn; baseUrl?: string } = {}): Promise<number> {
+export async function sendInstantAlerts(pool: pg.Pool, o: { now?: Date; send?: SendFn; sendWa?: WhatsappFn; push?: PushFn; baseUrl?: string } = {}): Promise<number> {
   const now = o.now ?? new Date();
   const base = (o.baseUrl ?? process.env.PUBLIC_BASE_URL ?? "https://ddotsseo.com").replace(/\/$/, "");
   const rows = (await pool.query<{ org_id: string; user_id: string; email: string; locale: Lang; ic: boolean; idr: boolean; wa: string | null; wa_on: boolean }>(
@@ -55,6 +56,7 @@ export async function sendInstantAlerts(pool: pg.Pool, o: { now?: Date; send?: S
       for (const x of msgs) {
         const txt = instantAlertText({ kind: x.kind, project: p.name, detail: x.detail, link, lang: m.locale });
         if ((await sendMail(pool, { to: m.email, kind: "instant_alert", subject: txt.subject, body: txt.body, dedupeKey: x.key }, o.send)) !== "duplicate") sent++;
+        await pushToUsers(pool, [m.user_id], { title: txt.subject, body: x.detail, url: `/${m.locale}` }, x.key, o.push).catch(() => 0);   // PWA push (plan 2T): no-op without a subscription; no_provider without VAPID keys
         if (m.wa_on && m.wa) await sendWhatsapp(pool, { to: m.wa, text: txt.whatsapp, dedupeKey: `wa:${x.key}` }, o.sendWa);
       }
     }

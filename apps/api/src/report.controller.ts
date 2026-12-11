@@ -73,7 +73,7 @@ export async function gatherWindow(db: Db, projectId: string, label: string, sta
   const ga = await q<{ v: { channel: string; sessions: number; keyEvents?: number; purchaseRevenue?: number } }>(
     "SELECT DISTINCT ON (subject_id) value AS v FROM observations WHERE project_id = $1 AND subject_type = 'ga4_source_window' AND status = 'ok' AND observed_at >= $2 AND observed_at < $3 ORDER BY subject_id, observed_at DESC", [start, end]);
   const sum = (f: (x: typeof ga[number]["v"]) => number, only?: string) => ga.length ? ga.filter((r) => !only || r.v.channel === only).reduce((a, r) => a + f(r.v), 0) : null;
-  const act = (await q<{ created: number; open: number }>("SELECT count(*) FILTER (WHERE created_at >= $2 AND created_at < $3)::int created, count(*) FILTER (WHERE technical_status <> 'verified')::int open FROM actions WHERE project_id = $1", [start, end]))[0]!;
+  const act = (await q<{ created: number; open: number }>("SELECT count(*) FILTER (WHERE created_at >= $2 AND created_at < $3)::int created, count(*) FILTER (WHERE technical_status NOT IN ('verified','done'))::int open FROM actions WHERE project_id = $1", [start, end]))[0]!;
   const ver = (await q<{ n: number }>("SELECT count(DISTINCT v.action_id)::int n FROM validations v JOIN actions a ON a.id = v.action_id WHERE a.project_id = $1 AND v.passed AND v.checked_at >= $2 AND v.checked_at < $3", [start, end]))[0]!.n;
 
   const flags = facts && ansRows.length ? ansRows.reduce((a, r) => a + (r.text ? checkAnswerAgainstFacts(r.text, facts).length : 0), 0) : facts ? 0 : null;

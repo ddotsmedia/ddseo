@@ -5,14 +5,15 @@ const ar = (l: string, en: string, a: string) => (l === "ar" ? a : en);
 /** Module sub-pages shown as tabs on the module's pages (RUN.md 2W). Paths are without the locale prefix. */
 export function tabGroups(l: string): TabGroup[] {
   return [
-    { match: ["/keywords", "/backlinks", "/quick-wins"], tabs: [{ href: "/keywords", label: ar(l, "Keywords", "الكلمات المفتاحية") }, { href: "/quick-wins", label: ar(l, "Quick wins", "فرص سريعة") }, { href: "/backlinks", label: ar(l, "Backlinks", "الروابط الخلفية") }] },
+    { match: ["/keywords", "/backlinks", "/quick-wins", "/opportunities", "/competitor-watch"], tabs: [{ href: "/keywords", label: ar(l, "Keywords", "الكلمات المفتاحية") }, { href: "/quick-wins", label: ar(l, "Quick wins", "فرص سريعة") }, { href: "/opportunities", label: ar(l, "Opportunities", "الفرص") }, { href: "/competitor-watch", label: ar(l, "Competitor watch", "مراقبة المنافسين") }, { href: "/backlinks", label: ar(l, "Backlinks", "الروابط الخلفية") }] },
     { match: ["/geo", "/prompt-research"], tabs: [
       { href: "/geo", label: ar(l, "Overview", "نظرة عامة") }, { href: "/geo/prompts", label: ar(l, "Prompts", "الأسئلة") }, { href: "/geo/sources", label: ar(l, "Sources", "المصادر") },
       { href: "/geo/models", label: ar(l, "Models", "النماذج") }, { href: "/geo/competitors", label: ar(l, "Competitors", "المنافسون") }] },
-    { match: ["/site-health", "/rendering", "/logs", "/changes", "/merge-planner"], tabs: [
-      { href: "/site-health", label: ar(l, "Site health", "صحة الموقع") }, { href: "/merge-planner", label: ar(l, "Merge planner", "مخطط الدمج") }, { href: "/rendering", label: ar(l, "Rendering and shopping", "العرض والتسوق") },
+    { match: ["/site-health", "/rendering", "/logs", "/changes", "/merge-planner", "/monitor", "/migration"], tabs: [
+      { href: "/site-health", label: ar(l, "Site health", "صحة الموقع") }, { href: "/monitor", label: ar(l, "Monitor", "المراقبة") }, { href: "/migration", label: ar(l, "Migration", "النقل") }, { href: "/merge-planner", label: ar(l, "Merge planner", "مخطط الدمج") }, { href: "/rendering", label: ar(l, "Rendering and shopping", "العرض والتسوق") },
       { href: "/logs", label: ar(l, "Bot logs", "سجلات الزواحف") }, { href: "/changes", label: ar(l, "Changes", "التغييرات") }] },
-    { match: ["/content", "/ai-actions", "/reputation", "/brand-voice"], tabs: [
+    { match: ["/content", "/ai-actions", "/reputation", "/brand-voice", "/content-check"], tabs: [
+      { href: "/content-check", label: ar(l, "Content checker", "فاحص المحتوى") },
       { href: "/content", label: ar(l, "Intelligence", "ذكاء المحتوى") }, { href: "/ai-actions", label: ar(l, "AI suggestions", "اقتراحات الذكاء الاصطناعي") }, { href: "/reputation", label: ar(l, "Reputation", "السمعة") }, { href: "/brand-voice", label: ar(l, "Brand voice", "صوت العلامة") }] },
     { match: ["/analytics", "/behaviour"], tabs: [{ href: "/analytics", label: ar(l, "Unified analytics", "التحليلات الموحدة") }, { href: "/behaviour", label: ar(l, "Visitor behaviour", "سلوك الزوار") }] },
   ];

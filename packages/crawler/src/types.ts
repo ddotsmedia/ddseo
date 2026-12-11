@@ -1,3 +1,4 @@
+import type { ArabicSignals } from "./arabic.js";
 export type FetchStatus = "ok" | "failed" | "refused" | "unavailable";
 
 /** Product completeness flags (presence only). */
@@ -33,6 +34,8 @@ export interface PageSignals {
   keyActionLinks: { contact: boolean; pricing: boolean; booking: boolean; product: boolean } | null;   // present in the raw HTML (reachable without JavaScript)
   unlabelledFields: number | null;  // visible form inputs with no label, aria-label, title or wrapping label
   priceText: boolean | null;        // a currency amount appears in the visible text
+  /** plan 2T: Arabic-first signals. Absent/undefined = page crawled before they existed (rules skip it). */
+  arabic?: ArabicSignals | null;
   formCount: number;               // <form> elements (lead capture presence)            // element with class/id summary, takeaway, tldr or key-points
 }
 

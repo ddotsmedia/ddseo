@@ -13,6 +13,7 @@ import { getMode } from "@/lib/mode";
 import { ModeToggle } from "./mode-toggle";
 import { CommandPalette, PaletteButton } from "./command-palette";
 import { Toaster } from "./toast";
+import { PwaRegister, TableCsv } from "./p2-misc";
 import { Tour } from "./tour";
 import { Breadcrumbs } from "./breadcrumbs";
 import { ModuleHint, type Hint } from "./module-hint";
@@ -37,9 +38,9 @@ export async function Shell({ locale, children }: { locale: string; children: Re
     { title: t("shell.modules"), items: MODULES.map((m) => ({ href: m.href ? L(m.href) : L(`/modules/${m.slug}`), label: t(`modules.${m.key}`), title: m.slug === "geo" ? t("nav.geoTooltip") : undefined })) },
     { title: x("Work", "العمل"), items: [
       { href: L("/actions"), label: t("nav.actions") }, { href: L("/kpis"), label: x("Goals & outcomes", "الأهداف والنتائج") }, { href: L("/roadmap"), label: x("Roadmap and checklist", "خارطة الطريق") },
-      { href: L("/experiments"), label: x("Experiments", "التجارب") }, { href: L("/reports"), label: t("shell.reports") }] },
+      { href: L("/board"), label: x("Actions board", "لوحة الإجراءات") }, { href: L("/experiments"), label: x("Experiments", "التجارب") }, { href: L("/reports"), label: t("shell.reports") }] },
     { title: t("shell.settings"), items: [
-      { href: L("/settings"), label: t("shell.settings") }, { href: L("/projects"), label: t("shell.projects") }, { href: L("/setup"), label: t("shell.setup") }, { href: L("/team"), label: x("Team", "الفريق") }, { href: L("/agency"), label: x("Agency", "الوكالة") }, { href: L("/plan"), label: t("shell.plan") }] },
+      { href: L("/settings"), label: t("shell.settings") }, { href: L("/projects"), label: t("shell.projects") }, { href: L("/setup"), label: t("shell.setup") }, { href: L("/team"), label: x("Team", "الفريق") }, { href: L("/agency"), label: x("Agency", "الوكالة") }, { href: L("/integrations"), label: x("Integrations", "التكاملات") }, { href: L("/referral"), label: x("Invite a company", "ادعُ شركة") }, { href: L("/plan"), label: t("shell.plan") }] },
     ...(isAdmin ? [{ title: x("Admin", "الإدارة"), items: [{ href: process.env.ADMIN_HOST ? `https://${process.env.ADMIN_HOST}/${locale}/admin` : L("/admin"), label: x("Admin panel", "لوحة الإدارة"), external: true }] }] : []),
   ];
   const nav = <SideNav groups={groups} locale={locale} />;
@@ -85,6 +86,8 @@ export async function Shell({ locale, children }: { locale: string; children: Re
         <CommandPalette locale={locale} pages={palettePages} projects={projects?.ok ? projects.data.map((p) => ({ id: p.id, name: p.name })) : []} org={org} project={project} />
         <Tour locale={locale} />
         <Toaster />
+        <TableCsv locale={locale} />
+        <PwaRegister />
       </div>
     </div>
   );

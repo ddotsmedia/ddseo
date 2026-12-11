@@ -43,7 +43,7 @@ describe("audit rules on the fixture site (each known issue fires once, clean pa
     "answer-too-long", "visible-date-mismatch", "comparison-table-as-image", "sxo-cta-missing", "sxo-contact-route-missing",
     "http-not-redirected-to-https", "ssl-expiry-soon", "summary-block-missing",
     "image-sitemap-missing", "temporary-redirect-persistent",
-    "keyword-stuffing-suspected", "thin-page-vs-template", "boilerplate-heavy-page", "agent-key-actions-need-js", "agent-form-fields-unlabelled", "agent-price-not-machine-readable", "variant-url-indexable-duplicate", "thin-collection-page"];
+    "keyword-stuffing-suspected", "thin-page-vs-template", "boilerplate-heavy-page", "agent-key-actions-need-js", "agent-form-fields-unlabelled", "agent-price-not-machine-readable", "variant-url-indexable-duplicate", "thin-collection-page", "arabic-dir-not-rtl", "arabic-lang-missing", "arabic-mixed-numerals", "arabic-font-not-declared"];
   it("covers every rule", () => expect([...Object.keys(expected), ...UNIT_ONLY].sort()).toEqual(RULES.map((r) => r.id).sort()));
   it.each(Object.entries(expected))("%s fires exactly on its fixture", (id, urls) => expect(urlsFor(id)).toEqual(urls));
   it("groups by template", () => {

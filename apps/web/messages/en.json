@@ -146,6 +146,7 @@
     "todo": "To do",
     "awaiting_verification": "Awaiting verification",
     "verified": "Verified",
+    "done": "Done",
     "failed_verification": "Failed verification",
     "assignMe": "Assign to me",
     "assigned": "Assigned",
@@ -727,7 +728,8 @@
       "trackedKeywords": "tracked keywords",
       "aiPrompts": "AI prompts",
       "keywordLookupsPerDay": "keyword lookups today",
-      "aiPromptRunsPerWeek": "AI checks this week"
+      "aiPromptRunsPerWeek": "AI checks this week",
+      "providerSpendAedPerMonth": "provider spend this month (AED)"
     }
   },
   "toolsUi": {

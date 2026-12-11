@@ -3,7 +3,7 @@ import { randomBytes } from "node:crypto";
 import { resolveTxt } from "node:dns/promises";
 import { guardedFetch } from "@ddseo/crawler";
 import { withTenant, createOrganisation, type Db } from "@ddseo/db";
-import { WIZARD_KEYWORDS, WIZARD_PROMPTS, checklistProgress, detectMarket, normaliseSite, pageHasVerifyTag, suggestPromptsAndKeywords, txtHasVerify, verifyMetaTag, verifyTxtValue, type Lang, VERIFIED_FREE_CRAWL_PAGES } from "@ddseo/shared";
+import { AED_PER_USD, WIZARD_KEYWORDS, WIZARD_PROMPTS, checklistProgress, detectMarket, normaliseSite, pageHasVerifyTag, suggestPromptsAndKeywords, txtHasVerify, verifyMetaTag, verifyTxtValue, type Lang, VERIFIED_FREE_CRAWL_PAGES } from "@ddseo/shared";
 import type pg from "pg";
 import { AI_QUEUE, type AiQueue } from "./queue.js";
 import { CRAWL_QUEUE, type CrawlQueue } from "./queue.js";
@@ -71,7 +71,9 @@ export class PlanController {
     const p = await planOf(this.pool, t.orgId);
     const used = { ...(await orgUsage(this.pool, t.orgId)), ...(await rateUsage(this.pool, t.orgId)) };
     const lim = p.limits as Record<string, number> | null, u = used as Record<string, number>;
-    const meters = lim ? Object.keys(lim).filter((k) => k !== "providerSpendAedPerMonth").map((k) => ({ kind: k, used: u[k] ?? 0, limit: lim[k]!, remaining: Math.max(0, lim[k]! - (u[k] ?? 0)) })) : [];
+    // Provider spend (plan 2T usage meter): this month's ledger in AED, rounded to 0.1, shown beside pages, keywords and prompts.
+    u.providerSpendAedPerMonth = Math.round(Number(await this.tx(t, async (db) => (await db.query("SELECT coalesce(sum(cost_usd),0) AS n FROM usage_ledger WHERE created_at >= date_trunc('month', now())")).rows[0].n)) * AED_PER_USD * 10) / 10;
+    const meters = lim ? Object.keys(lim).map((k) => ({ kind: k, used: u[k] ?? 0, limit: lim[k]!, remaining: Math.max(0, Math.round((lim[k]! - (u[k] ?? 0)) * 10) / 10) })) : [];
     return { tier: p.tier, verified: p.verified, licence: p.licenceState, meters, unlimited: !p.limits, verifiedCrawlPages: VERIFIED_FREE_CRAWL_PAGES, upgrade: p.tier === "free" };
   }
 
@@ -221,7 +223,7 @@ export class PlanController {
   async addCompetitor(@Tenant() t: TenantCtx, @Param("projectId", ParseUUIDPipe) projectId: string, @Body() body: { domain?: string }) {
     const domain = bare(String(body?.domain ?? ""));
     if (!DOMAIN_RE.test(domain) || domain.length > 253) throw new BadRequestException("enter a domain such as competitor.com");
-    return this.tx(t, async (db) => {
+    const added = await this.tx(t, async (db) => {
       const p = (await db.query("SELECT domain FROM projects WHERE id = $1 AND archived_at IS NULL", [projectId])).rows[0];
       if (!p) throw new NotFoundException("project not found");
       if (p.domain === domain) throw new BadRequestException("that is your own site");
@@ -229,6 +231,8 @@ export class PlanController {
       if ((await db.query("SELECT count(*)::int AS n FROM competitors WHERE project_id = $1", [projectId])).rows[0].n >= 5) throw new BadRequestException("up to 5 competitors per project");
       return (await db.query("INSERT INTO competitors (org_id, project_id, domain) VALUES ($1,$2,$3) RETURNING id, domain", [t.orgId, projectId, domain])).rows[0];
     });
+    await this.pool.query("INSERT INTO sweep_index (kind, ref_id, org_id, project_id) VALUES ('competitors',$1,$2,$1) ON CONFLICT DO NOTHING", [projectId, t.orgId]);   // weekly competitor watch (plan 2T)
+    return added;
   }
 
   @Post("competitors/:id/remove")

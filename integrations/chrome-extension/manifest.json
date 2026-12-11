@@ -1,0 +1,12 @@
+{
+  "manifest_version": 3,
+  "name": "DDSEO page check",
+  "short_name": "DDSEO",
+  "version": "1.0.0",
+  "description": "One-click on-page check of the tab you are on: meta tags, headings, structured data, AI-crawler rules in robots.txt and hreflang. Nothing is stored or sent until you press Open in DDSEO.",
+  "default_locale": "en",
+  "action": { "default_title": "Check this page with DDSEO", "default_popup": "popup.html", "default_icon": { "48": "icons/icon-48.png", "128": "icons/icon-128.png" } },
+  "icons": { "48": "icons/icon-48.png", "128": "icons/icon-128.png" },
+  "permissions": ["activeTab", "scripting"],
+  "content_security_policy": { "extension_pages": "script-src 'self'; object-src 'self'" }
+}

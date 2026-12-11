@@ -592,4 +592,30 @@ const S7_RULES: Rule[] = [
   },
 ];
 
-export const RULES: Rule[] = [...BASE_RULES, ...EXTRA_RULES, ...S7_RULES];
+
+/** plan 2T: Arabic-first checks. Pages crawled before the signals existed (arabic undefined) are skipped, never counted. */
+const arabicPage = (p: PageRecord) => indexableHtml(p) && !!p.signals.arabic && p.signals.arabic.arabicWords >= 20 && p.signals.arabic.arabicShare >= 0.5;
+const ARABIC_RULES: Rule[] = [
+  {
+    id: "arabic-dir-not-rtl", version: 1, severity: "medium", confidence: 0.9, title: "Arabic pages are not set to right-to-left",
+    recommendation: "Add dir=\"rtl\" to the <html> element (or the page wrapper) so punctuation, lists, tables and forms flow from the right. Without it Arabic text can look broken next to numbers, brackets and Latin words.",
+    check: (ctx) => [...ctx.pages.values()].filter((p) => arabicPage(p) && p.signals.arabic!.htmlDir !== "rtl" && p.signals.arabic!.bodyDir !== "rtl").map((p) => ({ url: p.url, detail: { dir: p.signals.arabic!.htmlDir } })),
+  },
+  {
+    id: "arabic-lang-missing", version: 1, severity: "medium", confidence: 0.9, title: "Arabic pages do not declare an Arabic language",
+    recommendation: "Set lang=\"ar\" (or a regional code such as ar-AE) on the <html> element. Search engines, screen readers and translation tools use it to pick the right voice, hyphenation and result language.",
+    check: (ctx) => [...ctx.pages.values()].filter((p) => arabicPage(p) && !(p.signals.arabic!.htmlLang ?? "").startsWith("ar")).map((p) => ({ url: p.url, detail: { lang: p.signals.arabic!.htmlLang } })),
+  },
+  {
+    id: "arabic-mixed-numerals", version: 1, severity: "low", confidence: 0.6, title: "Information only: Arabic-Indic and Western digits are mixed on a page",
+    recommendation: "Pick one numeral style per page (٠١٢٣ or 0123) and use it everywhere, including prices, dates and phone numbers. Mixed styles confuse readers, copy and paste, and search matching.",
+    check: (ctx) => [...ctx.pages.values()].filter((p) => arabicPage(p) && p.signals.arabic!.indicDigits >= 3 && p.signals.arabic!.westernDigits >= 3).map((p) => ({ url: p.url, detail: { indic: p.signals.arabic!.indicDigits, western: p.signals.arabic!.westernDigits } })),
+  },
+  {
+    id: "arabic-font-not-declared", version: 1, severity: "low", confidence: 0.5, title: "Information only: no web font that covers Arabic is loaded",
+    recommendation: "Load an Arabic-capable web font (for example Cairo, Tajawal, IBM Plex Sans Arabic or Noto Naskh Arabic) with font-display: swap. Without one, Arabic text uses whatever the visitor's device has, which can look uneven. DDSEO only sees fonts declared in the page HTML and inline CSS.",
+    check: (ctx) => [...ctx.pages.values()].filter((p) => arabicPage(p) && !p.signals.arabic!.fontDeclared).map((p) => ({ url: p.url })),
+  },
+];
+
+export const RULES: Rule[] = [...BASE_RULES, ...EXTRA_RULES, ...S7_RULES, ...ARABIC_RULES];

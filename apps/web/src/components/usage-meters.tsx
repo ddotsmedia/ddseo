@@ -6,6 +6,7 @@ const LIMIT_LABELS: Record<string, Lab> = {
   aiPrompts: { en: "AI prompts", ar: "أسئلة الذكاء الاصطناعي", period: "total" },
   keywordLookupsPerDay: { en: "Keyword lookups", ar: "عمليات بحث الكلمات", period: "day" },
   aiPromptRunsPerWeek: { en: "AI prompt checks", ar: "فحوصات أسئلة الذكاء الاصطناعي", period: "week" },
+  providerSpendAedPerMonth: { en: "Provider spend (AED)", ar: "إنفاق المزودين (درهم)", period: "month" },
 };
 
 export type Meter = { kind: string; used: number; limit: number; remaining: number };

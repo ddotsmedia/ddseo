@@ -1,4 +1,4 @@
-import { BadRequestException, Body, ConflictException, Controller, Get, HttpCode, Inject, NotFoundException, Param, ParseUUIDPipe, Post, Query, UseGuards } from "@nestjs/common";
+import { BadRequestException, Body, ConflictException, Controller, Delete, Get, HttpCode, Inject, NotFoundException, Param, ParseUUIDPipe, Patch, Post, Query, UseGuards } from "@nestjs/common";
 import type pg from "pg";
 import { AdminGuard, Adm } from "./admin.guard.js";
 import { ADMIN_LIMITER, NOT_INTERNAL, audit, cached, eachOrg, type AdminCtx } from "./admin.service.js";
@@ -185,5 +185,43 @@ export class AdminTodayController {
     const links = sites.map((site) => ({ site, url: outreachLink(base, site, loc, campaign) }));
     await audit(this.pool, a, "outreach.links", "free-ai-check", undefined, { count: links.filter((l) => l.url).length, campaign: campaign.slice(0, 40) });
     return { links, invalid: links.filter((l) => !l.url).length };
+  }
+}
+
+/** Owner-editable list of Google core/spam update dates shown as chart markers. Same guard as the rest of the admin API (admin host only, 2FA). */
+@Controller("api/admin/search-updates")
+@UseGuards(AdminGuard)
+export class AdminSearchUpdatesController {
+  constructor(@Inject(PG_POOL) private readonly pool: pg.Pool) {}
+  private check(b: { startsOn?: string; name?: string; kind?: string; url?: string | null; notes?: string | null }, partial = false) {
+    if (!partial || b.startsOn !== undefined) if (!/^\d{4}-\d{2}-\d{2}$/.test(String(b?.startsOn ?? "")) || Number.isNaN(Date.parse(String(b?.startsOn)))) throw new BadRequestException("startsOn must be a date (YYYY-MM-DD)");
+    if (!partial || b.name !== undefined) if (!String(b?.name ?? "").trim() || String(b.name).length > 120) throw new BadRequestException("name required (max 120 chars)");
+    if (!partial || b.kind !== undefined) if (!["core", "spam", "helpful_content", "reviews", "other"].includes(String(b?.kind))) throw new BadRequestException("kind must be core, spam, helpful_content, reviews or other");
+    if (b.url && !/^https:\/\/[^\s]{3,300}$/.test(b.url)) throw new BadRequestException("url must start with https://");
+  }
+  @Get() async list() { return (await this.pool.query("SELECT id, starts_on::text AS starts_on, name, kind, url, notes FROM search_updates ORDER BY starts_on DESC, name")).rows; }
+  @Post() @HttpCode(201)
+  async create(@Adm() a: AdminCtx, @Body() b: { startsOn?: string; name?: string; kind?: string; url?: string | null; notes?: string | null }) {
+    this.check(b);
+    try {
+      const r = (await this.pool.query("INSERT INTO search_updates (starts_on, name, kind, url, notes) VALUES ($1,$2,$3,$4,$5) RETURNING id", [b.startsOn, b.name!.trim(), b.kind, b.url ?? null, b.notes?.slice(0, 500) ?? null])).rows[0];
+      await audit(this.pool, a, "search_update.created", r.id, undefined, { startsOn: b.startsOn, name: b.name });
+      return { id: r.id };
+    } catch (e) { if ((e as { code?: string }).code === "23505") throw new ConflictException("An update with this date and name already exists."); throw e; }
+  }
+  @Patch(":id")
+  async update(@Adm() a: AdminCtx, @Param("id", ParseUUIDPipe) id: string, @Body() b: { startsOn?: string; name?: string; kind?: string; url?: string | null; notes?: string | null }) {
+    this.check(b, true);
+    const r = (await this.pool.query("UPDATE search_updates SET starts_on = coalesce($2, starts_on), name = coalesce($3, name), kind = coalesce($4, kind), url = CASE WHEN $7 THEN $5 ELSE url END, notes = CASE WHEN $8 THEN $6 ELSE notes END WHERE id = $1 RETURNING id", [id, b.startsOn ?? null, b.name?.trim() ?? null, b.kind ?? null, b.url ?? null, b.notes?.slice(0, 500) ?? null, b.url !== undefined, b.notes !== undefined])).rows[0];
+    if (!r) throw new NotFoundException();
+    await audit(this.pool, a, "search_update.updated", id, undefined, b);
+    return { id };
+  }
+  @Delete(":id") @HttpCode(200)
+  async remove(@Adm() a: AdminCtx, @Param("id", ParseUUIDPipe) id: string) {
+    const r = (await this.pool.query("DELETE FROM search_updates WHERE id = $1 RETURNING id", [id])).rows[0];
+    if (!r) throw new NotFoundException();
+    await audit(this.pool, a, "search_update.deleted", id);
+    return { deleted: true };
   }
 }

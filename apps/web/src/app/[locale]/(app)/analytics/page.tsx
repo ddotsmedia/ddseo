@@ -1,5 +1,6 @@
 import { setRequestLocale } from "next-intl/server";
 import { apiGet, resolveCtx } from "@/lib/api";
+import { UpdateTimeline } from "@/components/p2-misc";
 
 type Metric = { id: string; label: string; value: number | null; previous: number | null; unit: "count" | "ratio"; source: string; denominator?: number | null };
 type Res = { days: number; journey: { key: string; title: string; metrics: Metric[] }[] };
@@ -43,6 +44,7 @@ export default async function Analytics({ params, searchParams }: { params: Prom
         ))}
       </ol>
       <p className="text-xs text-[var(--muted)]">{ar ? "«—» تعني لا توجد بيانات (وليست صفرًا). ربط Search Console وGA4 يملأ المراحل." : "“—” means no data (not zero). Connect Search Console and GA4 to fill the stages. Figures show association over time, not proven cause."}</p>
+      <UpdateTimeline org={org} project={project} locale={locale} days={Number(days) === 7 ? 28 : Number(days) === 28 ? 90 : 180} />
     </section>
   );
 }

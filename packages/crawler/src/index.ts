@@ -6,3 +6,6 @@ export * from "./crawl.js";
 export * from "./ai-bots.js";
 export * from "./external.js";
 export * from "./site-probes.js";
+export * from "./arabic.js";
+export * from "./post.js";
+export * from "./doc.js";

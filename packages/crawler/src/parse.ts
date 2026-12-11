@@ -51,6 +51,7 @@ export function simhash(words: string[]): string | null {
 }
 import { AI_BOTS } from "./ai-bots.js";
 import { createHash } from "node:crypto";
+import { arabicSignals } from "./arabic.js";
 
 export function normaliseUrl(href: string, base: string): string | null {
   try {
@@ -160,6 +161,7 @@ export function parseHtml(html: string, baseUrl: string) {
     boilerplateWords, topTerm: top?.term ?? null, topTermShare: top ? top.share : null,
     keyActionLinks: { contact: hasAction(/contact|اتصل|تواصل/), pricing: hasAction(/pricing|prices|plans|الأسعار|أسعار/), booking: hasAction(/book|booking|reserve|appointment|احجز|حجز/), product: hasAction(/[/](products?|shop|store|collections?)([/?#]|$)|shop now|buy now|تسوق/) },
     unlabelledFields, priceText: PRICE.test(textDoc("body").text()),
+    arabic: arabicSignals({ htmlLang: $("html").attr("lang") ?? null, htmlDir: $("html").attr("dir") ?? null, bodyDir: $("body").attr("dir") ?? null, text: textDoc("body").text(), fontCss: `${$("style").map((_, el) => $(el).text()).get().join(" ")} ${$("link[href]").map((_, el) => $(el).attr("href") ?? "").get().filter((h) => /font|css/i.test(h)).join(" ")}` }),
     generator: $('meta[name="generator" i]').first().attr("content")?.trim() || null,
     summaryBlock: $('[class*="summary" i], [id*="summary" i], [class*="takeaway" i], [id*="tldr" i], [class*="key-points" i]').length > 0,
   };

@@ -146,6 +146,7 @@
     "todo": "للتنفيذ",
     "awaiting_verification": "بانتظار التحقق",
     "verified": "تم التحقق",
+    "done": "تم",
     "failed_verification": "فشل التحقق",
     "assignMe": "أسندها لي",
     "assigned": "مُسندة",
@@ -727,7 +728,8 @@
       "trackedKeywords": "الكلمات المتتبعة",
       "aiPrompts": "أسئلة الذكاء",
       "keywordLookupsPerDay": "عمليات بحث الكلمات اليوم",
-      "aiPromptRunsPerWeek": "فحوصات الذكاء هذا الأسبوع"
+      "aiPromptRunsPerWeek": "فحوصات الذكاء هذا الأسبوع",
+      "providerSpendAedPerMonth": "إنفاق المزودين هذا الشهر (درهم)"
     }
   },
   "toolsUi": {

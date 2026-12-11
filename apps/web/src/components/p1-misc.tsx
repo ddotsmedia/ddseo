@@ -6,6 +6,7 @@ import { bi } from "@/lib/bi";
 import { del, get, patch, post, put } from "@/lib/client";
 import { HELP_FOR } from "@/lib/guide-content";
 import { toast } from "./toast";
+import { PushToggle } from "./p2-misc";
 
 /** Opens the branded, print-ready report (fetched with the session and workspace header, then handed to the browser). */
 export function WhiteLabelButton({ org, project, locale, label }: { org: string; project: string; locale: string; label: string }) {
@@ -60,6 +61,7 @@ export function AlertsForm({ locale }: { locale: string }) {
         <label className="mt-2 flex items-start gap-3 text-sm"><input type="checkbox" className="mt-1 h-4 w-4" checked={s.whatsappOn} disabled={!s.whatsappNumber} onChange={(e) => save({ whatsappOn: e.target.checked })} /><span>{x("Send the instant alerts to WhatsApp too", "أرسل التنبيهات الفورية إلى واتساب أيضًا")}</span></label>
         {!s.whatsappAvailable && <p className="mt-1 text-xs text-[var(--muted)]">{x("WhatsApp delivery is not switched on for this installation yet; your choice is saved and takes effect when it is.", "إرسال واتساب غير مفعّل بعد في هذا التثبيت؛ اختيارك محفوظ وسيعمل عند التفعيل.")}</p>}
       </div>
+      <PushToggle locale={locale} />
     </section>
   );
 }

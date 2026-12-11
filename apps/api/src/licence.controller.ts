@@ -1,4 +1,5 @@
 import { BadRequestException, Body, Controller, ForbiddenException, Get, Inject, NotFoundException, Param, ParseUUIDPipe, Post, Query, Req, UseGuards } from "@nestjs/common";
+import { applyReferralCredit, applyReferralReward } from "./referral.controller.js";
 import { AdminGuard } from "./admin.guard.js";
 import { audit, toCsv } from "./admin.service.js";
 import { createOrganisation, withTenant } from "@ddseo/db";
@@ -108,6 +109,9 @@ export class LicenceController {
       const r = (await c.query("UPDATE licences SET status = 'redeemed', redeemed_by = $2, redeemed_org = $3, redeemed_at = now(), expires_at = now() + make_interval(days => $4), org_name = $5 WHERE id = $1 RETURNING expires_at", [l.id, userId, body.orgId, l.duration_days, m.name])).rows[0];
       await c.query("COMMIT");
       void sendRedeemedEmail(this.pool, email, m.name, r.expires_at, l.id).catch(() => {});
+      // plan 2T referral: pay the company that invited this workspace, and add days this workspace earned as a referrer before it had a licence.
+      await applyReferralReward(this.pool, body.orgId).catch(() => {});
+      await applyReferralCredit(this.pool, body.orgId).catch(() => {});
       return { redeemed: true, expiresAt: r.expires_at, limits: LICENCE_LIMITS };
     } catch (e) { await c.query("ROLLBACK").catch(() => {}); throw e; } finally { c.release(); }
   }

@@ -155,7 +155,7 @@ export class WorkController {
       const rows = (await db.query(
         `SELECT f.id, f.rule_id, f.severity, f.template_key, f.affected_count, f.detection_confidence, f.evidence->>'title' AS title
            FROM findings f WHERE f.project_id = $1 AND f.state = 'open'
-            AND NOT EXISTS (SELECT 1 FROM actions a WHERE a.finding_id = f.id AND a.technical_status <> 'verified')`, [projectId])).rows;
+            AND NOT EXISTS (SELECT 1 FROM actions a WHERE a.finding_id = f.id AND a.technical_status NOT IN ('verified','done'))`, [projectId])).rows;
       return rows.map((f) => ({
         findingId: f.id, ruleId: f.rule_id, severity: f.severity, affected: f.affected_count, title: f.title ?? f.rule_id,
         score: priorityScore({ businessRelevance: 0.5, affectedScope: Math.min(1, f.affected_count / 100), evidenceConfidence: Number(f.detection_confidence), urgency: SEVERITY_URGENCY[f.severity] ?? 0.5, effort: EFFORT.m! }),

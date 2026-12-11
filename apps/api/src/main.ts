@@ -8,6 +8,10 @@ import { sendWeeklyDigests } from "./digest.js";
 import { sweepExpiredWorkspaces } from "./retention.js";
 import { sweepStaleRuns } from "./stale.js";
 import { getSetting } from "./admin.service.js";
+import { sweepMonitors } from "./monitor.js";
+import { deliverDue, scanEvents } from "./events.js";
+import { sweepCompetitors } from "./competitor.js";
+import { sweepSheetExports } from "./integrations.controller.js";
 
 const pool = getPool();
 // Deleting expired workspaces needs the owner role (observations are append-only for the runtime role). Without DB_OWNER_URL notices still go out but nothing is deleted.
@@ -27,3 +31,10 @@ if (schedulersOn) setInterval(() => { sweepsAllowed().then(async (ok) => { if (o
 if (schedulersOn) setInterval(() => { sweepsAllowed().then(async (ok) => { if (ok) await sweepExpiredWorkspaces(pool, { ownerPool, store: storageFromEnv() }); }).catch((e) => console.error(JSON.stringify({ level: "warn", msg: "retention.failed", err: (e as Error).message }))); }, 3_600_000).unref();
 // Crawls in "running" with no page progress for 10 minutes are marked failed (needs the owner role to see all orgs; otherwise they are failed lazily when a project page is opened).
 if (schedulersOn && ownerPool) setInterval(() => { sweepsAllowed().then(async (ok) => { if (ok) await sweepStaleRuns(ownerPool); }).catch((e) => console.error(JSON.stringify({ level: "warn", msg: "stale_runs.failed", err: (e as Error).message }))); }, 300_000).unref();
+// Plan 2T monitors. Same switches as every sweep above: off in light mode (DDSEO_SCHEDULERS=off) and when the admin pauses schedulers. Caps: 25 projects per tick (MONITOR_TICK_MAX), 3 (free) or 8 key pages per site, 750 ms between pages, competitor watch 10 projects per tick and once a week each.
+const tick = (name: string, fn: () => Promise<unknown>) => () => { sweepsAllowed().then(async (ok) => { if (ok) await fn(); }).catch((e) => console.error(JSON.stringify({ level: "warn", msg: `${name}.failed`, err: (e as Error).message }))); };
+if (schedulersOn) setInterval(tick("monitor_uptime", () => sweepMonitors(pool, "uptime")), 300_000).unref();
+if (schedulersOn) setInterval(tick("monitor_daily", () => sweepMonitors(pool, "daily")), 3_600_000).unref();
+if (schedulersOn) setInterval(tick("webhooks", async () => { await scanEvents(pool); await deliverDue(pool); }), 60_000).unref();
+if (schedulersOn) setInterval(tick("competitors", () => sweepCompetitors(pool)), 3_600_000).unref();
+if (schedulersOn) setInterval(tick("sheets", () => sweepSheetExports(pool)), 3_600_000).unref();

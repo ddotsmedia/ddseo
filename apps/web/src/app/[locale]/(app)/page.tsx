@@ -63,7 +63,7 @@ export default async function Overview({ params }: { params: Promise<{ locale: s
   const sev = ["critical", "high", "medium"] as const;
   const ar = locale === "ar";
   const open = Object.values(o.findings.rulesBySeverity).reduce((a, b) => a + b, 0);
-  const top = (acts.ok ? acts.data : []).filter((a) => !["verified"].includes(a.technical_status)).slice(0, 10);
+  const top = (acts.ok ? acts.data : []).filter((a) => !["verified", "done"].includes(a.technical_status)).slice(0, 10);
   const when = o.lastCrawl?.finished_at ? new Date(o.lastCrawl.finished_at).toLocaleString(locale) : t("never");
 
   return (
