@@ -258,7 +258,7 @@ async function cleanUrls() {
     check("sitemap lists unprefixed en + /ar", locs.includes("/") && locs.includes("/pricing") && locs.includes("/ar") && locs.includes("/ar/pricing") && !locs.some((p) => p === "/en" || p.startsWith("/en/") || p.includes("welcome")), `${locs.length} urls`);
     check("sitemap has hreflang en/ar/x-default", /hreflang="ar"/.test(sm) && /hreflang="x-default"/.test(sm), "xhtml:link alternates");
     const html = await (await fetch(`${BASE}/pricing`)).text();
-    check("page canonical + hreflang (en unprefixed, ar under /ar)", /rel="canonical" href="[^"]*\/pricing"/.test(html) && /hreflang="ar" href="[^"]*\/ar\/pricing"/.test(html) && !/\/en\/pricing/.test(html), "/pricing");
+    check("page canonical + hreflang (en unprefixed, ar under /ar)", /rel="canonical" href="[^"]*\/pricing"/.test(html) && /hreflang="ar" href="[^"]*\/ar\/pricing"/i.test(html) && !/\/en\/pricing/.test(html), "/pricing");
   } catch (e) { check("main-host checks ran", false, String(e.message ?? e).slice(0, 160)); }
   // admin host: unchanged semantics (root -> admin dashboard, signed-out admin -> its own sign-in); skipped when it cannot be reached
   const adminBase = process.env.ADMIN_BASE ?? (new URL(BASE).hostname === "ddotsseo.com" ? "https://admin.ddotsseo.com" : null);
