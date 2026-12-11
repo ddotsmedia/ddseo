@@ -8,9 +8,9 @@ D=/opt/ddseo; cd "$D"
 export DOCKER_CONFIG=$D/.docker; mkdir -p "$DOCKER_CONFIG" logs
 TS=$(date -u +%Y%m%dT%H%M%SZ); LOG=$D/logs/deploy-$TS.log
 IFS= read -r GH_USER || true; IFS= read -r GH_TOKEN || true; IFS= read -r DRILL || true  # line 3 (optional): "drill" forces a postcheck failure
-IFS= read -r MODE || true   # line 4 (optional): "rollback" = redeploy the previous tag; the load guard (going-forward only) is skipped
+IFS= read -r MODE || true   # line 4 (optional): "rollback" = redeploy the previous tag (load guard skipped); "trim" = after a successful deploy+smoke only remove old image tags (keeps live + previous)
 [ "${DRILL:-}" = drill ] || DRILL=""
-[ "${MODE:-}" = rollback ] || MODE=""
+case "${MODE:-}" in rollback|trim) ;; *) MODE="" ;; esac
 exec </dev/null
 C="docker compose -p ddseo"
 NGX="sudo -n /usr/local/sbin/ddseo-nginx-install"
@@ -63,16 +63,29 @@ rollback() {
   exit 1
 }
 
-# Old DDSEO image tags pile up on the shared disk (each deploy pulls ~3 images). Before the disk guard runs, remove ONLY ghcr.io/ddotsmedia/ddseo-{api,web,worker}:<7-hex> tags
-# that are neither the live tag, the previous tag (rollback target) nor the new tag. No prune, no -f, nothing of other projects; an image in use is refused by docker itself.
+# Image retention (CLAUDE.md storage rule): at most 2 tags per ddseo image on the shared disk, live + previous. Only EXACT names ghcr.io/ddotsmedia/ddseo-{api,web,worker}:<7-hex> are ever removed
+# (no prune, no wildcard removal, no -f: docker itself refuses an image a container still uses). `latest` and other repos/tags are never matched.
+# Dangling images are removed only when they carry our label org.ddseo=1 (set by the Dockerfiles), by exact image ID. Images built before the label existed are left alone.
+# trim_old_images <tag-to-keep>...  (empty arguments are ignored)
 trim_old_images() {
-  local keep_cur keep_prev n=0 img
-  keep_cur=$(cat RELEASE 2>/dev/null | tr -dc '0-9a-f'); keep_prev=$(cat RELEASE.prev 2>/dev/null | tr -dc '0-9a-f')
+  local n=0 d=0 img id tg k keep
   for img in $(docker images --format '{{.Repository}}:{{.Tag}}' | grep -E '^ghcr.io/ddotsmedia/ddseo-(api|web|worker):[0-9a-f]{7}$'); do
-    case "${img##*:}" in "$TAG"|"$keep_cur"|"$keep_prev") continue ;; esac
+    tg=${img##*:}; keep=0
+    for k in "$@"; do [ -n "$k" ] && [ "$k" = "$tg" ] && keep=1; done
+    [ "$keep" = 1 ] && continue
     docker image rm "$img" >/dev/null 2>&1 && n=$((n+1))
   done
-  say "old ddseo image tags removed: $n (kept: new, live, previous)"
+  for id in $(docker images -q -f dangling=true -f label=org.ddseo=1 2>/dev/null | sort -u); do
+    docker image rm "$id" >/dev/null 2>&1 && d=$((d+1))
+  done
+  say "old ddseo image tags removed: $n; labelled dangling images removed: $d (kept tags: $(printf '%s ' "$@" | tr -s ' '))"
+}
+# ddseo image count and total size (unique image ids, MB) for the report
+ddseo_total() {
+  local ids tot=0 s
+  ids=$(docker images --format '{{.Repository}}:{{.Tag}} {{.ID}}' | grep -E '^ghcr.io/ddotsmedia/ddseo-(api|web|worker):' | cut -d' ' -f2 | sort -u)
+  for s in $(echo "$ids" | xargs -r docker image inspect -f '{{.Size}}' 2>/dev/null); do tot=$((tot+s)); done
+  say "ddseo images ($1): $(echo "$ids" | grep -c .) unique, total $((tot/1048576)) MB"
 }
 # Free disk of the filesystem Docker uses, and the sizes of the DDSEO images (public log: numbers only, no other project names).
 disk_report() {
@@ -80,12 +93,20 @@ disk_report() {
   say "disk ($1): ${free:-?} GB free"
   docker images --format '{{.Repository}}:{{.Tag}} {{.Size}}' 2>/dev/null | grep -E '^ghcr.io/ddotsmedia/ddseo-(api|web|worker):' | sed 's#^ghcr.io/ddotsmedia/##' | sort | while read -r l; do say "image ($1): $l"; done
 }
+if [ "$MODE" = trim ]; then   # retention only, run by the workflow AFTER postcheck AND the navigation smoke passed; touches nothing but old ddseo image tags
+  LIVE=$(tr -dc '0-9a-f' < RELEASE 2>/dev/null); PRVT=$(tr -dc '0-9a-f' < RELEASE.prev 2>/dev/null)
+  if [ -z "$LIVE" ] || [ "$LIVE" != "$TAG" ]; then say "retention skipped: live tag is ${LIVE:-unknown}, not $TAG (rolled back?); every tag is kept"; exit 0; fi
+  disk_report "before cleanup"; ddseo_total "before cleanup"
+  trim_old_images "$LIVE" "$PRVT"
+  disk_report "after cleanup"; ddseo_total "after cleanup"
+  exit 0
+fi
 say "== preflight snapshot"
 sites > "$D/logs/pre-sites-$TS.txt"; say "sites: $(wc -l < "$D/logs/pre-sites-$TS.txt") enabled, $(awk '$2!=200' "$D/logs/pre-sites-$TS.txt" | wc -l) not 200 (baseline)"
 { docker ps -a --format '{{.Names}} {{.Status}} {{.Ports}}'; ss -ltn; ls /etc/nginx/sites-enabled; cut -d' ' -f1-3 /proc/loadavg; } > "$D/logs/pre-docker-$TS.txt" 2>&1
 say "containers: $(docker ps -q | wc -l) running; load: $(cut -d' ' -f1-3 /proc/loadavg)"
-trim_old_images
-disk_report "before deploy"
+trim_old_images "$TAG" "$(tr -dc '0-9a-f' < RELEASE 2>/dev/null)" "$(grep -E '^DDSEO_TAG=' .env 2>/dev/null | cut -d= -f2 | tr -dc '0-9a-f')"
+disk_report "before deploy"; ddseo_total "before deploy"
 if [ -n "$MODE" ]; then
   say "ROLLBACK MODE: load guards skipped (they only apply when going forward); disk, port and reference-site checks still run"
   SKIP_LOAD_GUARD=1 bash release/infra/scripts/preflight.sh || { say "ABORT in preflight; nothing was changed"; exit 1; }
@@ -113,6 +134,6 @@ compare_sites "$D/logs/pre-sites-$TS.txt" || rollback "other sites changed"
 echo "$TAG" > RELEASE.new && mv RELEASE.new RELEASE; echo "${PREV:-}" > RELEASE.prev
 bash release/infra/scripts/record-status.sh deploy "{\"result\":\"ok\",\"tag\":\"$TAG\",\"at\":\"$(date -u +%FT%TZ)\"}" || true
 bash release/infra/scripts/record-status.sh containers || true
-disk_report "after deploy"
+disk_report "after deploy"; ddseo_total "after deploy"
 finish_logout
 say "RESULT: DEPLOYED $TAG (load15 before=${PRE_LOAD15:-n/a}, load5 now=$(cut -d' ' -f2 /proc/loadavg))"

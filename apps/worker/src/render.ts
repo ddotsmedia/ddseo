@@ -1,4 +1,4 @@
-import { chromium, type Browser } from "playwright";
+import { chromium, type Browser } from "playwright-core";
 import dns from "node:dns/promises";
 import { guardedFetch, isBlockedIp, parseHtml, checkUrl, type GuardOptions } from "@ddseo/crawler";
 import { compareRender, type RenderedView, type Snapshot } from "@ddseo/shared";

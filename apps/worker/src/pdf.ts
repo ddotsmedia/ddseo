@@ -1,4 +1,4 @@
-import { chromium } from "playwright";
+import { chromium } from "playwright-core";
 
 /** Renders self-contained report HTML (no external requests) to A4 PDF with headless Chromium. */
 export async function renderHtmlToPdf(html: string): Promise<Uint8Array> {

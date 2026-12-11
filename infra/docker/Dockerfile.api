@@ -1,4 +1,5 @@
 # DDSEO API: NestJS + Better Auth. Multi-stage, non-root, dumb-init. Build context = repo root.
+# Runtime = bare alpine + one stripped node binary (no npm/yarn/corepack/headers); app = `pnpm deploy --prod` with build-only/peer packages removed.
 FROM node:22-alpine AS base
 RUN corepack enable
 
@@ -9,9 +10,18 @@ RUN pnpm install --frozen-lockfile
 # turbo builds workspace packages in dependency order (^build) before the app.
 RUN pnpm turbo run build --filter=@ddseo/api...
 RUN pnpm --filter @ddseo/api deploy --prod --legacy /out
+COPY infra/docker/prune-modules.sh /prune-modules.sh
+# auto-installed optional peers of better-auth (next/react) and the vitest/vite/esbuild toolchain pulled in through workspace file: deps: never loaded by the API.
+RUN PRUNE_PKGS='next@ @next+ react@ react-dom@ styled-jsx@ client-only@ scheduler@ @swc+ caniuse-lite@ @img+ sharp@ @esbuild+ esbuild@ @rollup+ rollup@ lightningcss vite@ vite-node@ vitest@ @vitest+ tsx@ jiti@ postcss@ source-map-js@' sh /prune-modules.sh /out
 
-FROM node:22-alpine AS runtime
-RUN apk add --no-cache dumb-init
+FROM base AS nodebin
+RUN apk add --no-cache binutils && cp /usr/local/bin/node /node && strip --strip-unneeded /node
+
+FROM alpine:3.25 AS runtime
+ARG REVISION=dev
+LABEL org.ddseo=1 org.ddseo.service=api org.ddseo.revision=$REVISION
+RUN apk add --no-cache libstdc++ dumb-init && adduser -D -u 1000 node
+COPY --from=nodebin /node /usr/local/bin/node
 ENV NODE_ENV=production API_HOST=0.0.0.0 API_PORT=3001
 WORKDIR /app
 COPY --from=build --chown=node:node /out /app

@@ -1,4 +1,5 @@
 # DDSEO web: Next.js App Router (standalone output). Multi-stage, non-root, dumb-init. Build context = repo root.
+# Runtime = bare alpine + one stripped node binary + only the files Next traced (standalone) + static; no pnpm/npm/yarn, no dev deps.
 FROM node:22-alpine AS base
 RUN corepack enable
 
@@ -12,9 +13,18 @@ ARG NEXT_PUBLIC_TURNSTILE_SITE_KEY=
 ARG NEXT_PUBLIC_APP_VERSION=dev
 ENV NEXT_OUTPUT=standalone NEXT_TELEMETRY_DISABLED=1 API_INTERNAL_URL=$API_INTERNAL_URL NEXT_PUBLIC_TURNSTILE_SITE_KEY=$NEXT_PUBLIC_TURNSTILE_SITE_KEY NEXT_PUBLIC_APP_VERSION=$NEXT_PUBLIC_APP_VERSION
 RUN pnpm turbo run build --filter=@ddseo/web...
+COPY infra/docker/prune-modules.sh /prune-modules.sh
+# the app uses no next/image, so the sharp/libvips binaries traced into the standalone output are dead weight
+RUN PRUNE_PKGS='@img+ sharp@' sh /prune-modules.sh /repo/apps/web/.next/standalone
 
-FROM node:22-alpine AS runtime
-RUN apk add --no-cache dumb-init
+FROM base AS nodebin
+RUN apk add --no-cache binutils && cp /usr/local/bin/node /node && strip --strip-unneeded /node
+
+FROM alpine:3.25 AS runtime
+ARG REVISION=dev
+LABEL org.ddseo=1 org.ddseo.service=web org.ddseo.revision=$REVISION
+RUN apk add --no-cache libstdc++ dumb-init && adduser -D -u 1000 node
+COPY --from=nodebin /node /usr/local/bin/node
 # The server components call the API at runtime (lib/api.ts reads process.env.API_INTERNAL_URL): it must exist in the RUNTIME image too, not only at build.
 ARG API_INTERNAL_URL=http://api:3001
 ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 HOSTNAME=0.0.0.0 PORT=3000 API_INTERNAL_URL=$API_INTERNAL_URL

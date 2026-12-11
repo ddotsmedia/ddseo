@@ -1,4 +1,5 @@
-# DDSEO worker: crawl/collect/audit/render jobs. Debian (Chromium needs glibc). Multi-stage, non-root, dumb-init. Build context = repo root.
+# DDSEO worker: crawl/collect/audit/render jobs. Debian slim (Chromium needs glibc). Multi-stage, non-root, dumb-init. Build context = repo root.
+# Runtime = debian slim + one stripped node binary + playwright-core + chromium-headless-shell ONLY (no full Chromium, no ffmpeg, no xvfb/mesa, no dev deps, no build tooling).
 FROM node:22-bookworm-slim AS base
 RUN corepack enable
 
@@ -8,14 +9,36 @@ COPY . .
 RUN pnpm install --frozen-lockfile
 RUN pnpm turbo run build --filter=@ddseo/worker...
 RUN pnpm --filter @ddseo/worker deploy --prod --legacy /out
+COPY infra/docker/prune-modules.sh /prune-modules.sh
+# toolchain packages pulled in through workspace file: deps, never loaded by the worker
+RUN PRUNE_PKGS='next@ @next+ react@ react-dom@ styled-jsx@ client-only@ scheduler@ @swc+ caniuse-lite@ @img+ sharp@ @esbuild+ esbuild@ @rollup+ rollup@ lightningcss vite@ vite-node@ vitest@ @vitest+ tsx@ jiti@ postcss@ source-map-js@' sh /prune-modules.sh /out
+# Browser: headless shell only, English locale only, no installer metadata.
+ENV PLAYWRIGHT_BROWSERS_PATH=/ms-playwright
+RUN node /out/node_modules/playwright-core/cli.js install chromium-headless-shell \
+ && cd /ms-playwright/chromium_headless_shell-*/chrome-headless-shell-linux64 \
+ && find locales -type f ! -name 'en-US.pak' -delete \
+ && rm -f deb.deps rpm.deps ABOUT \
+ && rm -rf /ms-playwright/ffmpeg-* /ms-playwright/.links \
+ && chmod -R a+rX /ms-playwright
 
-FROM node:22-bookworm-slim AS runtime
+FROM base AS nodebin
+RUN apt-get update && apt-get install -y --no-install-recommends binutils && cp /usr/local/bin/node /node && strip --strip-unneeded /node
+
+FROM debian:bookworm-slim AS runtime
+ARG REVISION=dev
+LABEL org.ddseo=1 org.ddseo.service=worker org.ddseo.revision=$REVISION
 ENV NODE_ENV=production PLAYWRIGHT_BROWSERS_PATH=/ms-playwright
-RUN apt-get update && apt-get install -y --no-install-recommends dumb-init procps && rm -rf /var/lib/apt/lists/*
+# Only the libraries chrome-headless-shell links against + Latin/Arabic-capable fonts (no CJK/emoji fonts: reports are English/Arabic). One layer, apt lists and docs removed.
+RUN apt-get update && apt-get install -y --no-install-recommends \
+      dumb-init procps libstdc++6 ca-certificates \
+      libnss3 libnspr4 libatk1.0-0 libatk-bridge2.0-0 libcups2 libdrm2 libxkbcommon0 libxcomposite1 libxdamage1 libxfixes3 libxrandr2 libgbm1 libasound2 libpango-1.0-0 libcairo2 libxext6 libx11-6 libxcb1 libdbus-1-3 \
+      fonts-liberation fonts-dejavu-core fonts-freefont-ttf \
+ && rm -rf /var/lib/apt/lists/* /var/cache/apt/* /usr/share/doc/* /usr/share/man/* /usr/share/info/* /usr/share/locale/* /var/log/* \
+ && useradd -m -u 1000 node
+COPY --from=nodebin /node /usr/local/bin/node
 WORKDIR /app
 COPY --from=build --chown=node:node /out /app
-# Chromium + its system libraries for PDF/render tasks (installed as root, run as node).
-RUN node node_modules/playwright/cli.js install --with-deps chromium && rm -rf /var/lib/apt/lists/* && chmod -R a+rX /ms-playwright
+COPY --from=build /ms-playwright /ms-playwright
 USER node
 HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --retries=3 CMD pgrep -f "dist/main.js" > /dev/null || exit 1
 ENTRYPOINT ["dumb-init", "--"]

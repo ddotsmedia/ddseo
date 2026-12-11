@@ -16,3 +16,13 @@ docs/private
 ddseo-sprint1.zip
 *.docx
 tests/**/artifacts
+# not needed to build any image (keeps the build context small and out of image layers)
+docs
+integrations
+.claude
+**/*.md
+**/e2e
+infra/compose
+infra/nginx
+infra/server
+.env.production.local

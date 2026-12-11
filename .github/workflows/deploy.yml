@@ -42,8 +42,8 @@ jobs:
         run: |
           set -euo pipefail
           for svc in api web worker; do
-            extra=""
-            [ "$svc" = "web" ] && extra="--build-arg NEXT_PUBLIC_TURNSTILE_SITE_KEY=$TURNSTILE --build-arg NEXT_PUBLIC_APP_VERSION=$TAG"
+            extra="--build-arg REVISION=$TAG"
+            [ "$svc" = "web" ] && extra="$extra --build-arg NEXT_PUBLIC_TURNSTILE_SITE_KEY=$TURNSTILE --build-arg NEXT_PUBLIC_APP_VERSION=$TAG"
             docker pull "$REGISTRY/ddseo-$svc:latest" >/dev/null 2>&1 || true
             docker build --cache-from "$REGISTRY/ddseo-$svc:latest" $extra -f infra/docker/Dockerfile.$svc -t "$REGISTRY/ddseo-$svc:$TAG" -t "$REGISTRY/ddseo-$svc:latest" .
             docker push "$REGISTRY/ddseo-$svc:$TAG"
@@ -113,13 +113,21 @@ jobs:
           PAGES: "home,/plan,/geo/prompts,/projects"
         timeout-minutes: 8
         run: node apps/web/e2e/dead-clicks.mjs
+      # Retention: only after postcheck AND the navigation smoke passed, keep just the live + previous tag per ddseo image (exact-name removal, labelled dangling images by ID; no prune).
+      # remote-deploy.sh refuses to do anything unless the live tag on the server equals this SHA (i.e. not after a rollback). Same forced command, no wrapper change.
+      - name: Retention (keep live + previous image tags)
+        if: success() && steps.smoke.outcome == 'success'
+        continue-on-error: true
+        env: { TAG: "${{ steps.v.outputs.tag }}" }
+        shell: bash -eo pipefail {0}
+        run: printf '\n\n\ntrim\n' | ssh vps "deploy $TAG" 2>&1 | tee "$RUNNER_TEMP/trim.log"
       - name: Disk and image sizes (summary)
         if: always()
         run: |
           {
             echo "### Server disk and DDSEO image sizes"
             echo '```'
-            grep -E '^(disk|image) [(]' "$RUNNER_TEMP/deploy.log" 2>/dev/null || echo "see the deploy step log (lines starting with disk/image)"
+            cat "$RUNNER_TEMP/deploy.log" "$RUNNER_TEMP/trim.log" 2>/dev/null | grep -E "^(disk|image|ddseo images) [(]|^old ddseo|^retention" || echo "see the deploy step log (lines starting with disk/image)"
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
       - name: Rollback to the previous tag (smoke failed)
