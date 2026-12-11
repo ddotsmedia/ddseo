@@ -154,7 +154,18 @@
     "requestVerification": "Request verification",
     "due": "Due",
     "empty": "No actions yet. Create one from a finding in Site Health.",
-    "saving": "Saving…"
+    "saving": "Saving…",
+    "impact": "Observed impact",
+    "impactHide": "Hide impact",
+    "impactLoading": "Loading…",
+    "impactNone": "Not enough data yet",
+    "impactDays": "{days} days after the fix was verified, {metric} moved {dir} (first seen {date}).",
+    "impactNoChange": "No change past the threshold yet.",
+    "impactUp": "up",
+    "impactDown": "down",
+    "impactClicks": "Search clicks (whole site)",
+    "impactRank": "Median rank of tracked keywords",
+    "impactMeta": "Observed from stored data. Association over time, not proven cause."
   },
   "projectsUi": {
     "title": "Projects",

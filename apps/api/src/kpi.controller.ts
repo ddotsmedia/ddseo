@@ -1,6 +1,6 @@
 import { BadRequestException, Body, Controller, Get, HttpCode, Inject, NotFoundException, Param, ParseUUIDPipe, Post, UseGuards } from "@nestjs/common";
 import { withTenant } from "@ddseo/db";
-import { KPI_METRICS, kpiProgress, outcomeWindow, type KpiMetric } from "@ddseo/shared";
+import { KPI_METRICS, kpiProgress, outcomeWindow, timeToImpact, TTI_METHODOLOGY, type KpiMetric } from "@ddseo/shared";
 import type pg from "pg";
 import { AuthGuard, PG_POOL, Roles, Tenant, TenantGuard, UserId, type TenantCtx } from "./tenant.js";
 
@@ -89,6 +89,24 @@ export class KpiController {
         `SELECT a.id, a.title, f.rule_id, max(v.checked_at) AS verified_at FROM actions a JOIN validations v ON v.action_id = a.id AND v.passed LEFT JOIN findings f ON f.id = a.finding_id
           WHERE a.project_id = $1 AND a.technical_status = 'verified' GROUP BY a.id, a.title, f.rule_id ORDER BY max(v.checked_at) DESC LIMIT 50`, [projectId])).rows;
       return acts.map((a) => ({ id: a.id, title: a.title, ruleId: a.rule_id, verifiedAt: a.verified_at, metric: "gsc_clicks", scope: "site", info_class: "connected", ...outcomeWindow(new Date(a.verified_at), series) }));
+    }, this.pool);
+  }
+
+  /** Observed days from the verified fix to the first change in site clicks and in the median tracked-keyword rank. Observed, not a promise; not_enough_data when the series is too short. */
+  @Get("actions/:id/time-to-impact")
+  async timeToImpactFor(@Tenant() t: TenantCtx, @Param("id", ParseUUIDPipe) id: string) {
+    return withTenant(t.orgId, async (db) => {
+      const a = (await db.query("SELECT a.id, a.project_id, a.technical_status, (SELECT max(v.checked_at) FROM validations v WHERE v.action_id = a.id AND v.passed) AS verified_at FROM actions a WHERE a.id = $1", [id])).rows[0];
+      if (!a) throw new NotFoundException("action not found");
+      const base = { actionId: id, info_class: "observed", methodology: TTI_METHODOLOGY };
+      if (a.technical_status !== "verified" || !a.verified_at) return { ...base, verifiedAt: null, metrics: [] };
+      const clicks = (await db.query("SELECT to_char(observed_at, 'YYYY-MM-DD') AS date, (value->>'clicks')::float AS value FROM observations WHERE project_id = $1 AND subject_type = 'gsc_site_day' AND status = 'ok' ORDER BY observed_at", [a.project_id])).rows as { date: string; value: number }[];
+      const rank = (await db.query("SELECT to_char(observed_at, 'YYYY-MM-DD') AS date, percentile_cont(0.5) WITHIN GROUP (ORDER BY (value->>'rank')::float) AS value FROM observations WHERE project_id = $1 AND subject_type = 'keyword_rank' AND status = 'ok' AND value->>'rank' IS NOT NULL GROUP BY 1 ORDER BY 1", [a.project_id])).rows as { date: string; value: number }[];
+      const v = new Date(a.verified_at);
+      return { ...base, verifiedAt: a.verified_at, metrics: [
+        { metric: "gsc_clicks", scope: "site", ...timeToImpact(v, clicks, { relative: 0.2, absolute: 3 }) },
+        { metric: "median_keyword_rank", scope: "tracked keywords", ...timeToImpact(v, rank, { relative: 0, absolute: 2 }) },
+      ] };
     }, this.pool);
   }
 }

@@ -43,3 +43,18 @@ export function outcomeWindow(changedAt: Date, series: DayPoint[], now = new Dat
     changePct: status !== "no_data" && enough && b !== null && a !== null && b > 0 ? (a - b) / b : null,
   };
 }
+
+export const TTI_METHODOLOGY = "time-to-impact-v1: baseline = mean of up to 14 days before the fix was verified (needs 7+ days); first later day whose value differs from the baseline by at least the threshold (clicks: 20% and 3 clicks; rank: 2 positions). Needs 7+ days after verification. Association over time, not proven cause.";
+export interface TimeToImpact { status: "observed" | "no_change_yet" | "not_enough_data"; days: number | null; direction: "up" | "down" | null; baseline: number | null; firstValue: number | null; firstDate: string | null }
+/** Observed days from "fix verified" to the first day the metric moved past its threshold. Missing data is never 0: without enough days before/after the answer is not_enough_data. */
+export function timeToImpact(verifiedAt: Date, series: DayPoint[], opts: { relative: number; absolute: number }): TimeToImpact {
+  const day = 86_400_000, t0 = Math.floor(verifiedAt.getTime() / day) * day;
+  const ts = (p: DayPoint) => Date.parse(p.date);
+  const before = series.filter((p) => ts(p) >= t0 - 14 * day && ts(p) < t0), after = series.filter((p) => ts(p) >= t0).sort((a, b) => ts(a) - ts(b));
+  const none: TimeToImpact = { status: "not_enough_data", days: null, direction: null, baseline: null, firstValue: null, firstDate: null };
+  if (before.length < 7 || after.length < 7) return none;
+  const base = before.reduce((s, p) => s + p.value, 0) / before.length, need = Math.max(Math.abs(base) * opts.relative, opts.absolute);
+  const hit = after.find((p) => Math.abs(p.value - base) >= need);
+  if (!hit) return { ...none, status: "no_change_yet", baseline: base };
+  return { status: "observed", days: Math.floor((ts(hit) - t0) / day), direction: hit.value > base ? "up" : "down", baseline: base, firstValue: hit.value, firstDate: hit.date };
+}

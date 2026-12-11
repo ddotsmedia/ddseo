@@ -83,4 +83,22 @@ d("api: KPI targets and action outcomes", () => {
     expect(o.label).toMatch(/not proven cause/);
     expect((await http.get(`/api/projects/${proj}/outcomes`).set(as(B, orgB))).body).toEqual([]);
   });
+
+  it("time-to-impact: observed days to the first move in clicks; not_enough_data without a series (never 0); other tenant gets 404", async () => {
+    const C = await mk("c"), orgC = (await http.post("/api/orgs").set(as(C)).send({ name: "C" })).body.id;
+    const pc = (await http.post("/api/projects").set(as(C, orgC)).send({ name: "pc", rootUrl: "https://tti.test/" })).body.id;
+    const mkAct = (days: number) => withTenant(orgC, async (db) => {
+      const a = (await db.query("INSERT INTO actions (org_id, project_id, title, priority_components, priority_score, technical_status) VALUES ($1,$2,'Fix','{}',50,'verified') RETURNING id", [orgC, pc])).rows[0].id;
+      await db.query("INSERT INTO validations (org_id, action_id, passed, evidence, checked_at) VALUES ($1,$2,true,'{}', now() - ($3 || ' days')::interval)", [orgC, a, String(days)]);
+      return a;
+    }, pool);
+    const act = await mkAct(10);
+    const er = await http.get(`/api/actions/${act}/time-to-impact`).set(as(C, orgC)); const early = er.body;
+    expect(early).toMatchObject({ info_class: "observed" }); expect(early.methodology).toMatch(/time-to-impact-v1/);
+    expect(early.metrics[0]).toMatchObject({ metric: "gsc_clicks", status: "not_enough_data", days: null });
+    for (let d = -24; d <= 0; d++) await withTenant(orgC, (db) => db.query("INSERT INTO observations (org_id, project_id, subject_type, subject_id, info_class, source, method, observed_at, status, value) VALUES ($1,$2,'gsc_site_day',$3,'connected','gsc','api',$4,'ok',$5)", [orgC, pc, `t${d}`, new Date(Date.now() + d * DAY), JSON.stringify({ clicks: d < -7 ? 10 : 40 })]), pool);
+    const r = (await http.get(`/api/actions/${act}/time-to-impact`).set(as(C, orgC))).body.metrics[0];
+    expect(r).toMatchObject({ status: "observed", direction: "up", baseline: 10 }); expect(r.days).toBeGreaterThanOrEqual(2); expect(r.days).toBeLessThanOrEqual(4);
+    expect((await http.get(`/api/actions/${act}/time-to-impact`).set(as(B, orgB))).status).toBe(404);
+  });
 });
