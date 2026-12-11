@@ -9,7 +9,7 @@ export const stripDash = (p: string): string => stripLocale(p).replace(/^\/dashb
 export const APP_ROUTES: readonly string[] = [
   "actions", "aeo", "agency", "ai-actions", "analytics", "backlinks", "behaviour", "board", "brand", "brand-voice", "changes", "citation-opportunities", "competitor-watch", "content", "content-check", "diag", "domain-overview",
   "experiments", "findings", "geo", "guide", "integrations", "keyword-explorer", "keyword-gap", "keyword-lists", "keyword-map", "keywords", "kpis", "licence", "local", "logs", "merge-planner", "migration", "modules", "monitor", "onboarding",
-  "opportunities", "plan", "platform-presence", "projects", "prompt-research", "proof", "quick-wins", "rank-tracker", "referral", "rendering", "reports", "reputation", "roadmap", "search-visibility", "settings", "setup", "site-health", "team", "where-you-appear",
+  "opportunities", "plan", "platform-presence", "projects", "prompt-research", "proof", "quick-wins", "rank-tracker", "referral", "rendering", "reports", "reputation", "roadmap", "search-visibility", "settings", "setup", "site-health", "team", "where-you-appear", "client-audit", "fixes", "redirects",
 ];
 const APP = new Set(APP_ROUTES);
 

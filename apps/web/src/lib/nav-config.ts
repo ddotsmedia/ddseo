@@ -12,8 +12,8 @@ export function tabGroups(l: string): TabGroup[] {
     { match: ["/geo", "/prompt-research"], tabs: [
       { href: "/geo", label: ar(l, "Overview", "نظرة عامة") }, { href: "/geo/prompts", label: ar(l, "Prompts", "الأسئلة") }, { href: "/geo/sources", label: ar(l, "Sources", "المصادر") },
       { href: "/geo/models", label: ar(l, "Models", "النماذج") }, { href: "/geo/competitors", label: ar(l, "Competitors", "المنافسون") }] },
-    { match: ["/site-health", "/rendering", "/logs", "/changes", "/merge-planner", "/monitor", "/migration"], tabs: [
-      { href: "/site-health", label: ar(l, "Site health", "صحة الموقع") }, { href: "/monitor", label: ar(l, "Monitor", "المراقبة") }, { href: "/migration", label: ar(l, "Migration", "النقل") }, { href: "/merge-planner", label: ar(l, "Merge planner", "مخطط الدمج") }, { href: "/rendering", label: ar(l, "Rendering and shopping", "العرض والتسوق") },
+    { match: ["/site-health", "/rendering", "/logs", "/changes", "/merge-planner", "/monitor", "/migration", "/redirects", "/fixes", "/client-audit"], tabs: [
+      { href: "/site-health", label: ar(l, "Site health", "صحة الموقع") }, { href: "/monitor", label: ar(l, "Monitor", "المراقبة") }, { href: "/migration", label: ar(l, "Migration", "النقل") }, { href: "/merge-planner", label: ar(l, "Merge planner", "مخطط الدمج") }, { href: "/redirects", label: ar(l, "Redirect cleanup", "تنظيف التحويلات") }, { href: "/fixes", label: ar(l, "Speed and duplicate fixes", "إصلاحات السرعة والتكرار") }, { href: "/client-audit", label: ar(l, "Client audit", "تدقيق العميل") }, { href: "/rendering", label: ar(l, "Rendering and shopping", "العرض والتسوق") },
       { href: "/logs", label: ar(l, "Bot logs", "سجلات الزواحف") }, { href: "/changes", label: ar(l, "Changes", "التغييرات") }] },
     { match: ["/content", "/ai-actions", "/reputation", "/brand-voice", "/content-check"], tabs: [
       { href: "/content-check", label: ar(l, "Content checker", "فاحص المحتوى") },
