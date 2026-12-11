@@ -27,6 +27,7 @@ Haiku: features, rules, tests, migrations, UI. Sonnet: architecture, security/au
 ## Shared VPS safety (srv988590 hosts 30+ live sites) — HARD RULES
 - Only `docker compose -p ddseo ...`. Never: `docker system prune`, `docker * prune`, any `pm2` command, `restart all`, `down` on other projects, edits to other projects' files, nginx restart (reload only after `nginx -t`).
 - Every server-touching change: blast-radius check (ports via ss/pm2/docker/nginx, shared DB/Redis) + preflight.sh before + postcheck.sh after.
+- Deploy load gate: preflight proceeds when load5 <= 5.0 AND load1 <= 6.0, else re-checks every 3 min for up to 30 min, then aborts (nothing changed); thresholds via MAX_LOAD5/MAX_LOAD1/LOAD_WAIT_INTERVAL_S/LOAD_WAIT_MAX_S; rollback skips it.
 - Deploy only through .github/workflows/deploy.yml (manual, requires Phase 0 audit GO).
 - A failed post-check (including load above pre-deploy +1) must trigger the DDSEO-only rollback automatically (stop/remove only ddseo containers and the ddseo nginx file, reload nginx, verify other sites) - no exceptions.
 - Destructive commands (rm -rf, git reset --hard, git push --force, git clean) need explicit owner confirmation.

@@ -11,10 +11,18 @@ free_gb=$(df -BG --output=avail / | tail -1 | tr -dc '0-9')
 echo "free_disk_gb=$free_gb"
 [ "$free_gb" -ge "$MIN_FREE_GB" ] || { echo "ABORT: free disk ${free_gb}GB < ${MIN_FREE_GB}GB"; exit 1; }
 
-cpus=$(nproc); load=$(cut -d' ' -f1 /proc/loadavg)
-limit=${MAX_LOAD:-$cpus}
-echo "load1=$load cpus=$cpus"
-[ -n "${SKIP_LOAD_GUARD:-}" ] && echo "load guard skipped (rollback)" || awk -v l="$load" -v m="$limit" 'BEGIN{exit !(l<=m)}' || { echo "ABORT: load $load > $limit"; exit 1; }
+# Load gate (owner 2026-12-11): proceed when load5 <= 5.0 AND load1 <= 6.0; otherwise re-check every LOAD_WAIT_INTERVAL_S (180) for up to LOAD_WAIT_MAX_S (1800), then abort with nothing changed.
+. "$(dirname "${BASH_SOURCE[0]}")/load-gate.sh"
+cpus=$(nproc); waited=0
+while :; do
+  read -r load1 load5 _ < /proc/loadavg
+  echo "load1=$load1 load5=$load5 cpus=$cpus waited=${waited}s"
+  case "$(load_decision "$load1" "$load5" "$waited")" in
+    proceed) [ -n "${SKIP_LOAD_GUARD:-}" ] && echo "load guard skipped (rollback)"; break ;;
+    wait) echo "load high (limits load5<=${MAX_LOAD5:-5.0}, load1<=${MAX_LOAD1:-6.0}); re-checking in ${LOAD_WAIT_INTERVAL_S:-180}s"; sleep "${LOAD_WAIT_INTERVAL_S:-180}"; waited=$((waited + ${LOAD_WAIT_INTERVAL_S:-180})) ;;
+    *) echo "ABORT: load1=$load1 load5=$load5 still above limits after ${waited}s"; exit 1 ;;
+  esac
+done
 
 # Ports 3040/3041 must be free or held by our own ddseo containers.
 for p in 3040 3041; do

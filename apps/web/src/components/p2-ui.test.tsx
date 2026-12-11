@@ -9,7 +9,7 @@ import { MonitorPanel, type MonitorData } from "./p2-monitor";
 import { Board, type BoardData } from "./p2-board";
 import { IntegrationsManager } from "./p2-integrations";
 import { CompetitorWatchView, ContentChecker, MigrationTool, OpportunityList, BrandVariants } from "./p2-tools";
-import { ReferralPanel, UpdateTimeline, csvOf } from "./p2-misc";
+import { ReferralPanel, UpdateTimeline, TableCsv, csvOf } from "./p2-misc";
 import { GUIDE, HELP_FOR } from "@/lib/guide-content";
 import { tabGroups } from "@/lib/nav-config";
 import { PUBLIC } from "@/lib/public-routes";
@@ -73,5 +73,16 @@ describe("plan 2T UI: English and Arabic render with the same structure", () => 
     const sw = readFileSync(join(pub, "sw.js"), "utf8");
     expect(sw).toContain("addEventListener(\"push\""); expect(sw).toContain("notificationclick"); expect(sw).toContain("/api/");   // API calls are never cached
     expect(readFileSync(join(__dirname, "../app/manifest.ts"), "utf8")).toMatch(/display: "standalone"/);
+  });
+});
+
+describe("hydration safety (React #418)", () => {
+  it("TableCsv renders nothing on the server and only touches the DOM after a delay, so it cannot race hydration", () => {
+    expect(renderToString(<TableCsv locale="en" />)).toBe("");
+    expect(renderToString(<TableCsv locale="en" />)).toBe(renderToString(<TableCsv locale="en" />));
+    const src = readFileSync(join(__dirname, "p2-misc.tsx"), "utf8");
+    const body = src.slice(src.indexOf("export function TableCsv"), src.indexOf("export function PwaRegister") > 0 ? src.indexOf("export function PwaRegister") : undefined);
+    expect(body).toMatch(/setTimeout\(\(\) => document\.querySelectorAll/);
+    expect(body).toMatch(/clearTimeout\(timer\)/);
   });
 });
