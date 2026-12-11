@@ -76,4 +76,32 @@ d("trackRanks (stub provider)", () => {
     expect(b.u).toBeCloseTo(0.02);
     expect(b.r).toBeCloseTo(0);
   });
+
+  it("variants: devices x engines x city, flags keep non-Google engines off, schedules and YouTube channel ownership", async () => {
+    const org3 = await createOrganisation("Rank Org 3", {}, pool);
+    const pid = await withTenant(org3, async (db) => {
+      const p = (await db.query("INSERT INTO projects (org_id, name, root_url) VALUES ($1,'v','https://a.test/') RETURNING id", [org3])).rows[0].id;
+      const mk = async (name: string, cols: string, vals: unknown[]) => { const id = (await db.query(`INSERT INTO keyword_sets (org_id, project_id, name, ${cols.split(",").map((c) => c.trim()).join(", ")}) VALUES ($1,$2,$3,${vals.map((_, i) => "$" + (i + 4)).join(",")}) RETURNING id`, [org3, p, name, ...vals])).rows[0].id; await db.query("INSERT INTO keywords (org_id, keyword_set_id, text, lang) VALUES ($1,$2,'kw','en')", [org3, id]); };
+      await mk("google", "devices, city, schedule", [["desktop", "mobile"], "Dubai", "daily"]);
+      await mk("bing", "engine, schedule", ["bing", "weekly"]);
+      await mk("yt", "engine, youtube_channel, schedule", ["youtube", "My Channel", "off"]);
+      return p;
+    }, pool);
+    const seen: { engine?: string; device: string; name?: string }[] = [];
+    const serp: SerpProvider = { estimateUsd: () => 0.001, fetch: async (q) => { seen.push({ engine: q.engine, device: q.device, name: q.locationName }); return res("ok", [{ ...item(2, "youtube.com"), channel: "My Channel" }, item(3, "a.test")], 0, "v-" + q.engine + q.device + RUN); } };
+    // Bing/YouTube off by default: only the Google set runs (2 devices, local SERP)
+    expect(await trackRanks(org3, pid, { serp, pool, env: {} })).toMatchObject({ checked: 2, skipped: 2 });
+    expect(seen.map((s) => s.name)).toEqual(["Dubai,United Arab Emirates", "Dubai,United Arab Emirates"]);
+    seen.length = 0;
+    // scheduled daily run: only daily sets; weekly run adds weekly sets; off sets never
+    expect(await trackRanks(org3, pid, { serp, pool, env: { DDSEO_ENGINE_BING: "on", DDSEO_ENGINE_YOUTUBE: "on" } }, { due: "daily" })).toMatchObject({ checked: 2 });
+    expect(await trackRanks(org3, pid, { serp, pool, env: { DDSEO_ENGINE_BING: "on", DDSEO_ENGINE_YOUTUBE: "on" } }, { due: "weekly" })).toMatchObject({ checked: 3 });
+    seen.length = 0;
+    expect(await trackRanks(org3, pid, { serp, pool, env: { DDSEO_ENGINE_YOUTUBE: "on" } }, { engine: "youtube" })).toMatchObject({ checked: 1 });
+    expect(seen[0]!.engine).toBe("youtube");
+    const rows = await withTenant(org3, async (db) => (await db.query("SELECT subject_type, subject_id, device_or_surface, value->>'rank' AS rank FROM observations ORDER BY subject_id")).rows, pool);
+    expect(rows.every((r) => r.subject_type === "keyword_rank_variant")).toBe(true);   // city / mobile / non-Google never write the classic subject
+    expect(rows.find((r) => r.subject_id === "kw||youtube|desktop|AE|")!.rank).toBe("2");   // own = the channel, not the domain
+    expect(rows.find((r) => r.subject_id === "kw||bing|desktop|AE|")!.rank).toBe("3");
+  });
 });

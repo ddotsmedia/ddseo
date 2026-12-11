@@ -35,4 +35,19 @@ describe("DataForSeoSerp", () => {
   it("estimates cost from the published rates", () => {
     expect(new DataForSeoSerp({ login: "l", password: "p" }).estimateUsd([q, q], "standard")).toBeCloseTo(0.0012);
   });
+
+  it("engines: path per engine, local SERP sends location_name, YouTube is live-only with channel", async () => {
+    const urls: string[] = []; let body = "";
+    const yt = { id: "y1", status_code: 20000, cost: 0.002, result: [{ items: [{ type: "youtube_video", rank_absolute: 2, url: "https://www.youtube.com/watch?v=1", title: "V", channel_name: "My Channel" }] }] };
+    const r = await mk((u, i) => { urls.push(u); body = String(i?.body); return json({ status_code: 20000, tasks: [yt] }); }).fetch({ ...q, engine: "youtube", locationName: "Dubai,United Arab Emirates" }, "standard");
+    expect(urls).toEqual(["https://api.dataforseo.com/v3/serp/youtube/organic/live/advanced"]);   // standard queue is not used for YouTube
+    expect(JSON.parse(body)[0]).toMatchObject({ location_name: "Dubai,United Arab Emirates" });
+    expect(JSON.parse(body)[0].location_code).toBeUndefined();
+    expect(r).toMatchObject({ status: "ok", endpoint: "serp_youtube" });
+    expect(r.data).toEqual([{ rank: 2, url: "https://www.youtube.com/watch?v=1", domain: "youtube.com", type: "organic", title: "V", channel: "My Channel" }]);
+    expect(r.methodology).toContain("Youtube video SERP");
+    const b = await mk((u) => { urls.push(u); return json({ status_code: 20000, tasks: [okTask] }); }).fetch({ ...q, engine: "bing" }, "live");
+    expect(urls.at(-1)).toBe("https://api.dataforseo.com/v3/serp/bing/organic/live/advanced");
+    expect(b.endpoint).toBe("serp_bing");
+  });
 });

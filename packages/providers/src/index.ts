@@ -15,8 +15,10 @@ export interface ProviderResult<T> {
   chargeRef: string | null;  // provider task id, for reconciliation
 }
 
-export interface SerpQuery { keyword: string; locationCode: number; languageCode: string; device: "desktop" | "mobile"; depth: number }
-export interface SerpItem { rank: number; url: string; domain: string; type: string; title?: string; sources?: { url: string; domain: string }[] }
+export type SerpEngine = "google" | "bing" | "yahoo" | "yandex" | "baidu" | "youtube";
+export const SERP_ENGINES: readonly SerpEngine[] = ["google", "bing", "yahoo", "yandex", "baidu", "youtube"];
+export interface SerpQuery { keyword: string; locationCode: number; languageCode: string; device: "desktop" | "mobile"; depth: number; /** default google */ engine?: SerpEngine; /** local SERP: full location name (city,region,country); wins over locationCode */ locationName?: string }
+export interface SerpItem { rank: number; url: string; domain: string; type: string; title?: string; channel?: string; sources?: { url: string; domain: string }[] }
 export interface SerpProvider { estimateUsd(q: SerpQuery[], priority: "standard" | "live"): number; fetch(q: SerpQuery, priority: "standard" | "live"): Promise<ProviderResult<SerpItem[]>> }
 
 export interface AiAnswerQuery { prompt: string; surface: "chatgpt" | "gemini" | "claude" | "perplexity" | "google_ai_mode"; method: "ai_interface" | "ai_model_api"; locationCode?: number; languageCode: string }

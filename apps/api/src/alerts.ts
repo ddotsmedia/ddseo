@@ -28,6 +28,15 @@ export async function projectChanges(db: Db, projectId: string, now: Date, days:
   return { critical, newCritical: critical.map((c) => ({ title: c.title, pages: c.pages })), drops: rankDrops(points), ai, latestRankAt: latestRankAt?.toISOString() ?? null };
 }
 
+/** Keywords whose ranking page changed between the last two ok checks (both ranking) within 3 days (Google, desktop, market country). */
+export async function rankUrlChangesNow(db: Db, projectId: string, now: Date): Promise<{ keyword: string; from: string; to: string }[]> {
+  return (await db.query<{ keyword: string; from: string; to: string }>(
+    `SELECT subject_id AS keyword, url_prev AS "from", url_now AS "to" FROM (
+        SELECT subject_id, observed_at, value->>'url' AS url_now, lag(value->>'url') OVER (PARTITION BY subject_id ORDER BY observed_at) AS url_prev, (row_number() OVER (PARTITION BY subject_id ORDER BY observed_at DESC))::int AS rn
+          FROM observations WHERE project_id = $1 AND subject_type = 'keyword_rank' AND status = 'ok' AND observed_at <= $2) x
+      WHERE rn = 1 AND url_now IS NOT NULL AND url_prev IS NOT NULL AND url_now <> url_prev AND observed_at > $2::timestamptz - interval '3 days' LIMIT 20`, [projectId, now])).rows;
+}
+
 /** Instant alerts: new critical findings, big rank drops, fewer AI answers mentioning the brand. Each goes to every eligible member by email and (if set up) WhatsApp; the outbox dedupe keys make repeated sweeps no-ops. Returns messages sent or queued. */
 export async function sendInstantAlerts(pool: pg.Pool, o: { now?: Date; send?: SendFn; sendWa?: WhatsappFn; push?: PushFn; baseUrl?: string } = {}): Promise<number> {
   const now = o.now ?? new Date();
@@ -45,13 +54,14 @@ export async function sendInstantAlerts(pool: pg.Pool, o: { now?: Date; send?: S
   for (const [orgId, members] of byOrg) {
     const projects = await withTenant(orgId, async (db) => {
       const ps = (await db.query<{ id: string; name: string }>("SELECT id, name FROM projects WHERE archived_at IS NULL AND NOT is_demo AND EXISTS (SELECT 1 FROM crawl_runs c WHERE c.project_id = projects.id AND c.status = 'completed') ORDER BY created_at LIMIT 5")).rows;
-      return Promise.all(ps.map(async (p) => ({ ...p, ch: await projectChanges(db, p.id, now, 3) })));
+      return Promise.all(ps.map(async (p) => ({ ...p, ch: await projectChanges(db, p.id, now, 3), urlChanges: await rankUrlChangesNow(db, p.id, now) })));
     }, pool);
     for (const m of members) for (const p of projects) {
       const link = `${base}${m.locale === "ar" ? "/ar" : ""}/dashboard`;
-      const msgs: { key: string; kind: "critical" | "rank_drop" | "ai_drop"; detail: string }[] = [];
+      const msgs: { key: string; kind: "critical" | "rank_drop" | "ai_drop" | "url_change"; detail: string }[] = [];
       if (m.ic) for (const c of p.ch.critical) msgs.push({ key: `crit:${m.user_id}:${c.id}`, kind: "critical", detail: m.locale === "ar" ? `${c.title}${c.pages ? ` (${c.pages} صفحة)` : ""}` : `${c.title}${c.pages ? ` (${c.pages} pages)` : ""}` });
       if (m.idr && p.ch.drops.length) msgs.push({ key: `drop:${m.user_id}:${p.id}:${(p.ch.latestRankAt ?? now.toISOString()).slice(0, 10)}`, kind: "rank_drop", detail: p.ch.drops.slice(0, 5).map((d) => `${d.keyword}: ${d.from} -> ${d.to ?? (m.locale === "ar" ? "خارج النتائج" : "out of the checked results")}`).join("; ") });
+      if (m.idr && p.urlChanges.length) msgs.push({ key: `urlchg:${m.user_id}:${p.id}:${now.toISOString().slice(0, 10)}`, kind: "url_change", detail: p.urlChanges.slice(0, 5).map((u) => `${u.keyword}: ${u.from} -> ${u.to}`).join("; ") });
       if (m.idr && p.ch.ai && p.ch.ai.deltaPoints <= -BIG_AI_DROP_POINTS) msgs.push({ key: `aidrop:${m.user_id}:${p.id}:${now.toISOString().slice(0, 10)}`, kind: "ai_drop", detail: `${p.ch.ai.prevPct}% -> ${p.ch.ai.curPct}%` });
       for (const x of msgs) {
         const txt = instantAlertText({ kind: x.kind, project: p.name, detail: x.detail, link, lang: m.locale });

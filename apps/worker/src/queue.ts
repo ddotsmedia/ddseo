@@ -51,11 +51,11 @@ export function startCollectWorker(deps: CollectDeps, connection = redisConnecti
 }
 
 export const RANK_QUEUE = "ddseo-rank";
-export interface RankJobData { orgId: string; projectId: string }
+export interface RankJobData { orgId: string; projectId: string; setId?: string; engine?: string; due?: "daily" | "weekly" }
 
 /** Rank tracking for one project per job (DataForSEO). Spend is capped per run by deps.maxUsd. */
 export function startRankWorker(deps: RankDeps, connection = redisConnection()) {
-  return new Worker<RankJobData>(RANK_QUEUE, async (job) => trackRanks(job.data.orgId, job.data.projectId, deps), { connection, concurrency: 1, lockDuration: 300_000 });
+  return new Worker<RankJobData>(RANK_QUEUE, async (job) => trackRanks(job.data.orgId, job.data.projectId, deps, { setId: job.data.setId, engine: job.data.engine, due: job.data.due }), { connection, concurrency: 1, lockDuration: 300_000 });
 }
 
 export const AI_QUEUE = "ddseo-ai";

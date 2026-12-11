@@ -17,6 +17,8 @@ export function schedFlag(name: "REMINDERS" | "RETENTION" | "STALE", env: Env = 
 export const DUBAI_OFFSET_H = 4;
 export function dubaiHour(now: Date): number { return (now.getUTCHours() + DUBAI_OFFSET_H) % 24; }
 export function dubaiDay(now: Date): string { return new Date(now.getTime() + DUBAI_OFFSET_H * 3_600_000).toISOString().slice(0, 10); }
+/** Weekly rank schedules run on Monday (Asia/Dubai). */
+export function isWeeklyDay(now: Date): boolean { return new Date(now.getTime() + DUBAI_OFFSET_H * 3_600_000).getUTCDay() === 1; }
 export function inWindow(now: Date, startH = 1, endH = 6): boolean { const h = dubaiHour(now); return startH <= endH ? h >= startH && h < endH : h >= startH || h < endH; }
 
 export interface CollectGate { ok: boolean; reason: "ok" | "no_keys" | "outside_window" | "load" | "disabled" }
@@ -37,17 +39,17 @@ const done = new Set<string>();
 export async function sweepScheduledCollection(pool: pg.Pool, q: { rank: RankQueue; ai: AiQueue }, opts: { env?: Env; now?: Date; load5?: number } = {}): Promise<{ gate: CollectGate; rank: number; ai: number }> {
   const env = opts.env ?? process.env, now = opts.now ?? new Date(), gate = collectGate({ ...opts, env, now });
   if (!gate.ok) return { gate, rank: 0, ai: 0 };
-  const day = dubaiDay(now), cap = Number(env.SCHED_COLLECT_MAX ?? 10) || 10;
+  const day = dubaiDay(now), weekly = isWeeklyDay(now), cap = Number(env.SCHED_COLLECT_MAX ?? 10) || 10;
   for (const k of done) if (!k.startsWith(day)) done.delete(k);
   const orgs = (await pool.query("SELECT DISTINCT redeemed_org AS org FROM licences WHERE status = 'redeemed' AND NOT suspended AND expires_at > now() AND redeemed_org IS NOT NULL")).rows as { org: string }[];
   let rank = 0, ai = 0;
   for (const { org } of orgs) {
     if (rank >= cap) break;
     const found = await withTenant(org, async (db) => ({
-      projects: (await db.query("SELECT DISTINCT p.id FROM projects p JOIN keywords k ON k.project_id = p.id WHERE p.archived_at IS NULL AND NOT p.is_demo")).rows as { id: string }[],
+      projects: (await db.query("SELECT DISTINCT p.id FROM projects p JOIN keyword_sets s ON s.project_id = p.id JOIN keywords k ON k.keyword_set_id = s.id WHERE p.archived_at IS NULL AND NOT p.is_demo AND (s.schedule = 'daily' OR (s.schedule = 'weekly' AND $1::boolean))", [weekly])).rows as { id: string }[],
       cohorts: (await db.query("SELECT c.id FROM prompt_cohorts c JOIN projects p ON p.id = c.project_id WHERE p.archived_at IS NULL AND NOT p.is_demo AND c.version = (SELECT max(version) FROM prompt_cohorts x WHERE x.project_id = c.project_id AND x.name = c.name)")).rows as { id: string }[],
     }), pool).catch(() => ({ projects: [], cohorts: [] }));
-    for (const p of found.projects) { const key = `${day}:r:${p.id}`; if (rank >= cap || done.has(key)) continue; done.add(key); await q.rank.enqueue({ orgId: org, projectId: p.id }); rank++; }
+    for (const p of found.projects) { const key = `${day}:r:${p.id}`; if (rank >= cap || done.has(key)) continue; done.add(key); await q.rank.enqueue({ orgId: org, projectId: p.id, due: weekly ? "weekly" : "daily" }); rank++; }
     for (const c of found.cohorts) { const key = `${day}:a:${c.id}`; if (ai >= cap || done.has(key)) continue; done.add(key); await q.ai.enqueue({ orgId: org, cohortId: c.id }); ai++; }
   }
   return { gate, rank, ai };

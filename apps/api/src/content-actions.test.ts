@@ -50,6 +50,22 @@ d("api: content AI actions, coverage matrix, WordPress drafts", () => {
     expect((await http.post(`/api/projects/${proj}/ai/brief`).set(as(B, orgB)).send({ keyword: "crm software" })).status).toBe(404);
   });
 
+  it("brief from a cluster merges every member's stored evidence; a member without a result is left out; the lead keyword needs one", async () => {
+    await withTenant(orgA, async (db) => {
+      const items = [1, 2, 3].map((i) => ({ type: "organic", rank: i, url: `https://other${i}.test/crm`, domain: `other${i}.test`, title: `Best CRM tools for agencies ${i}` })).concat([{ type: "people_also_ask", rank: 0, url: "", domain: "", title: "What is the best CRM tool?" }] as never);
+      await db.query("INSERT INTO observations (org_id, project_id, subject_type, subject_id, info_class, source, method, observed_at, status, value) VALUES ($1,$2,'keyword_rank','crm tools','observed','dataforseo','provider_serp',now(),'ok',$3)", [orgA, proj, JSON.stringify({ rank: null, url: null, items })]);
+    }, pool);
+    reply = JSON.stringify({ title: "CRM guide", audience: "Founders", outline: [{ heading: "Tools", points: ["Compare"] }], questions: ["What is the best CRM tool?"], mustCover: ["crm"] });
+    const r = await http.post(`/api/projects/${proj}/ai/brief`).set(as(A, orgA)).send({ keyword: "crm software", cluster: ["crm software", "crm tools", "crm nothing stored"] });
+    expect(r.status).toBe(201); expect(r.body.infoClass).toBe("generated");
+    expect(r.body.evidence.cluster).toEqual(["crm software", "crm tools", "crm nothing stored"]);
+    expect(r.body.evidence.titles.some((x: string) => x.includes("agencies"))).toBe(true);
+    expect(r.body.evidence.paa).toContain("What is the best CRM tool?");
+    expect(r.body.result.questions).toEqual(["What is the best CRM tool?"]);
+    expect((await http.post(`/api/projects/${proj}/ai/brief`).set(as(A, orgA)).send({ cluster: ["nothing a", "nothing b"] })).status).toBe(400);
+    expect((await http.post(`/api/projects/${proj}/ai/brief`).set(as(B, orgB)).send({ cluster: ["crm software", "crm tools"] })).status).toBe(404);
+  });
+
   it("title/meta: only length-valid options survive; content upgrade only uses missing terms", async () => {
     const good = { title: "CRM software pricing for small teams", description: "Compare CRM software plans and pricing for small teams, with what each tier includes and who it suits best." };
     reply = JSON.stringify([good, { title: "Too short", description: "x" }, { ...good, title: "CRM software pricing for small teams" }]);
@@ -61,7 +77,7 @@ d("api: content AI actions, coverage matrix, WordPress drafts", () => {
     reply = JSON.stringify([{ section: "Pricing tiers", reason: "Top pages explain pricing", addTerms: ["pricing", "bitcoin"] }]);
     const u = await http.post(`/api/projects/${proj}/ai/content-upgrade`).set(as(A, orgA)).send({ keyword: "crm software" });
     expect(u.status).toBe(201); expect(u.body.result[0].addTerms).toEqual(["pricing"]); expect(u.body.evidence.missingTerms).toContain("startups");
-    expect((await http.get(`/api/projects/${proj}/ai/outputs?kind=brief`).set(as(A, orgA))).body).toHaveLength(1);
+    expect((await http.get(`/api/projects/${proj}/ai/outputs?kind=brief`).set(as(A, orgA))).body).toHaveLength(2);
   });
 
   it("coverage matrix: deterministic from the headings of your page and up to 3 stored competitors; unreachable pages are reported", async () => {

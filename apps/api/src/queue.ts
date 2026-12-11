@@ -44,7 +44,7 @@ export class BullCollectQueue implements CollectQueue, OnApplicationShutdown {
   }
 }
 
-export interface RankJobData { orgId: string; projectId: string }
+export interface RankJobData { orgId: string; projectId: string; setId?: string; engine?: string; due?: "daily" | "weekly" }
 export interface RankQueue { enqueue(data: RankJobData): Promise<void> }
 export const RANK_QUEUE = Symbol("RANK_QUEUE");
 
@@ -59,7 +59,7 @@ export class BullRankQueue implements RankQueue, OnApplicationShutdown {
     });
   }
   async enqueue(data: RankJobData): Promise<void> {
-    await this.q.add("rank", data, { jobId: `rank-${data.projectId}-${new Date().toISOString().slice(0, 10)}` });
+    await this.q.add("rank", data, { jobId: `rank-${data.projectId}-${data.setId ?? data.engine ?? "all"}-${new Date().toISOString().slice(0, 10)}` });
   }
   async onApplicationShutdown(): Promise<void> { await this.q.close(); }
 }

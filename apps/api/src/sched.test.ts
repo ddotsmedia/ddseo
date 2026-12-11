@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { collectGate, dubaiDay, inWindow, schedFlag, sweepScheduledCollection } from "./sched.js";
+import { collectGate, dubaiDay, inWindow, isWeeklyDay, schedFlag, sweepScheduledCollection } from "./sched.js";
 
 const keys = { DFS_LOGIN: "x", DFS_PASSWORD: "y" };
 const at = (dubaiHourNum: number) => new Date(Date.UTC(2026, 11, 11, (dubaiHourNum - 4 + 24) % 24, 30));
@@ -36,5 +36,13 @@ describe("collection window and load guard", () => {
     expect((await sweepScheduledCollection(pool, q, { env: {}, now: at(2), load5: 0 })).gate.reason).toBe("no_keys");
     expect((await sweepScheduledCollection(pool, q, { env: keys, now: at(15), load5: 0 })).gate.reason).toBe("outside_window");
     expect((await sweepScheduledCollection(pool, q, { env: keys, now: at(2), load5: 9 })).gate.reason).toBe("load");
+  });
+});
+
+describe("weekly rank schedule day", () => {
+  it("is Monday in Asia/Dubai (a Sunday-evening UTC time is already Monday there)", () => {
+    expect(isWeeklyDay(new Date(Date.UTC(2026, 11, 14, 2, 0)))).toBe(true);    // Mon 14 Dec 06:00 Dubai
+    expect(isWeeklyDay(new Date(Date.UTC(2026, 11, 13, 21, 0)))).toBe(true);   // Sun 21:00 UTC = Mon 01:00 Dubai
+    expect(isWeeklyDay(new Date(Date.UTC(2026, 11, 15, 2, 0)))).toBe(false);
   });
 });

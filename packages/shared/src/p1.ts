@@ -179,12 +179,13 @@ export function aiMentionChange(prev: { mentioned: number; total: number }, cur:
 }
 export const BIG_AI_DROP_POINTS = 15;
 
-export function instantAlertText(o: { kind: "critical" | "rank_drop" | "ai_drop"; project: string; detail: string; link: string; lang: Lang }): { subject: string; body: string; whatsapp: string } {
+export function instantAlertText(o: { kind: "critical" | "rank_drop" | "ai_drop" | "url_change"; project: string; detail: string; link: string; lang: Lang }): { subject: string; body: string; whatsapp: string } {
   const ar = o.lang === "ar";
   const head = {
     critical: ar ? `مشكلة حرجة جديدة في ${o.project}` : `New critical issue on ${o.project}`,
     rank_drop: ar ? `تراجع كبير في الترتيب: ${o.project}` : `Big ranking drop on ${o.project}`,
     ai_drop: ar ? `تراجع ذكر علامتك في إجابات الذكاء الاصطناعي: ${o.project}` : `Fewer AI answers mention you: ${o.project}`,
+    url_change: ar ? `تغيّرت الصفحة التي تظهر في البحث: ${o.project}` : `A different page of yours now ranks: ${o.project}`,
   }[o.kind];
   const off = ar ? "لإيقاف التنبيهات الفورية افتح الإعدادات." : "To turn instant alerts off, open Settings.";
   return { subject: head, body: `${head}\n\n${o.detail}\n\n${ar ? "افتح لوحتك" : "Open your dashboard"}: ${o.link}\n\n${off}`, whatsapp: `${head}: ${o.detail} ${o.link}`.slice(0, 900) };

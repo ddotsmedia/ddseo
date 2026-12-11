@@ -124,21 +124,31 @@ export class AiActionsController {
     return { id: saved.id, infoClass: "generated", model: this.llm.model, subject, evidence: input, result: out, voiceFlags };
   }
 
-  /** Content brief v2: built from the stored top results, their People Also Ask questions and the terms most titles share. */
+  /** Content brief v2: built from the stored top results, their People Also Ask questions and the terms most titles share. With cluster (2-12 keywords of one topic cluster) the evidence of every member is merged into one brief. */
   @Post("projects/:projectId/ai/brief")
   @Roles(...WRITE)
-  brief(@Tenant() t: TenantCtx, @UserId() userId: string, @Param("projectId", ParseUUIDPipe) projectId: string, @Body() body: { keyword?: string }) {
-    const keyword = body?.keyword?.trim();
+  brief(@Tenant() t: TenantCtx, @UserId() userId: string, @Param("projectId", ParseUUIDPipe) projectId: string, @Body() body: { keyword?: string; cluster?: string[] }) {
+    const cluster = Array.isArray(body?.cluster) ? [...new Set(body.cluster.map((k) => String(k).trim()).filter(Boolean))] : [];
+    if (cluster.length > 12 || cluster.some((k) => k.length > 200)) throw new BadRequestException("a cluster has at most 12 keywords");
+    const keyword = body?.keyword?.trim() || cluster[0];
     if (!keyword || keyword.length > 200) throw new BadRequestException("keyword required");
+    const members = cluster.length > 1 ? cluster : [keyword];
     return this.tx(t, async (db) => {
       await this.guard(db, projectId);
-      const { items, ownUrl } = await this.storedSerp(db, projectId, keyword);
-      const all = (await db.query<{ items: { type: string; title?: string }[] | null }>("SELECT value->'items' AS items FROM observations WHERE project_id = $1 AND subject_type = 'keyword_rank' AND subject_id = $2 AND status = 'ok' ORDER BY observed_at DESC LIMIT 1", [projectId, keyword])).rows[0]?.items ?? [];
-      const paa = [...new Set(all.filter((i) => i.type === "people_also_ask" && i.title).map((i) => i.title!.trim()))].slice(0, 12);
-      const titles = items.map((i) => i.title ?? "").filter(Boolean);
-      const sharedTerms = topicCoverage(keyword, titles, "").terms.map((x) => x.term);
+      const titles: string[] = [], paa = new Set<string>();
+      let ownUrl: string | null = null;
+      for (const m of members) {
+        let s;
+        try { s = await this.storedSerp(db, projectId, m); } catch (e) { if (members.length > 1 && m !== keyword) continue; throw e; }   // a cluster member without a stored result is left out, the lead keyword must have one
+        if (m === keyword) ownUrl = s.ownUrl;
+        titles.push(...s.items.map((i) => i.title ?? "").filter(Boolean));
+        const all = (await db.query<{ items: { type: string; title?: string }[] | null }>("SELECT value->'items' AS items FROM observations WHERE project_id = $1 AND subject_type = 'keyword_rank' AND subject_id = $2 AND status = 'ok' ORDER BY observed_at DESC LIMIT 1", [projectId, m])).rows[0]?.items ?? [];
+        for (const i of all) if (i.type === "people_also_ask" && i.title) paa.add(i.title.trim());
+      }
+      const uniqTitles = [...new Set(titles)].slice(0, 40);
+      const sharedTerms = topicCoverage(keyword, uniqTitles, "").terms.map((x) => x.term);
       const own = await this.ownPage(db, projectId, ownUrl);
-      const input = { titles, paa, sharedTerms, ownPage: own ? { title: own.title, headings: own.headings } : null };
+      const input = { titles: uniqTitles, paa: [...paa].slice(0, 12), sharedTerms, ownPage: own ? { title: own.title, headings: own.headings } : null, ...(members.length > 1 ? { cluster: members } : {}) };
       return this.run(db, t, userId, projectId, "brief", keyword, input, async () => parseBrief(await this.llm.call!(briefPrompt(keyword, input)), input));
     });
   }
