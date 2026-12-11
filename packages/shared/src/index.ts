@@ -28,6 +28,7 @@ export * from "./plan.js";
 export * from "./p1.js";
 export * from "./p2-monitor.js";
 export * from "./p2-migration.js";
+export * from "./c4a.js";
 export * from "./p2-arabic.js";
 export * from "./p2-content.js";
 export * from "./p2-growth.js";
