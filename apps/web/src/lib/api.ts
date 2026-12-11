@@ -14,6 +14,8 @@ const breaker = cache(() => ({ tripped: false }));
 export async function apiGet<T>(path: string, orgId?: string): Promise<ApiResult<T>> {
   const b = breaker();
   if (b.tripped) return { ok: false, status: 503 };
+  const t0 = Date.now();
+  const note = (status: number | string) => console.warn(JSON.stringify({ level: "warn", msg: "api.get.failed", path: path.replace(/[0-9a-f]{8}-[0-9a-f-]{27}/gi, ":id").split("?")[0], status, ms: Date.now() - t0 }));
   try {
     const cookie = (await cookies()).getAll().map((c) => `${c.name}=${c.value}`).join("; ");
     const fwd = (await headers()).get("x-forwarded-host") ?? (await headers()).get("host");
@@ -22,9 +24,10 @@ export async function apiGet<T>(path: string, orgId?: string): Promise<ApiResult
       signal: AbortSignal.timeout(API_TIMEOUT_MS), // a hung API degrades to 503 instead of freezing every page render
       headers: { ...(fwd ? { "x-forwarded-host": fwd } : {}), ...(orgId ? { "x-org-id": orgId } : {}), ...(cookie ? { cookie } : {}) },
     });
-    if (!res.ok) return { ok: false, status: res.status };
+    if (!res.ok) { note(res.status); return { ok: false, status: res.status }; }
     return { ok: true, data: (await res.json()) as T };
-  } catch {
+  } catch (e) {
+    note((e as Error).name);
     b.tripped = true; // timeout, abort or connection failure: the API is unhealthy for the rest of this render
     return { ok: false, status: 503 };
   }
