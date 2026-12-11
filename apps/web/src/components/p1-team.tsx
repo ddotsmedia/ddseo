@@ -77,7 +77,7 @@ export type AgencyData = { eligible: boolean; clientOf: string | null; max: numb
 export function AgencyManager({ org, locale, data, projectId }: { org: string; locale: string; data: AgencyData; projectId?: string }) {
   const x = bi(locale), router = useRouter();
   const [name, setName] = useState(""), [busy, setBusy] = useState(false);
-  const [b, setB] = useState({ name: data.brand?.name ?? "", colour: data.brand?.colour ?? "#0f766e", logo: data.brand?.logo ?? "" });
+  const [b, setB] = useState({ name: data.brand?.name ?? "", colour: data.brand?.colour ?? "#0e5e55", logo: data.brand?.logo ?? "" });
   async function addClient(e: React.FormEvent) { e.preventDefault(); setBusy(true); const r = await post("/api/agency/clients", org, { name }); setBusy(false); if (r.ok) { setName(""); toast(x("Client workspace created", "تم إنشاء مساحة العميل")); router.refresh(); } else toast(r.data?.message ?? r.error ?? "", "error"); }
   async function saveBrand(e: React.FormEvent) { e.preventDefault(); const r = await put("/api/agency/brand", org, { name: b.name, colour: b.colour, logo: b.logo || null }); if (r.ok) toast(x("Saved", "تم الحفظ")); else toast(r.data?.message ?? r.error ?? "", "error"); }
   function pickLogo(f: File | undefined) {

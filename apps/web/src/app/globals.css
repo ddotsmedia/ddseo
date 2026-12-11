@@ -1,12 +1,12 @@
 @import "tailwindcss";
 
-/* DDSEO theme "Midnight + Teal" (docs/DESIGN.md). All tokens live here: change a colour once, every page follows. */
+/* DDSEO theme "Theme C · Fresh emerald" (docs/DESIGN.md). All tokens live here: change a colour once, every page follows. */
 @theme {
-  --color-ink: #0b1b3f;
-  --color-ground: #f5f7fb;
-  --color-teal: #2dd4bf;
-  --color-teal-deep: #0f766e;
-  --color-amber: #fbbf24;
+  --color-ink: #0e3b36;
+  --color-ground: #f4f8f7;
+  --color-teal: #10b981;
+  --color-teal-deep: #0e5e55;
+  --color-amber: #ba7517;
   --font-heading: var(--font-jakarta), var(--font-arabic), system-ui, sans-serif;
   --font-sans: var(--font-inter), var(--font-arabic), system-ui, -apple-system, "Segoe UI", sans-serif;
   --radius-btn: 10px;
@@ -15,20 +15,25 @@
 }
 
 :root {
-  --background: #f5f7fb;
+  --background: #f4f8f7;
   --surface: #ffffff;
-  --foreground: #0f172a;
-  --ink: #0b1b3f;
-  --muted: #475569;
-  --border: #e2e8f0;
-  --accent: #0f766e;        /* teal on light: white text AA */
-  --accent-bright: #2dd4bf; /* teal on dark */
-  --accent-tint: #f0fdfa;
-  --warn: #92400e;
-  --on-dark: #cbd5e1;
-  --on-dark-muted: #94a3b8;
-  --sidebar: #0b1b3f;
-  --amber: #fbbf24;
+  --foreground: #0e3b36;
+  --ink: #0e3b36;
+  --muted: #4b6360;         /* secondary text: 5.7:1 on page */
+  --muted-soft: #6b8581;    /* captions and decorative only (not body text) */
+  --border: #b8d4ce;
+  --primary: #10b981;       /* brand fill; text on it is --on-primary */
+  --primary-hover: #0e9f6e;
+  --on-primary: #04342c;
+  --accent: #0f766e;        /* teal text on light: white text AA */
+  --accent-bright: #7fd6b5; /* text on dark bands */
+  --accent-tint: #e8f7f2;
+  --warn: #7a4b0e;
+  --on-dark: #d5efe9;
+  --on-dark-muted: #a7d8cb;
+  --sidebar: #0e5e55;       /* heading band */
+  --on-band: #e6fffa;
+  --amber: #ba7517;
 }
 
 body { background: var(--background); color: var(--foreground); font-family: var(--font-inter), var(--font-arabic), system-ui, -apple-system, "Segoe UI", sans-serif; font-size: 15px; line-height: 1.55; }
@@ -37,16 +42,16 @@ h1, h2, h3, .brand { font-family: var(--font-jakarta), var(--font-inter), var(--
 h1 { font-weight: 800; } h2, h3 { font-weight: 700; }
 .brand { font-weight: 800; }
 html, body { overflow-x: clip; }
-a:focus-visible, button:focus-visible, summary:focus-visible, select:focus-visible, input:focus-visible, textarea:focus-visible { outline: 2px solid var(--accent-bright); outline-offset: 2px; }
+a:focus-visible, button:focus-visible, summary:focus-visible, select:focus-visible, input:focus-visible, textarea:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
 .card { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 1rem; }
-.btn { display: inline-flex; align-items: center; justify-content: center; gap: .4rem; min-height: 40px; border-radius: 10px; background: var(--accent); color: #fff; padding: .5rem 1rem; font-size: .875rem; font-weight: 600; transition: background .15s; }
-.btn:hover { background: #115e59; }
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: .4rem; min-height: 40px; border-radius: 10px; background: var(--primary); color: var(--on-primary); padding: .5rem 1rem; font-size: .875rem; font-weight: 600; transition: background .15s; }
+.btn:hover { background: var(--primary-hover); }
 .btn:disabled { opacity: .5; }
 .btn-ghost { background: transparent; color: var(--ink); border: 1px solid var(--border); }
 .btn-ghost:hover { background: var(--accent-tint); }
 .btn-on-dark { background: var(--accent-bright); color: var(--ink); }
-.btn-on-dark:hover { background: #5eead4; }
+.btn-on-dark:hover { background: #a6e6cf; }
 @layer components {
   .input { max-width: 100%; min-width: 0; min-height: 40px; border: 1px solid var(--border); background: var(--surface); border-radius: 10px; padding: .4rem .7rem; font-size: .875rem; }
   .input:disabled { background: #f1f5f9; color: var(--muted); }
@@ -58,21 +63,21 @@ a:focus-visible, button:focus-visible, summary:focus-visible, select:focus-visib
 .app-topbar { background: var(--surface); border-bottom: 1px solid var(--border); }
 .nav-item { display: block; border-radius: 10px; padding: .5rem .75rem; font-size: .875rem; color: var(--on-dark); }
 .nav-item:hover { background: rgba(255, 255, 255, .08); color: #fff; }
-.nav-item.is-active { background: rgba(45, 212, 191, .16); color: var(--accent-bright); font-weight: 600; }
+.nav-item.is-active { background: rgba(16, 185, 129, .22); color: var(--on-band); font-weight: 600; }
 .tabs { display: flex; gap: .25rem; overflow-x: auto; margin-bottom: 1.25rem; border-bottom: 1px solid var(--border); }
 .tab { white-space: nowrap; padding: .6rem .9rem; font-size: .875rem; font-weight: 500; color: var(--muted); border-bottom: 2px solid transparent; margin-bottom: -1px; }
 .tab:hover { color: var(--ink); }
 .tab.is-active { color: var(--accent); border-bottom-color: var(--accent); font-weight: 600; }
 
 /* Public site: navy header and hero */
-.public-header { background: var(--ink); color: #fff; }
+.public-header { background: var(--sidebar); color: var(--on-band); }
 .public-header a { color: var(--on-dark); }
 .public-header a:hover { color: #fff; }
 .public-header .brand { color: #fff; }
 .public-header .btn-ghost { color: #fff; border-color: rgba(255, 255, 255, .3); }
 .public-header .btn-ghost:hover { background: rgba(255, 255, 255, .1); }
-.public-header .btn:not(.btn-ghost) { background: var(--accent-bright); color: var(--ink); }
-.hero { background: var(--ink); color: var(--on-dark); border-radius: 24px; padding: 2rem; }
+.public-header .btn:not(.btn-ghost) { background: var(--primary); color: var(--on-primary); }
+.hero { background: var(--sidebar); color: var(--on-dark); border-radius: 24px; padding: 2rem; }
 .hero h1, .hero h2 { color: #fff; }
 .badge-amber { background: #fffbeb; color: #92400e; border-radius: 999px; padding: .1rem .6rem; font-size: .75rem; font-weight: 600; }
 
@@ -91,7 +96,7 @@ a:focus-visible, button:focus-visible, summary:focus-visible, select:focus-visib
 .info-tip:hover .info-tip-body, .info-tip:focus .info-tip-body, .info-tip:focus-within .info-tip-body { opacity: 1; visibility: visible; }
 .toaster { position: fixed; z-index: 90; bottom: 1rem; inset-inline-end: 1rem; display: grid; gap: .5rem; max-width: min(24rem, calc(100vw - 2rem)); }
 .toast { padding: .65rem .9rem; border-radius: 12px; font-size: .875rem; color: #fff; box-shadow: 0 8px 24px rgba(11, 27, 63, .25); }
-.toast-ok { background: #0f766e; } .toast-error { background: #991b1b; }
+.toast-ok { background: var(--accent); } .toast-error { background: #991b1b; }
 .palette-backdrop { position: fixed; inset: 0; z-index: 80; background: rgba(11, 27, 63, .5); display: flex; justify-content: center; align-items: flex-start; padding: 12vh 1rem 1rem; }
 .palette { width: min(36rem, 100%); max-height: 70vh; display: grid; grid-template-rows: auto 1fr auto; background: var(--surface); border-radius: 16px; overflow: hidden; box-shadow: 0 20px 60px rgba(11, 27, 63, .35); }
 .palette-input { width: 100%; padding: .9rem 1rem; border: 0; border-bottom: 1px solid var(--border); font-size: 1rem; background: transparent; color: var(--ink); outline: none; }
@@ -99,12 +104,12 @@ a:focus-visible, button:focus-visible, summary:focus-visible, select:focus-visib
 .palette-group { padding: .5rem .65rem .2rem; font-size: .7rem; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); }
 .palette-item { display: flex; align-items: center; justify-content: space-between; gap: .75rem; width: 100%; padding: .55rem .65rem; border-radius: 10px; font-size: .9rem; text-align: start; color: var(--ink); }
 .palette-item[aria-selected="true"], .palette-item:hover { background: var(--accent-tint); }
-.tour-card { position: fixed; z-index: 85; bottom: 1rem; inset-inline-start: 1rem; width: min(22rem, calc(100vw - 2rem)); padding: 1rem; border-radius: 16px; background: var(--ink); color: #fff; box-shadow: 0 16px 48px rgba(11, 27, 63, .4); }
+.tour-card { position: fixed; z-index: 85; bottom: 1rem; inset-inline-start: 1rem; width: min(22rem, calc(100vw - 2rem)); padding: 1rem; border-radius: 16px; background: var(--sidebar); color: var(--on-band); box-shadow: 0 16px 48px rgba(11, 27, 63, .4); }
 .tour-card a { color: var(--accent-bright); text-decoration: underline; }
 .mode-toggle { display: inline-flex; border: 1px solid var(--border); border-radius: 10px; overflow: hidden; }
 .mode-toggle button { padding: .4rem .7rem; font-size: .8rem; font-weight: 600; color: var(--muted); min-height: 36px; }
 .mode-toggle button[aria-pressed="true"] { background: var(--accent); color: #fff; }
-.guide-code { position: relative; direction: ltr; text-align: left; background: #0b1b3f; color: #e2e8f0; border-radius: 12px; padding: .8rem 1rem; font-size: .8rem; white-space: pre-wrap; overflow-x: auto; }
+.guide-code { position: relative; direction: ltr; text-align: left; background: var(--ink); color: #e2e8f0; border-radius: 12px; padding: .8rem 1rem; font-size: .8rem; white-space: pre-wrap; overflow-x: auto; }
 .progress-bar { height: 10px; border-radius: 999px; background: #e2e8f0; overflow: hidden; }
-.progress-bar > span { display: block; height: 100%; background: var(--accent); }
+.progress-bar > span { display: block; height: 100%; background: var(--primary); }
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }

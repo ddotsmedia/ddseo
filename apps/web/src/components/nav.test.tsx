@@ -38,9 +38,10 @@ const lum = (hex: string) => { const c = [1, 3, 5].map((i) => parseInt(hex.slice
 const ratio = (a: string, b: string) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x! + 0.05) / (y! + 0.05); };
 describe("theme contrast AA", () => {
   const pairs: [string, string, string][] = [
-    ["white on teal button", "#ffffff", "#0f766e"], ["ink on ground", "#0b1b3f", "#f5f7fb"], ["muted on ground", "#475569", "#f5f7fb"], ["muted on white", "#475569", "#ffffff"],
-    ["on-dark on ink", "#cbd5e1", "#0b1b3f"], ["on-dark-muted on ink", "#94a3b8", "#0b1b3f"], ["teal on ink (active nav)", "#2dd4bf", "#0b1b3f"], ["ink on bright teal button", "#0b1b3f", "#2dd4bf"],
-    ["critical", "#b91c1c", "#fef2f2"], ["high", "#9a3412", "#ffedd5"], ["medium", "#a16207", "#fefce8"], ["pass", "#065f46", "#d1fae5"], ["fail", "#991b1b", "#fee2e2"], ["needs connection", "#92400e", "#fef3c7"], ["neutral chip", "#475569", "#f1f5f9"], ["teal text on tint", "#0f766e", "#f0fdfa"],
+    ["on-primary on primary button", "#04342c", "#10b981"], ["white on accent (toast)", "#ffffff", "#0f766e"], ["ink on ground", "#0e3b36", "#f4f8f7"], ["muted on ground", "#4b6360", "#f4f8f7"], ["muted on white", "#4b6360", "#ffffff"],
+    ["accent link on ground", "#0f766e", "#f4f8f7"], ["ink on white card", "#0e3b36", "#ffffff"],
+    ["on-dark on heading band", "#d5efe9", "#0e5e55"], ["on-dark-muted on heading band", "#a7d8cb", "#0e5e55"], ["on-band on active nav", "#e6fffa", "#0e5e55"], ["ink on bright btn-on-dark", "#0e3b36", "#7fd6b5"],
+    ["critical", "#b91c1c", "#fef2f2"], ["high", "#9a3412", "#ffedd5"], ["medium", "#a16207", "#fefce8"], ["pass", "#065f46", "#d1fae5"], ["fail", "#991b1b", "#fee2e2"], ["needs connection", "#92400e", "#fef3c7"], ["warning text", "#7a4b0e", "#faeeda"], ["neutral chip", "#4b6360", "#f1f5f9"], ["teal text on tint", "#0f766e", "#e8f7f2"],
   ];
   for (const [n, fg, bg] of pairs) it(n, () => expect(ratio(fg, bg)).toBeGreaterThanOrEqual(4.5));
 });

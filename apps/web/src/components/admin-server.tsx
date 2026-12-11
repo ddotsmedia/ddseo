@@ -54,7 +54,7 @@ export function BarChart({ title, data, color = "#1d4ed8", caption, tip }: { tit
   );
 }
 
-const PALETTE = ["#1d4ed8", "#0f766e", "#b45309", "#7c3aed", "#be123c", "#475569"];
+const PALETTE = ["#10b981", "#0e5e55", "#7fd6b5", "#ba7517", "#1d4ed8", "#be123c"];
 /** Stacked daily spend per provider (USD). */
 export function SpendChart({ title, data, empty }: { title: string; data: { day: string; byProvider: Record<string, number> }[]; empty: string }) {
   const providers = [...new Set(data.flatMap((d) => Object.keys(d.byProvider)))];
