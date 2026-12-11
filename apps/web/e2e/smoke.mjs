@@ -85,7 +85,7 @@ await page.screenshot({ path: OUT + "4-finding.png", fullPage: true });
 await page.goto(`${BASE}/dashboard/actions`);
 ok((await page.locator("tbody tr").count()) > 0, "Actions list has rows");
 await page.screenshot({ path: OUT + "5-actions.png", fullPage: true });
-for (const p of ["licence", "admin", "keywords", "setup", "projects", "settings", "reports", "geo", "brand", "kpis", "behaviour", "reports/monthly", "analytics", "ai-actions", "prompt-research", "proof", "backlinks", "roadmap", "local", "changes", "experiments", "content", "reputation", "rendering", "logs", "modules/local-seo"]) {
+for (const p of ["licence", "admin", "keywords", "setup", "projects", "settings", "reports", "geo", "brand", "kpis", "behaviour", "reports/monthly", "analytics", "ai-actions", "prompt-research", "ai-routine", "proof", "backlinks", "roadmap", "local", "changes", "experiments", "content", "reputation", "rendering", "logs", "modules/local-seo"]) {
   const r = await page.goto(`${BASE}${p === "admin" ? "" : "/dashboard"}/${p}`);
   await page.waitForFunction(() => !/^Loading/.test(document.querySelector("main")?.innerText ?? ""), null, { timeout: 20000 }).catch(() => {});
   const mt = await page.innerText("main"); if (!(r.status() === 200 && mt.length > 20)) console.log("DEBUG", p, r.status(), page.url(), JSON.stringify(mt.slice(0, 80)));
