@@ -1,5 +1,6 @@
 import { getTranslations, setRequestLocale } from "next-intl/server";
-import { resolveCtx } from "@/lib/api";
+import { getOrgs, resolveCtx } from "@/lib/api";
+import { PromptTools } from "@/components/visibility";
 import Link from "next/link";
 import { PageHeader } from "@/components/page-header";
 import { AddCohort, CollectButton, CorrectButton } from "../geo-forms";
@@ -14,7 +15,8 @@ export default async function GeoPrompts({ params }: { params: Promise<{ locale:
   const ct = await getTranslations("common");
   const { org, project } = await resolveCtx();
   if (!org || !project) return <p className="text-[var(--muted)]">{ct("empty")}</p>;
-  const detail = await loadGeo(org, project, true);
+  const [detail, orgs] = await Promise.all([loadGeo(org, project, true), getOrgs()]);
+  const canWrite = orgs.ok && ["owner", "admin", "analyst"].includes(orgs.data.find((o) => o.id === org)?.role ?? "");
   if (!detail) return <p role="alert" className="text-red-600">{ct("apiUnavailable")}</p>;
   return (
     <section className="grid gap-6">
@@ -33,6 +35,7 @@ export default async function GeoPrompts({ params }: { params: Promise<{ locale:
                 return <li key={x.id} className="border-b border-[var(--border)] pb-2"><div className="font-medium">{x.prompt} <span className="text-xs text-[var(--muted)]">{x.surface} · {x.method}{x.corrected ? ` · ${t("corrected")}` : ""}</span></div><p className="line-clamp-3 text-[var(--muted)]">{x.answer_text}</p><CorrectButton org={org} answer={x.id} mentions={men} /></li>;
               })}</ul></details>
           ) : <p className="text-sm text-[var(--muted)]">{t("noAnswers")}</p>}
+          <PromptTools org={org} cohort={c.id} topic={c.topic} schedule={c.schedule} canWrite={canWrite} locale={locale} />
         </div>
       ))}
       <AddCohort org={org} project={project} />

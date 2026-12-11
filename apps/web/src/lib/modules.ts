@@ -2,7 +2,7 @@ export type Module = { slug: string; key: string; sprint: string; href?: string 
 // The 10 product modules (REQUIREMENTS 2026-12-01). href = built; otherwise a placeholder page.
 export const MODULES: Module[] = [
   { slug: "seo", key: "seo", sprint: "S4", href: "/keywords" },
-  { slug: "aeo", key: "aeo", sprint: "S4", href: "/keywords#aeo" },
+  { slug: "aeo", key: "aeo", sprint: "S4", href: "/aeo" },
   { slug: "geo", key: "geo", sprint: "S5", href: "/geo" },
   { slug: "ai-readiness", key: "aiReadiness", sprint: "S3", href: "/" },
   { slug: "sxo", key: "sxo", sprint: "S3" },

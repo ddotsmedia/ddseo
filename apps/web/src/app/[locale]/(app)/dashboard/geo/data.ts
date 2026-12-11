@@ -1,6 +1,6 @@
 import { apiGet } from "@/lib/api";
 
-export type Cohort = { id: string; name: string; version: number; lang: string; region: string; prompts: number; aliases: string[]; last_collected: string | null };
+export type Cohort = { id: string; name: string; version: number; lang: string; region: string; topic: string | null; schedule: string; prompts: number; aliases: string[]; last_collected: string | null };
 export type Rate = { numerator: number; denominator: number; rate: number | null };
 export type Series = { method: string; surface: string; mentionRate: Rate; citationRate: Rate; coverage: Rate & { failures: Record<string, number> }; mentionCounts: Record<string, number> };
 export type Answer = { id: string; prompt: string; surface: string; method: string; status: string; answer_text: string | null; extraction: { mentionsBrand: boolean } | null; corrected: { mentionsBrand: boolean } | null };
