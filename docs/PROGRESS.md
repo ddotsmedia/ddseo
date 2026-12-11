@@ -99,3 +99,4 @@
 - 2026-12-11 §2T deployed 72a1b73 via Actions (run 48693017354): postcheck OK, nav-smoke 291 ok 0 failed, other sites unchanged, disk 34 -> 31 GB free.
 - 2026-12-11 images slimmed (api 232 MB, web 238 MB, worker 738 MB incl. headless shell only), labels org.ddseo=1, retention live+previous only after postcheck+smoke (trim mode), see DEPLOY c8 / REQUIREMENTS.
 - 2026-12-11 images slim deployed 760e04a via Actions (run 48703880968, after 1 SSH timeout + 1 load-guard abort re-dispatch): 68 sites 0 changed, smoke OK, retention step ran (live+previous kept), disk 36 -> 35 GB (old 39f2759 images go at next deploy).
+- 2026-12-11 pre-deploy trim verified live (run 48707553832: removed 3 old-tag images, ddseo total 4327 -> 1152 MB; deploy then aborted by load guard, nothing changed, live stays 760e04a).
