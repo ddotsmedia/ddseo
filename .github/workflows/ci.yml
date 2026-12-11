@@ -34,7 +34,7 @@ jobs:
       - run: pnpm db:migrate
       - run: pnpm typecheck
       - name: Chromium for render and PDF tests
-        run: pnpm --filter @ddseo/worker exec playwright install --with-deps chromium
+        run: pnpm --filter @ddseo/worker exec playwright-core install --with-deps chromium-headless-shell
       - run: pnpm test:raw
       - name: Build worker image (no push)
         run: docker build -f infra/docker/Dockerfile.worker -t ddseo-worker:ci .
