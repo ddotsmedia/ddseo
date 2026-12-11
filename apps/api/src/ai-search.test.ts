@@ -71,4 +71,14 @@ d("api: AI search (C7a routine, crawler split, brand clarity, Search Console che
     expect(b.body.hasFacts).toBe(false);
     expect(b.body.models).toEqual([]);
   });
+
+  it("concept gaps: no data and no corrections for a new project; org B cannot read them", async () => {
+    const r = await h.get(`/api/projects/${projA}/ai/concept-gaps`).set(as(A, orgA));
+    expect(r.status).toBe(200);
+    expect(r.body.infoClass).toBe("generated");
+    expect(r.body.hasFacts).toBe(false);
+    expect(r.body.concepts).toEqual([]);
+    expect(r.body.corrections).toEqual([]);
+    expect((await h.get(`/api/projects/${projA}/ai/concept-gaps`).set(as(B, orgB))).status).toBe(404);
+  });
 });

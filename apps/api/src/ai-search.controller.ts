@@ -1,6 +1,6 @@
 import { BadRequestException, Body, Controller, Get, Inject, NotFoundException, Param, ParseUUIDPipe, Put, Post, Query, UseGuards } from "@nestjs/common";
 import { withTenant, type Db } from "@ddseo/db";
-import { brandClarity, crawlerVerdict, routineState, ROUTINE_ITEMS, ROUTINE_VERSION, type AutoKey, type BotAccess, type BrandFacts, type ClarityAnswer } from "@ddseo/shared";
+import { brandClarity, conceptGaps, correctionChecklist, crawlerVerdict, routineState, ROUTINE_ITEMS, ROUTINE_VERSION, type AutoKey, type BotAccess, type BrandFacts, type ClarityAnswer } from "@ddseo/shared";
 import type pg from "pg";
 import { AuthGuard, PG_POOL, Roles, Tenant, TenantGuard, UserId, type TenantCtx } from "./tenant.js";
 
@@ -33,7 +33,7 @@ export class AiSearchController {
       const observed = Object.fromEntries(Object.entries(r).map(([k, v]) => [k, iso(v)])) as Partial<Record<AutoKey, string | null>>;
       const ticks = Object.fromEntries((await db.query<{ item_key: string; ticked_at: Date }>("SELECT item_key, ticked_at FROM ai_routine_ticks WHERE project_id = $1", [projectId])).rows.map((x) => [x.item_key, iso(x.ticked_at)!]));
       const states = new Map(routineState(observed, ticks, new Date()).map((s) => [s.key, s]));
-      const checks = (await db.query("SELECT id, kind, checked_on AS \"checkedOn\", status, note, created_at AS \"createdAt\" FROM search_console_checks WHERE project_id = $1 ORDER BY checked_on DESC, created_at DESC LIMIT 50", [projectId])).rows;
+      const checks = (await db.query("SELECT id, kind, to_char(checked_on, 'YYYY-MM-DD') AS \"checkedOn\", status, note, created_at AS \"createdAt\" FROM search_console_checks WHERE project_id = $1 ORDER BY checked_on DESC, created_at DESC LIMIT 50", [projectId])).rows;
       return {
         version: ROUTINE_VERSION, infoClass: "observed",
         items: ROUTINE_ITEMS.map((it) => ({ key: it.key, period: it.period, en: it.en, ar: it.ar, href: it.href, auto: it.auto !== null, windowDays: it.windowDays, state: states.get(it.key)!.state, at: states.get(it.key)!.at })),
@@ -66,20 +66,39 @@ export class AiSearchController {
     });
   }
 
+  private async clarityInputs(db: Db, projectId: string) {
+    const facts = (await db.query<{ facts: BrandFacts }>("SELECT facts FROM brand_facts WHERE project_id = $1 ORDER BY updated_at DESC LIMIT 1", [projectId])).rows[0]?.facts ?? null;
+    const answers = (await db.query<{ surface: string; model: string | null; answer_text: string; cited: string[] | null; observed_at: Date }>(
+      "SELECT surface, model, answer_text, coalesce(corrected, extraction)->'citedDomains' AS cited, observed_at FROM ai_answers WHERE project_id = $1 AND status = 'ok' AND NOT is_demo AND answer_text IS NOT NULL AND observed_at > now() - interval '30 days' ORDER BY observed_at DESC LIMIT 500", [projectId])).rows;
+    const list: ClarityAnswer[] = answers.map((a) => ({ surface: a.surface, model: a.model, answerText: a.answer_text, citedDomains: (a.cited ?? []).map(String), observedAt: a.observed_at.toISOString() }));
+    return { facts, list };
+  }
+
   @Get("ai/brand-clarity")
   clarity(@Tenant() t: TenantCtx, @Param("projectId", ParseUUIDPipe) projectId: string) {
     return this.tx(t, projectId, async (db) => {
-      const facts = (await db.query<{ facts: BrandFacts }>("SELECT facts FROM brand_facts WHERE project_id = $1 ORDER BY updated_at DESC LIMIT 1", [projectId])).rows[0]?.facts ?? null;
-      const answers = (await db.query<{ surface: string; model: string | null; answer_text: string; cited: string[] | null; observed_at: Date }>(
-        "SELECT surface, model, answer_text, coalesce(corrected, extraction)->'citedDomains' AS cited, observed_at FROM ai_answers WHERE project_id = $1 AND status = 'ok' AND NOT is_demo AND answer_text IS NOT NULL AND observed_at > now() - interval '30 days' ORDER BY observed_at DESC LIMIT 500", [projectId])).rows;
-      const list: ClarityAnswer[] = answers.map((a) => ({ surface: a.surface, model: a.model, answerText: a.answer_text, citedDomains: (a.cited ?? []).map(String), observedAt: a.observed_at.toISOString() }));
+      const { facts, list } = await this.clarityInputs(db, projectId);
       return { ...brandClarity(facts, list), hasFacts: facts !== null, answersChecked: list.length };
+    });
+  }
+
+  /** Concepts the brand wants (brand facts services) vs what models link to the brand or to competitors; correction checklist. Generated, no score. */
+  @Get("ai/concept-gaps")
+  concepts(@Tenant() t: TenantCtx, @Param("projectId", ParseUUIDPipe) projectId: string) {
+    return this.tx(t, projectId, async (db) => {
+      const { facts, list } = await this.clarityInputs(db, projectId);
+      const p = (await db.query<{ root_url: string }>("SELECT root_url FROM projects WHERE id = $1", [projectId])).rows[0];
+      const own = p ? new URL(p.root_url).host.replace(/^www./, "") : "";
+      const competitors = (await db.query<{ domain: string }>("SELECT domain FROM competitors WHERE project_id = $1 ORDER BY domain LIMIT 10", [projectId])).rows.map((r) => r.domain);
+      const gaps = conceptGaps(facts?.services ?? [], list, facts?.name ?? "", competitors);
+      const corrections = facts ? correctionChecklist({ facts, clarity: brandClarity(facts, list), gaps: gaps.concepts, ownDomain: own }) : [];
+      return { ...gaps, hasFacts: facts !== null, answersChecked: list.length, corrections };
     });
   }
 
   @Get("search-console/checks")
   checks(@Tenant() t: TenantCtx, @Param("projectId", ParseUUIDPipe) projectId: string, @Query("kind") kind?: string) {
-    return this.tx(t, projectId, async (db) => (await db.query("SELECT id, kind, checked_on AS \"checkedOn\", status, note, created_at AS \"createdAt\" FROM search_console_checks WHERE project_id = $1 AND ($2::text IS NULL OR kind = $2) ORDER BY checked_on DESC, created_at DESC LIMIT 200", [projectId, kind ?? null])).rows);
+    return this.tx(t, projectId, async (db) => (await db.query("SELECT id, kind, to_char(checked_on, 'YYYY-MM-DD') AS \"checkedOn\", status, note, created_at AS \"createdAt\" FROM search_console_checks WHERE project_id = $1 AND ($2::text IS NULL OR kind = $2) ORDER BY checked_on DESC, created_at DESC LIMIT 200", [projectId, kind ?? null])).rows);
   }
 
   @Post("search-console/checks")
@@ -90,7 +109,7 @@ export class AiSearchController {
     if (!b.checkedOn || !/^\d{4}-\d{2}-\d{2}$/.test(b.checkedOn) || Number.isNaN(Date.parse(b.checkedOn)) || b.checkedOn > new Date().toISOString().slice(0, 10)) throw new BadRequestException("Enter the date you checked (not in the future).");
     const note = String(b.note ?? "").trim().slice(0, 500);
     return this.tx(t, projectId, async (db) => {
-      const row = (await db.query("INSERT INTO search_console_checks (org_id, project_id, kind, checked_on, status, note, created_by) VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING id, kind, checked_on AS \"checkedOn\", status, note", [t.orgId, projectId, b.kind, b.checkedOn, b.status, note, userId])).rows[0];
+      const row = (await db.query("INSERT INTO search_console_checks (org_id, project_id, kind, checked_on, status, note, created_by) VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING id, kind, to_char(checked_on, 'YYYY-MM-DD') AS \"checkedOn\", status, note", [t.orgId, projectId, b.kind, b.checkedOn, b.status, note, userId])).rows[0];
       await db.query("INSERT INTO audit_events (org_id, actor, action, target, detail) VALUES ($1,$2,'search_console.check',$3,$4)", [t.orgId, userId, projectId, JSON.stringify({ kind: b.kind, status: b.status })]);
       return row;
     });
