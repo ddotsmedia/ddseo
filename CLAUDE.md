@@ -19,6 +19,7 @@ Product: SEO + AI-search intelligence platform (ddotsseo.com). Plan: "DDSEO — 
 - Reuse existing patterns (repo.ts, pipeline.ts, rules.ts, migrations) instead of inventing new ones.
 - Main session runs on Haiku; [S] tasks go to the ddseo-sonnet subagent automatically.
 - No plans or summaries printed before/after tasks; one progress line per task in PROGRESS.md is the only report.
+- Never poll deploys (deploy.yml, diag.yml) in a loop: one blocking `gh run watch <id> --exit-status`, then report (owner 2026-12-11).
 - Use /compact when context grows; never re-explore the repo after compaction, read PROGRESS.md and the current task only.
 
 ## Models
@@ -27,7 +28,6 @@ Haiku: features, rules, tests, migrations, UI. Sonnet: architecture, security/au
 ## Shared VPS safety (srv988590 hosts 30+ live sites) — HARD RULES
 - Only `docker compose -p ddseo ...`. Never: `docker system prune`, `docker * prune`, any `pm2` command, `restart all`, `down` on other projects, edits to other projects' files, nginx restart (reload only after `nginx -t`).
 - Every server-touching change: blast-radius check (ports via ss/pm2/docker/nginx, shared DB/Redis) + preflight.sh before + postcheck.sh after.
-- Deploy load gate: preflight proceeds when load5 <= 5.0 AND load1 <= 6.0, else re-checks every 3 min for up to 30 min, then aborts (nothing changed); thresholds via MAX_LOAD5/MAX_LOAD1/LOAD_WAIT_INTERVAL_S/LOAD_WAIT_MAX_S; rollback skips it.
 - Deploy only through .github/workflows/deploy.yml (manual, requires Phase 0 audit GO).
 - A failed post-check (including load above pre-deploy +1) must trigger the DDSEO-only rollback automatically (stop/remove only ddseo containers and the ddseo nginx file, reload nginx, verify other sites) - no exceptions.
 - Destructive commands (rm -rf, git reset --hard, git push --force, git clean) need explicit owner confirmation.
@@ -61,6 +61,7 @@ Haiku: features, rules, tests, migrations, UI. Sonnet: architecture, security/au
 - Allowed commands only with `-p ddseo` / names starting `ddseo-`; refuse if a container, network, volume or port name would collide with an existing one.
 - Forbidden on the server: any prune, `docker compose down` without `-p ddseo`, `docker restart` of non-ddseo containers, restarting the Docker daemon or nginx, `pm2` anything, `apt upgrade`, firewall/ufw changes, edits to nginx.conf or other sites' files, `certbot --nginx` (use `certbot certonly --webroot -d ddotsseo.com -d www.ddotsseo.com` only), crontab edits outside a ddseo-named entry.
 - Resource caps on every ddseo container (CPU + memory) and log rotation; never bind 0.0.0.0 except via nginx.
+- Deploy discipline (owner, 2026-12-11): diagnosis agents never push commits or dispatch workflows just for diagnostics; max 1 deploy dispatch per chunk plus 1 retry; if preflight aborts on load (it waits up to 30 min itself) wait 15 min, then ONE retry; never two deploy-producing agents at once.
 - After every change: re-check every site from the snapshot; any site whose status changed → immediately roll back DDSEO only, reload nginx, re-check, report. Never "fix" another project.
 
 ## Deploy channel (owner, 2026-12-10)
@@ -81,7 +82,7 @@ Haiku: features, rules, tests, migrations, UI. Sonnet: architecture, security/au
 - Renewals: certbot renew for ddotsseo.com/www/admin must run via the existing system timer only; never edit other sites' certs.
 
 ## Docker image size and storage rule (owner, 2026-12-10)
-- Keep images small: multi-stage builds, slim/alpine or distroless runtime bases, production deps only (`pnpm deploy --prod`), Next.js `output: standalone`, no dev tools, source maps, test files, caches or .git in images (strict .dockerignore). Target: web < 250 MB, api < 240 MB, worker < 750 MB (Playwright/headless Chromium only in the worker; owner 2026-12-11); `infra/scripts/image-gate.mjs` runs in deploy.yml before the push to ghcr: warns above target, fails above target x1.2.
+- Keep images small: multi-stage builds, slim/alpine or distroless runtime bases, production deps only (`pnpm deploy --prod`), Next.js `output: standalone`, no dev tools, source maps, test files, caches or .git in images (strict .dockerignore). Target: web < 180 MB, api < 170 MB, worker < 540 MB (CI flattened figures; Playwright/headless Chromium only in the worker; re-baselined 2026-12-11); `infra/scripts/image-gate.mjs` runs in deploy.yml before the push to ghcr: warns above target, fails above target x1.2.
 - On the VPS keep at most 2 tags per ddseo image (live, previous; owner 2026-12-11) and label every ddseo image `org.ddseo=1` (only dangling images carrying that label may be removed, by exact ID); prune only ddseo-* images/tags by explicit name after each successful deploy — never `docker image prune`, `docker system prune` or anything touching other projects' images.
 - No build on the VPS, no build cache, no image tarballs or dumps left on disk; backups go to R2, not the VPS. Container logs capped (10m x3).
 - Preflight: abort if free disk < 20 GB; warn in admin System health below 25 GB; report ddseo image + volume disk use in every deploy report.

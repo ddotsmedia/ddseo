@@ -47,7 +47,7 @@ jobs:
             docker pull "$REGISTRY/ddseo-$svc:latest" >/dev/null 2>&1 || true
             docker build --cache-from "$REGISTRY/ddseo-$svc:latest" $extra -f infra/docker/Dockerfile.$svc -t "$REGISTRY/ddseo-$svc:$TAG" -t "$REGISTRY/ddseo-$svc:latest" .
           done
-          # Image size gate (owner 2026-12-11): web 250 / api 240 / worker 750 MB; warns above target, FAILS above target x1.2. Nothing is pushed if it fails.
+          # Image size gate (owner 2026-12-11): web 180 / api 170 / worker 540 MB (CI flattened figures); warns above target, FAILS above target x1.2. Nothing is pushed if it fails.
           node infra/scripts/image-gate.mjs api="$REGISTRY/ddseo-api:$TAG" web="$REGISTRY/ddseo-web:$TAG" worker="$REGISTRY/ddseo-worker:$TAG"
           for svc in api web worker; do
             docker push "$REGISTRY/ddseo-$svc:$TAG"
