@@ -20,7 +20,7 @@ if (process.env.API_URL && process.env.WEB_URL) {
 }
 const check = (c, m) => { console.log(`${c ? "ok" : "FAIL"} - ${m}`); if (!c) failures.push(m); };
 
-const browser = await chromium.launch();
+const browser = await chromium.launch({ args: ["--disable-dev-shm-usage", "--disable-gpu"] });
 const ctx = await browser.newContext({ baseURL: BASE, viewport: { width: 375, height: 800 } });
 await ctx.addInitScript(() => { try { localStorage.setItem("ddseo_tour_done", "1"); } catch {} });
 const page = await ctx.newPage();

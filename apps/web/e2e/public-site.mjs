@@ -8,7 +8,7 @@ const BASE = (process.env.BASE ?? "http://localhost:3010").replace(/\/$/, "");
 const failures = [];
 const fail = (w, m) => { failures.push(`${w}: ${m}`); console.log(`FAIL ${w}: ${m}`); };
 const check = (c, w, m) => { if (c) console.log(`ok - ${w}: ${m}`); else fail(w, m); };
-const browser = await chromium.launch();
+const browser = await chromium.launch({ args: ["--disable-dev-shm-usage", "--disable-gpu"] });
 const fakeIp = () => `10.${Math.floor(Math.random() * 250)}.${Math.floor(Math.random() * 250)}.${Math.floor(Math.random() * 250)}`;
 const MOCK = {
   robots: { host: "example.com", robotsStatus: 200, read: true, bots: [{ bot: "GPTBot", status: "blocked" }, { bot: "ClaudeBot", status: "allowed" }], sitemaps: [], note: "Read from your public robots.txt." },

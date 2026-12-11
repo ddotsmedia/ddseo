@@ -10,7 +10,7 @@ const failures = [];
 const fail = (where, msg) => { failures.push(`${where}: ${msg}`); console.log(`FAIL ${where}: ${msg}`); };
 const ok = (m) => console.log(`ok - ${m}`);
 
-const browser = await chromium.launch();
+const browser = await chromium.launch({ args: ["--disable-dev-shm-usage", "--disable-gpu"] });
 const email = process.env.SMOKE_EMAIL ?? `dead-${Date.now()}@test.local`;
 const password = process.env.SMOKE_PASSWORD ?? "correct-horse-battery";
 const boot = await browser.newContext({ baseURL: BASE });
@@ -62,7 +62,7 @@ const pages = (l) => { const P = l === "ar" ? "/ar" : ""; return [`${P}/dashboar
 // LINKS_ONLY=1 (post-deploy pipeline): never press buttons in the page body, because on the live Smoke workspace a button can start real work (crawls, shares). Links and header controls only.
 const SELECTORS = process.env.LINKS_ONLY === "1" ? ["main a[href]", "header button", "header a[href]"] : ["main button:not([disabled])", "main a[href]", "header button", "header a[href]"];
 for (const locale of LOCALES) {
-  const { ctx, page } = await newPage(locale);
+  const made = await newPage(locale); const { ctx } = made; let page = made.page;   // page is re-created if Chromium crashes on a heavy page
   // 1) empty workspace: the Overview sends a new account to the 3-question onboarding, which must work end to end
   await page.goto(locale === "ar" ? "/ar/dashboard" : "/dashboard", { waitUntil: "domcontentloaded" });
   if (page.url().includes("/onboarding") || (await page.locator('[data-testid="onboarding"]').count())) {
@@ -80,7 +80,7 @@ for (const locale of LOCALES) {
   const pageList = process.env.PAGES ? process.env.PAGES.split(",").map((p) => `${locale === "ar" ? "/ar" : ""}/dashboard${p === "home" ? "" : p}`) : pages(locale);
   for (const path of pageList) {
     for (const sel of SELECTORS) {
-      const probeCount = await (async () => { await page.goto(path, { waitUntil: "domcontentloaded" }); await page.locator("main").first().waitFor({ state: "visible", timeout: 15_000 }).catch(() => {}); return page.locator(sel).count(); })();
+      const probeCount = await (async () => { try { await page.goto(path, { waitUntil: "domcontentloaded" }); } catch { await page.close().catch(() => {}); page = await ctx.newPage(); await page.addInitScript(() => { try { localStorage.setItem("ddseo_tour_done", "1"); } catch {} }); await page.goto(path, { waitUntil: "domcontentloaded" }); } await page.locator("main").first().waitFor({ state: "visible", timeout: 15_000 }).catch(() => {}); return page.locator(sel).count(); })();
       for (let i = 0; i < Math.min(probeCount, MAX_PER); i++) {
         const r = await probe(page, path, sel, i).catch((e) => ({ label: `#${i}`, dead: false, err: String(e.message ?? e).split("\n")[0] }));
         if (r.err) fail(`${path} ${sel}[${i}]`, r.err);

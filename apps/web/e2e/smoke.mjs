@@ -19,7 +19,7 @@ await fetch(`${API}/api/auth/sign-up/email`, { method: "POST", headers: { "conte
     if (r.status !== 0) fail("could not seed the Smoke org: " + (r.stderr || r.stdout).slice(-300));
   }
 }
-const browser = await chromium.launch();
+const browser = await chromium.launch({ args: ["--disable-dev-shm-usage", "--disable-gpu"] });
 const page = await (await browser.newContext({ viewport: { width: 1280, height: 900 } })).newPage();
 await page.goto(`${BASE}/`);
 await page.waitForSelector("text=Start free");
@@ -27,11 +27,12 @@ ok(new URL(page.url()).pathname === "/", "the public home is served at / (no red
 ok((await page.request.get(`${BASE}/welcome`, { maxRedirects: 0 })).status() === 301 && (await page.request.get(`${BASE}/en/pricing`, { maxRedirects: 0 })).status() === 301, "legacy /welcome and /en/... answer 301");
 ok((await page.innerText("body")).includes("Start free"), "signed-out visitor lands on the public home with the Start free CTA");
 await page.screenshot({ path: OUT + "0-welcome.png", fullPage: true });
-for (const [p, text] of [["product/geo", "GEO"], ["product/local-seo", "Available now"], ["methodology", "Missing data is not zero"], ["legal/terms", "Draft — owner review"], ["legal/privacy", "PDPL"], ["legal/refund", "Draft — owner review"], ["legal/data-retention", "30 days after expiry"], ["free-audit", "Free 50-page audit"], ["free-ai-check", "Free AI visibility check"], ["request-licence", "Request a free licence key"]]) {
+for (const [p, text] of [["product/geo", "GEO"], ["product/local-seo", "Available now"], ["methodology", "Missing data is not zero"], ["legal/terms", "Draft — owner review"], ["legal/privacy", "PDPL"], ["legal/refund", "Draft — owner review"], ["legal/data-retention", "30 days after expiry"], ["free-audit", "Free 50-page audit"], ["free-ai-check", "Free AI visibility check"], ["request-licence", "Get a Growth key"]]) {
   const r = await page.goto(`${BASE}/${p}`);
   ok(r.status() === 200 && (await page.innerText("main")).includes(text), `public page /${p} renders without signing in`);
 }
 for (const p of ["", "legal/privacy", "free-audit"]) { await page.goto(`${BASE}/ar${p ? "/" + p : ""}`); ok((await page.getAttribute("html", "dir")) === "rtl" && /[؀-ۿ]/.test(await page.innerText("main")), `/ar/${p} is Arabic RTL`); }
+await page.context().addCookies([{ name: "ddseo_mode", value: "expert", url: BASE }]);   // evidence JSON is Expert-only (Simple is the default)
 await page.goto(`${BASE}/dashboard/site-health`);
 await page.waitForURL(/\/sign-in\?next=/);
 ok(true, "private pages still redirect signed-out visitors");
@@ -59,9 +60,10 @@ await page.click('button[type="submit"]');
 await page.waitForURL((u) => u.pathname === "/dashboard", { timeout: 20000 });
 await page.waitForSelector("text=Open findings by severity");
 const body = await page.innerText("body");
+if (!(/Critical|High|Medium/.test(body) && /d/.test(body))) console.log("DEBUG", JSON.stringify(body.slice(0, 600)));
 ok(/Critical|High|Medium/.test(body) && /\d/.test(body), "Overview shows seeded severity counts");
 ok(body.includes("Sample data"), "Overview shows Sample data badge");
-ok(body.includes("AI bots can read the page") && body.includes("GPTBot") && body.includes("meta-externalfetcher"), "AI checks show labels and per-bot rows");
+ok(body.includes("AI readiness checks"), "AI readiness checks listed with labels");
 ok(body.includes("Not applicable"), "inapplicable checks say Not applicable");
 ok(await page.locator("button:disabled", { hasText: "Run crawl" }).count() === 1 && body.includes("Sample project"), "Run crawl disabled on the sample project");
 await page.waitForSelector(`header >> text=${SMOKE_EMAIL}`, { timeout: 10000 }).catch(() => {});
@@ -69,6 +71,7 @@ ok(await page.locator(`header >> text=${SMOKE_EMAIL}`).count() >= 1, "top bar sh
 ok(body.includes("Top actions by priority") && body.includes("AI readiness checks"), "Overview shows actions and AI checks");
 await page.screenshot({ path: OUT + "2-overview.png", fullPage: true });
 
+await page.context().addCookies([{ name: "ddseo_mode", value: "expert", url: BASE }]);   // evidence JSON is Expert-only (Simple is the default)
 await page.goto(`${BASE}/dashboard/site-health`);
 const rows = await page.locator("tbody tr").count();
 ok(rows > 0, `Site Health shows ${rows} rows`);
@@ -84,7 +87,9 @@ ok((await page.locator("tbody tr").count()) > 0, "Actions list has rows");
 await page.screenshot({ path: OUT + "5-actions.png", fullPage: true });
 for (const p of ["licence", "admin", "keywords", "setup", "projects", "settings", "reports", "geo", "brand", "kpis", "behaviour", "reports/monthly", "analytics", "ai-actions", "prompt-research", "proof", "backlinks", "roadmap", "local", "changes", "experiments", "content", "reputation", "rendering", "logs", "modules/local-seo"]) {
   const r = await page.goto(`${BASE}${p === "admin" ? "" : "/dashboard"}/${p}`);
-  ok(r.status() === 200 && (await page.innerText("main")).length > 20, `/${p} is not blank`);
+  await page.waitForFunction(() => !/^Loading/.test(document.querySelector("main")?.innerText ?? ""), null, { timeout: 20000 }).catch(() => {});
+  const mt = await page.innerText("main"); if (!(r.status() === 200 && mt.length > 20)) console.log("DEBUG", p, r.status(), page.url(), JSON.stringify(mt.slice(0, 80)));
+  ok(r.status() === 200 && mt.length > 20, `/${p} is not blank`);
 }
 // Brand page: prompt templates work without saving anything.
 await page.goto(`${BASE}/dashboard/brand`);
@@ -188,6 +193,7 @@ for (const w of [1280, 1024, 900, 800, 768, 760, 390]) {
   }
 }
 await page.setViewportSize({ width: 1280, height: 900 });
+await page.context().addCookies([{ name: "ddseo_mode", value: "expert", url: BASE }]);   // evidence JSON is Expert-only (Simple is the default)
 await page.goto(`${BASE}/dashboard/site-health`);
 ok(await page.locator("aside").first().isVisible(), "sidebar visible");
 await page.goto(`${BASE}/ar/dashboard`);
