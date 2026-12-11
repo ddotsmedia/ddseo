@@ -15,3 +15,4 @@ docs/private/
 *.tsbuildinfo
 data/
 .env.production.local
+.next-*

@@ -2,6 +2,7 @@ import { setRequestLocale } from "next-intl/server";
 import { apiGet } from "@/lib/api";
 import { PageTitle, tableLabels, tx } from "@/components/admin-server";
 import { DataTable, type RowAction } from "@/components/admin-ui";
+import { lp } from "@/lib/paths";
 
 export default async function Workspaces({ params }: { params: Promise<{ locale: string }> }) {
   const { locale } = await params; setRequestLocale(locale);
@@ -17,7 +18,7 @@ export default async function Workspaces({ params }: { params: Promise<{ locale:
     <>
       <PageTitle sub={t("Usage is shown against the effective limits (licence limits plus any override).", "الاستخدام مقابل الحدود الفعلية (حدود الترخيص مع أي تعديل).")}>{t("Workspaces", "مساحات العمل")}</PageTitle>
       {r.ok ? <DataTable labels={tableLabels(locale)} rows={rows} actions={actions} filterKey="workspaces" bulk={[{ label: t("Extend selected 30 days", "تمديد المحدد 30 يوماً"), path: "/api/admin/workspaces/bulk-extend", body: { days: 30 } }]} cols={[
-        { key: "name", label: t("Workspace", "مساحة العمل"), href: `/${locale}/admin/workspaces/{id}` }, { key: "kind", label: t("Type", "النوع"), type: "badge" }, { key: "licenceState", label: t("Licence", "الترخيص"), type: "badge" }, { key: "daysLeft", label: t("Days left", "الأيام المتبقية"), type: "num" },
+        { key: "name", label: t("Workspace", "مساحة العمل"), href: `${lp(locale)}/admin/workspaces/{id}` }, { key: "kind", label: t("Type", "النوع"), type: "badge" }, { key: "licenceState", label: t("Licence", "الترخيص"), type: "badge" }, { key: "daysLeft", label: t("Days left", "الأيام المتبقية"), type: "num" },
         { key: "projects", label: t("Projects", "المشاريع") }, { key: "pages", label: t("Pages / month", "صفحات / شهر") }, { key: "keywords", label: t("Keywords", "الكلمات") }, { key: "prompts", label: t("AI prompts", "أسئلة الذكاء") },
         { key: "spendMonthUsd", label: t("Spend (month)", "الإنفاق (الشهر)"), type: "usd" }, { key: "suspended", label: t("Suspended", "موقوف"), type: "bool" },
       ]} /> : <p role="alert" className="card">{t("Could not load workspaces.", "تعذر تحميل مساحات العمل.")}</p>}

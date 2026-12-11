@@ -7,6 +7,7 @@ import { del, get, patch, post, put } from "@/lib/client";
 import { HELP_FOR } from "@/lib/guide-content";
 import { toast } from "./toast";
 import { PushToggle } from "./p2-misc";
+import { lp, stripDash } from "@/lib/paths";
 
 /** Opens the branded, print-ready report (fetched with the session and workspace header, then handed to the browser). */
 export function WhiteLabelButton({ org, project, locale, label }: { org: string; project: string; locale: string; label: string }) {
@@ -22,16 +23,16 @@ export function WhiteLabelButton({ org, project, locale, label }: { org: string;
 
 /** "?" in the top bar: opens the guide at the section for the page you are on. */
 export function HelpLink({ locale, label }: { locale: string; label: string }) {
-  const path = (usePathname() ?? "/").replace(/^\/(en|ar)(?=\/|$)/, "") || "/";
+  const path = stripDash(usePathname() ?? "/");
   const hit = Object.keys(HELP_FOR).sort((a, b) => b.length - a.length).find((k) => path === k || path.startsWith(`${k}/`));
-  return <Link href={`/${locale}/guide#${hit ? HELP_FOR[hit] : "start"}`} className="btn btn-ghost" aria-label={label} data-testid="help-link">?</Link>;
+  return <Link href={`${lp(locale)}/dashboard/guide#${hit ? HELP_FOR[hit] : "start"}`} className="btn btn-ghost" aria-label={label} data-testid="help-link">?</Link>;
 }
 
 /** Workspace switcher: only shown when the person belongs to more than one workspace (agency clients, shared workspaces). */
 export function OrgSwitcher({ orgs, current, label, locale }: { orgs: { id: string; name: string }[]; current?: string; label: string; locale: string }) {
   if (orgs.length < 2) return null;
   return (
-    <select aria-label={label} data-testid="org-switcher" className="input max-w-[12rem]" value={current ?? ""} onChange={(e) => { document.cookie = `ddseo_ctx=${e.target.value}:; path=/; max-age=31536000; samesite=lax`; window.location.href = `/${locale}`; }}>
+    <select aria-label={label} data-testid="org-switcher" className="input max-w-[12rem]" value={current ?? ""} onChange={(e) => { document.cookie = `ddseo_ctx=${e.target.value}:; path=/; max-age=31536000; samesite=lax`; window.location.href = `${lp(locale)}/dashboard`; }}>
       {orgs.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
     </select>
   );

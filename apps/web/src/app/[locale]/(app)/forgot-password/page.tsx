@@ -1,13 +1,14 @@
 "use client";
 import { useState } from "react";
 import { useLocale } from "next-intl";
+import { lp } from "@/lib/paths";
 
 export default function Forgot() {
   const ar = useLocale() === "ar", locale = useLocale();
   const [done, setDone] = useState(false);
   async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    await fetch("/api/auth/request-password-reset", { method: "POST", credentials: "include", headers: { "content-type": "application/json" }, body: JSON.stringify({ email: new FormData(e.currentTarget).get("email"), redirectTo: `${window.location.origin}/${locale}/reset-password` }) }).catch(() => {});
+    await fetch("/api/auth/request-password-reset", { method: "POST", credentials: "include", headers: { "content-type": "application/json" }, body: JSON.stringify({ email: new FormData(e.currentTarget).get("email"), redirectTo: `${window.location.origin}${lp(locale)}/reset-password` }) }).catch(() => {});
     setDone(true);   // same answer whether or not the address exists
   }
   return (

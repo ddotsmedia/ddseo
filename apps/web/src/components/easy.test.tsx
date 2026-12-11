@@ -1,7 +1,7 @@
 import { describe, it, expect, vi } from "vitest";
 import { renderToString } from "react-dom/server";
 
-vi.mock("next/navigation", () => ({ usePathname: () => "/en/rendering", useRouter: () => ({ refresh() {}, push() {} }) }));
+vi.mock("next/navigation", () => ({ usePathname: () => "/dashboard/rendering", useRouter: () => ({ refresh() {}, push() {} }) }));
 
 import { ModuleTabs } from "./nav";
 import { InfoTip } from "./info-tip";

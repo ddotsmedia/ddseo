@@ -2,6 +2,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { t2 } from "@/lib/public-content";
+import { lp } from "@/lib/paths";
 
 type L = { en: string; ar: string };
 const STEPS: { title: L; text: L; mock: "check" | "fixes" | "guide" | "recheck" | "ai" }[] = [
@@ -35,7 +36,7 @@ export function TourSteps({ locale }: { locale: string }) {
         <div className="rounded-lg border border-[var(--border)] p-3"><Mock kind={s.mock} locale={locale} /></div>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <button type="button" className="btn btn-ghost" disabled={i === 0} onClick={() => setI(i - 1)}>{t2({ en: "Back", ar: "السابق" }, locale)}</button>
-          {i < STEPS.length - 1 ? <button type="button" className="btn" onClick={() => setI(i + 1)}>{t2({ en: "Next", ar: "التالي" }, locale)}</button> : <Link href={`/${locale}/sign-up`} className="btn">{t2({ en: "Start free", ar: "ابدأ مجاناً" }, locale)}</Link>}
+          {i < STEPS.length - 1 ? <button type="button" className="btn" onClick={() => setI(i + 1)}>{t2({ en: "Next", ar: "التالي" }, locale)}</button> : <Link href={`${lp(locale)}/sign-up`} className="btn">{t2({ en: "Start free", ar: "ابدأ مجاناً" }, locale)}</Link>}
         </div>
       </article>
     </div>

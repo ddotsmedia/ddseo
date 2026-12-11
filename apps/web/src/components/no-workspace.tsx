@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import { post } from "@/lib/client";
+import { lp } from "@/lib/paths";
 
 /** Account without a workspace: the free workspace is created automatically (nobody is asked for a licence key), then the app opens. */
 export function AutoWorkspace({ locale }: { locale: string }) {
@@ -12,7 +13,7 @@ export function AutoWorkspace({ locale }: { locale: string }) {
   async function create() {
     setBusy(true); setFailed(false);
     const r = await post("/api/account/workspace", "");
-    if (r.ok) window.location.href = `/${locale}/onboarding`; else { setFailed(true); setBusy(false); }
+    if (r.ok) window.location.href = `${lp(locale)}/dashboard/onboarding`; else { setFailed(true); setBusy(false); }
   }
   useEffect(() => { if (!started.current) { started.current = true; void create(); } }, []);   // eslint-disable-line react-hooks/exhaustive-deps
   return (
@@ -38,7 +39,7 @@ export function DeleteAccount({ locale }: { locale: string }) {
       if (res.ok) {
         setMsg({ ok: true, text: t("done") });
         document.cookie = "ddseo_ctx=; path=/; max-age=0";
-        setTimeout(() => { window.location.href = `/${locale}/sign-in`; }, 1200);
+        setTimeout(() => { window.location.href = `${lp(locale)}/sign-in`; }, 1200);
       } else setMsg({ ok: false, text: t("failed") });
     } catch { setMsg({ ok: false, text: t("failed") }); }
     setBusy(false);

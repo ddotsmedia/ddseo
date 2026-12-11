@@ -2,6 +2,7 @@ import { setRequestLocale } from "next-intl/server";
 import { apiGet } from "@/lib/api";
 import { PageTitle, tableLabels, tx } from "@/components/admin-server";
 import { DataTable, PageAction, type RowAction } from "@/components/admin-ui";
+import { lp } from "@/lib/paths";
 
 type Q = { name: string; waiting?: number; active?: number; delayed?: number; failed?: number; completed?: number; paused?: boolean };
 
@@ -28,7 +29,7 @@ export default async function Queues({ params }: { params: Promise<{ locale: str
       </div>
       {failed.map((f) => (<div key={f.q}><h2 className="mb-2 mt-6 font-medium">{t("Failed jobs", "مهام فاشلة")}: <span className="font-mono text-sm">{f.q}</span></h2><DataTable labels={L} searchable={false} rows={f.jobs} actions={jobActions(f.q)} cols={[{ key: "id", label: "ID", type: "mono" }, { key: "name", label: t("Job", "المهمة") }, { key: "reason", label: t("Reason", "السبب") }, { key: "attempts", label: t("Attempts", "المحاولات"), type: "num" }]} /></div>))}
       <h2 className="mb-2 mt-6 font-medium">{t("Stuck crawls (no progress for 10 minutes)", "عمليات زحف عالقة (دون تقدم 10 دقائق)")}</h2>
-      <DataTable labels={L} searchable={false} rows={r.data.stuckCrawls} cols={[{ key: "workspace", label: t("Workspace", "مساحة العمل"), href: `/${locale}/admin/workspaces/{orgId}` }, { key: "started_at", label: t("Started", "البدء"), type: "datetime" }, { key: "last_progress_at", label: t("Last progress", "آخر تقدم"), type: "datetime" }]} />
+      <DataTable labels={L} searchable={false} rows={r.data.stuckCrawls} cols={[{ key: "workspace", label: t("Workspace", "مساحة العمل"), href: `${lp(locale)}/admin/workspaces/{orgId}` }, { key: "started_at", label: t("Started", "البدء"), type: "datetime" }, { key: "last_progress_at", label: t("Last progress", "آخر تقدم"), type: "datetime" }]} />
     </>
   );
 }

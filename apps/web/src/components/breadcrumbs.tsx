@@ -1,8 +1,9 @@
 "use client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { appPath, stripDash } from "@/lib/paths";
 
-const strip = (p: string) => p.replace(/^\/(en|ar)(?=\/|$)/, "").replace(/\/$/, "") || "/";
+const strip = stripDash;
 
 /** Overview > Section > Page, built from the sidebar/tab labels the server passes in. Hidden on the Overview itself. */
 export function Breadcrumbs({ locale, labels, home }: { locale: string; labels: Record<string, string>; home: string }) {
@@ -16,8 +17,8 @@ export function Breadcrumbs({ locale, labels, home }: { locale: string; labels: 
   return (
     <nav aria-label="Breadcrumb" className="mb-3 text-xs text-[var(--muted)]" data-testid="breadcrumbs">
       <ol className="flex flex-wrap items-center gap-1.5">
-        <li><Link href={`/${locale}`} className="hover:underline">{home}</Link></li>
-        {crumbs.map((c, i) => <li key={c.href} className="flex items-center gap-1.5"><span aria-hidden>›</span>{i === crumbs.length - 1 ? <span aria-current="page" className="text-[var(--fg)]">{c.label}</span> : <Link href={`/${locale}${c.href}`} className="hover:underline">{c.label}</Link>}</li>)}
+        <li><Link href={appPath(locale, "/")} className="hover:underline">{home}</Link></li>
+        {crumbs.map((c, i) => <li key={c.href} className="flex items-center gap-1.5"><span aria-hidden>›</span>{i === crumbs.length - 1 ? <span aria-current="page" className="text-[var(--fg)]">{c.label}</span> : <Link href={appPath(locale, c.href)} className="hover:underline">{c.label}</Link>}</li>)}
       </ol>
     </nav>
   );

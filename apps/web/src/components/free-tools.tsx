@@ -5,6 +5,7 @@ import { useLocale } from "next-intl";
 import { pub } from "@/lib/public-client";
 import { t2 } from "@/lib/public-content";
 import { issueText, type Issue } from "@/lib/tool-text";
+import { lp } from "@/lib/paths";
 
 type Any = Record<string, any>;
 
@@ -39,8 +40,8 @@ function Cta({ locale }: { locale: string }) {
   return (
     <div className="card flex flex-wrap items-center gap-3 p-4">
       <p className="text-sm">{t2({ en: "Want this checked every week, with fixes?", ar: "تريد هذا الفحص كل أسبوع مع الإصلاحات؟" }, locale)}</p>
-      <Link href={`/${locale}/request-licence`} className="btn" data-testid="tool-cta">{t2({ en: "Request a free licence key", ar: "اطلب مفتاح ترخيص مجاني" }, locale)}</Link>
-      <Link href={`/${locale}/sign-up`} className="btn btn-ghost">{t2({ en: "Start free (no card)", ar: "ابدأ مجانًا (بلا بطاقة)" }, locale)}</Link>
+      <Link href={`${lp(locale)}/request-licence`} className="btn" data-testid="tool-cta">{t2({ en: "Request a free licence key", ar: "اطلب مفتاح ترخيص مجاني" }, locale)}</Link>
+      <Link href={`${lp(locale)}/sign-up`} className="btn btn-ghost">{t2({ en: "Start free (no card)", ar: "ابدأ مجانًا (بلا بطاقة)" }, locale)}</Link>
     </div>
   );
 }

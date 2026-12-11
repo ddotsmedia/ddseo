@@ -3,6 +3,7 @@ import Link from "next/link";
 import { apiGet } from "@/lib/api";
 import { DetailTabs, PageTitle, Stat, fmtUsd, tableLabels, tx } from "@/components/admin-server";
 import { DataTable, LimitsForm, PageAction } from "@/components/admin-ui";
+import { lp } from "@/lib/paths";
 
 export default async function WorkspaceDetail({ params, searchParams }: { params: Promise<{ locale: string; id: string }>; searchParams: Promise<{ tab?: string }> }) {
   const { locale, id } = await params; const { tab: tabParam } = await searchParams; setRequestLocale(locale);
@@ -15,23 +16,23 @@ export default async function WorkspaceDetail({ params, searchParams }: { params
   const activity = tab === "activity" ? await apiGet<Record<string, unknown>[]>(`/api/admin/activity?target=${id}`) : null;
   return (
     <>
-      <PageTitle sub={<Link className="underline" href={`/${locale}/admin/workspaces`}>← {t("All workspaces", "كل المساحات")}</Link>}>{w.name}</PageTitle>
+      <PageTitle sub={<Link className="underline" href={`${lp(locale)}/admin/workspaces`}>← {t("All workspaces", "كل المساحات")}</Link>}>{w.name}</PageTitle>
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <Stat label={t("Licence", "الترخيص")} value={w.licence.state} hint={w.licence.daysLeft != null ? `${w.licence.daysLeft} ${t("days left", "يوم متبقٍ")}` : undefined} tip={t("none = free plan. A licence key upgrades the workspace to Growth.", "none = الخطة المجانية. مفتاح الترخيص يرقّي المساحة إلى Growth.")} />
         <Stat label={t("Members", "الأعضاء")} value={w.members.length} />
         <Stat label={t("Spend this month", "إنفاق الشهر")} value={fmtUsd(w.spendMonthUsd)} tip={t("What data providers charged this workspace this month.", "ما خصمه مزوّدو البيانات من هذه المساحة هذا الشهر.")} />
         <Stat label={t("Status", "الحالة")} value={w.suspended ? t("Suspended (read-only)", "موقوف (قراءة فقط)") : t("Active", "نشط")} />
       </div>
-      <DetailTabs base={`/${locale}/admin/workspaces/${id}`} tabs={tabs} current={tab} label={t("Workspace sections", "أقسام المساحة")} />
+      <DetailTabs base={`${lp(locale)}/admin/workspaces/${id}`} tabs={tabs} current={tab} label={t("Workspace sections", "أقسام المساحة")} />
       {tab === "overview" && <>
         <div className="flex flex-wrap gap-2">
           {w.suspended ? <PageAction label={t("Unsuspend", "إلغاء الإيقاف")} path={`/api/admin/workspaces/${id}/unsuspend`} /> : <PageAction label={t("Suspend", "إيقاف")} path={`/api/admin/workspaces/${id}/suspend`} confirm={t("The workspace becomes read-only: people can look but not change or start anything. You can undo this.", "تصبح المساحة للقراءة فقط: يمكن للمستخدمين الاطلاع دون تغيير أو بدء أي شيء. يمكنك التراجع.")} danger />}
-          <Link className="btn btn-ghost" href={`/${locale}/admin/workspaces/${id}/view`}>{t("View as (read-only)", "عرض كمستخدم (قراءة فقط)")}</Link>
+          <Link className="btn btn-ghost" href={`${lp(locale)}/admin/workspaces/${id}/view`}>{t("View as (read-only)", "عرض كمستخدم (قراءة فقط)")}</Link>
         </div>
         <h2 className="mb-2 mt-6 font-medium">{t("Limits", "الحدود")}</h2>
         <LimitsForm orgId={id} limits={w.limits} overrides={w.limitOverrides} labels={{ save: t("Save limits", "حفظ الحدود"), saved: t("Saved.", "تم الحفظ."), reset: t("Reset to plan limits", "إعادة لحدود الخطة"), hint: t("An asterisk marks a value overridden for this workspace.", "النجمة تعني قيمة معدّلة لهذه المساحة."), names: { projects: t("Projects", "المشاريع"), crawledPagesPerMonth: t("Pages / month", "صفحات / شهر"), trackedKeywords: t("Keywords", "الكلمات"), aiPrompts: t("AI prompts", "أسئلة الذكاء") } }} />
         <h2 className="mb-2 mt-6 font-medium">{t("Members", "الأعضاء")}</h2>
-        <DataTable labels={L} searchable={false} rows={w.members} rowKey="user_id" cols={[{ key: "email", label: "Email", href: `/${locale}/admin/users/{user_id}` }, { key: "role", label: t("Role", "الدور"), type: "badge" }]} />
+        <DataTable labels={L} searchable={false} rows={w.members} rowKey="user_id" cols={[{ key: "email", label: "Email", href: `${lp(locale)}/admin/users/{user_id}` }, { key: "role", label: t("Role", "الدور"), type: "badge" }]} />
         <h2 className="mb-2 mt-6 font-medium">{t("Provider spend this month", "إنفاق المزوّدين هذا الشهر")}</h2>
         <DataTable labels={L} searchable={false} rows={w.providerSpend} rowKey="provider" cols={[{ key: "provider", label: t("Provider", "المزوّد") }, { key: "usd", label: "USD", type: "usd" }]} />
       </>}

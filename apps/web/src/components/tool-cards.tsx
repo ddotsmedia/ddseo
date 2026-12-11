@@ -2,6 +2,7 @@ import Link from "next/link";
 import { getTranslations } from "next-intl/server";
 import { apiGet } from "@/lib/api";
 import { UsageMeters, type Meter } from "./usage-meters";
+import { appPath } from "@/lib/paths";
 
 type Tools = {
   audit: { state: string; pages?: number; urgent?: number }; rank: { state: string; tracked?: number; top10?: number };
@@ -14,7 +15,7 @@ export async function ToolCards({ org, project, locale }: { org: string; project
   const t = await getTranslations("toolsUi");
   const [res, plan] = await Promise.all([apiGet<Tools>(`/api/projects/${project}/tools`, org), apiGet<Plan>("/api/plan", org)]);
   if (!res.ok) return null;
-  const d = res.data, n = (v: number | undefined) => (v ?? 0).toLocaleString(locale), L = (p: string) => `/${locale}${p}`;
+  const d = res.data, n = (v: number | undefined) => (v ?? 0).toLocaleString(locale), L = (p: string) => appPath(locale, p);
   const cards: { key: string; title: string; href: string; ready: boolean; head: string; sub: string; setup: string }[] = [
     { key: "audit", title: t("audit"), href: "/site-health", ready: d.audit.state === "ready", head: t("auditHead", { n: n(d.audit.pages) }), sub: d.audit.urgent ? t("auditUrgent", { n: n(d.audit.urgent) }) : t("auditClean"), setup: t("auditSetup") },
     { key: "rank", title: t("rank"), href: "/keywords", ready: d.rank.state === "ready", head: t("rankHead", { n: n(d.rank.tracked) }), sub: t("rankSub", { n: n(d.rank.top10) }), setup: t("rankSetup") },

@@ -3,7 +3,7 @@ import { renderToString } from "react-dom/server";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
-vi.mock("next/navigation", () => ({ usePathname: () => "/en/monitor", useRouter: () => ({ refresh() {}, push() {} }), useSearchParams: () => new URLSearchParams("") }));
+vi.mock("next/navigation", () => ({ usePathname: () => "/dashboard/monitor", useRouter: () => ({ refresh() {}, push() {} }), useSearchParams: () => new URLSearchParams("") }));
 
 import { MonitorPanel, type MonitorData } from "./p2-monitor";
 import { Board, type BoardData } from "./p2-board";
@@ -46,7 +46,7 @@ describe("plan 2T UI: English and Arabic render with the same structure", () => 
       expect(w).toContain("rival.com"); expect(AR.test(w)).toBe(ar);
       const v = renderToString(<BrandVariants org="o" project="p" locale={locale} data={{ brand: "Al Noor", existing: [{ alias: "Al Noor", script: "latin" }], suggestions: [{ alias: "النور", script: "transliterated", reason: "Arabic spelling" }], note: "generated" }} />);
       expect(v).toContain("النور"); expect(v).toContain('data-testid="brand-variants"');
-      const r = renderToString(<ReferralPanel org="o" locale={locale} data={{ code: "ABCD2345", link: "https://ddotsseo.com/en/sign-up?ref=ABCD2345", days: 30, max: 12, rewarded: 1, creditDays: 30, claims: [{ id: "c", status: "rewarded", rewardDays: 30, claimedAt: "2026-12-01T00:00:00Z" }], referredBy: false, canManage: true }} />);
+      const r = renderToString(<ReferralPanel org="o" locale={locale} data={{ code: "ABCD2345", link: "https://ddotsseo.com/sign-up?ref=ABCD2345", days: 30, max: 12, rewarded: 1, creditDays: 30, claims: [{ id: "c", status: "rewarded", rewardDays: 30, claimedAt: "2026-12-01T00:00:00Z" }], referredBy: false, canManage: true }} />);
       expect(r).toContain("ABCD2345"); expect(r).toContain('data-testid="referral-claim"'); expect(AR.test(r)).toBe(ar);
       expect(renderToString(<ReferralPanel org="o" locale={locale} data={{ code: null, link: null, days: 30, max: 12, rewarded: 0, creditDays: 0, claims: [], referredBy: true, canManage: false }} />)).not.toContain('data-testid="referral-code"');
       expect(renderToString(<UpdateTimeline org="o" project="p" locale={locale} />)).toBe("");   // nothing until the data has loaded
@@ -56,7 +56,7 @@ describe("plan 2T UI: English and Arabic render with the same structure", () => 
     expect(csvOf([["a", "=SUM(1)"], ["b,c", 'he said "hi"']])).toBe("﻿a,'=SUM(1)\r\n\"b,c\",\"he said \"\"hi\"\"\"\r\n");
   });
   it("every new page exists, is in the navigation or a tab, and its help section exists", () => {
-    for (const p of ["monitor", "migration", "content-check", "opportunities", "competitor-watch", "board", "integrations", "referral", "admin/updates"]) expect(existsSync(join(appDir, ...p.split("/"), "page.tsx")), p).toBe(true);
+    for (const p of ["monitor", "migration", "content-check", "opportunities", "competitor-watch", "board", "integrations", "referral", "admin/updates"]) expect(existsSync(join(appDir, p.startsWith("admin") ? "." : "dashboard", ...p.split("/"), "page.tsx")), p).toBe(true);
     expect(existsSync(join(pubDir, "api-docs", "page.tsx"))).toBe(true); expect(PUBLIC.test("/api-docs")).toBe(true); expect(PUBLIC_PATHS).toContain("/api-docs");
     const tabs = tabGroups("en").flatMap((g) => g.tabs.map((t) => t.href));
     for (const p of ["/monitor", "/migration", "/content-check", "/opportunities", "/competitor-watch"]) expect(tabs, p).toContain(p);

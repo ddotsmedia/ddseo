@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { del, get, post } from "@/lib/client";
 import { toast } from "./toast";
+import { lp } from "@/lib/paths";
 
 /** Public read-only dashboard link: on/off toggle with an expiry (7, 30 or 90 days). One active link; turning it on again replaces it. */
 export function ShareControl({ org, project }: { org: string; project: string }) {
@@ -18,7 +19,7 @@ export function ShareControl({ org, project }: { org: string; project: string })
     const r = await post(`/api/projects/${project}/report-share`, org, { days });
     setBusy(false);
     if (!r.ok) { toast(t("shareFail"), "error"); return; }
-    const url = `${window.location.origin}/${locale}/shared/${r.data.token}`;
+    const url = `${window.location.origin}${lp(locale)}/shared/${r.data.token}`;
     setLink(url); setSt({ active: true, expiresAt: r.data.expiresAt });
     try { await navigator.clipboard.writeText(url); toast(t("shareCopied")); } catch { /* the link is shown below */ }
   }

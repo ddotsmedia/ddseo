@@ -1,7 +1,7 @@
 import { describe, it, expect, vi } from "vitest";
 import { renderToString } from "react-dom/server";
 
-vi.mock("next/navigation", () => ({ useRouter: () => ({ push() {}, refresh() {} }), usePathname: () => "/en/welcome" }));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push() {}, refresh() {} }), usePathname: () => "/" }));
 vi.mock("next-intl", () => ({ useLocale: () => "en", useTranslations: () => (k: string) => k }));
 
 import { explain, type InstantCheck } from "@/lib/instant-text";
@@ -47,7 +47,7 @@ describe("home-page pieces render in both languages", () => {
   });
   it("language toggle is a real link to the other language", () => {
     const html = renderToString(<LocaleToggle locale="en" label="العربية" prominent />);
-    expect(html).toContain('href="/ar/welcome"'); expect(html).toContain('lang="ar"'); expect(html).toContain("btn-on-dark");
+    expect(html).toContain('href="/ar"'); expect(html).toContain('lang="ar"'); expect(html).toContain("btn-on-dark");
   });
 });
 

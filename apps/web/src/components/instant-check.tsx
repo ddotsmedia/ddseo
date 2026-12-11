@@ -4,6 +4,7 @@ import Link from "next/link";
 import { pub } from "@/lib/public-client";
 import { explain, type InstantCheck } from "@/lib/instant-text";
 import { t2 } from "@/lib/public-content";
+import { lp } from "@/lib/paths";
 
 const ICON: Record<string, { mark: string; cls: string; en: string; ar: string }> = {
   good: { mark: "✓", cls: "bg-emerald-100 text-emerald-800", en: "Good", ar: "جيد" },
@@ -54,7 +55,7 @@ export function InstantCheck({ locale, id = "instant-check", dark = false }: { l
               </li>); })}
           </ul>
           <div className="flex flex-wrap items-center gap-3">
-            <Link href={`/${locale}/sign-up?site=${encodeURIComponent(res.host)}`} className="btn" data-testid="instant-cta">{t2({ en: "Get the full report free", ar: "احصل على التقرير الكامل مجاناً" }, locale)}</Link>
+            <Link href={`${lp(locale)}/sign-up?site=${encodeURIComponent(res.host)}`} className="btn" data-testid="instant-cta">{t2({ en: "Get the full report free", ar: "احصل على التقرير الكامل مجاناً" }, locale)}</Link>
             <span className="text-xs text-[var(--muted)]">{t2({ en: "Read from your public home page. A readiness check, not a ranking.", ar: "قراءة من صفحتك الرئيسية العامة. فحص جاهزية وليس ترتيباً." }, locale)}</span>
           </div>
         </section>

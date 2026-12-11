@@ -4,6 +4,7 @@ import { t2 } from "@/lib/public-content";
 import { DEMO } from "@/lib/demo-content";
 import { ASSISTANT_TEXT, TRUST_TICKS } from "@/lib/prefill";
 import { PageTitle, SampleBadge } from "@/components/site-ui";
+import { lp } from "@/lib/paths";
 
 export const generateMetadata = seo("/demo", { en: "Live demo workspace", ar: "مساحة عمل تجريبية" }, { en: "Explore a DDSEO workspace with sample data. No sign-up.", ar: "استكشف مساحة عمل DDSEO ببيانات تجريبية. بلا تسجيل." });
 
@@ -29,7 +30,7 @@ export default async function Demo({ params }: { params: Promise<{ locale: strin
         <table className="mt-2 w-full min-w-[20rem] text-start text-sm"><tbody>{DEMO.quickWins.map(([k, p, g]) => <tr key={k} className="border-b border-[var(--border)] last:border-0"><td className="py-1.5">{k}</td><td className="py-1.5" dir="ltr">#{p}</td><td className="py-1.5 text-[var(--muted)]" dir="ltr">{g}</td></tr>)}</tbody></table></section>
       <section className="card"><h2 className="font-medium">{L("Merge planner", "مخطط الدمج")}</h2>
         <p className="mt-2 text-sm">{L("Keep", "أبقِ")} <code dir="ltr">{DEMO.merge.keep}</code>; {L("merge", "وادمج")} {DEMO.merge.from.map((u) => <code key={u} dir="ltr" className="me-2">{u}</code>)}</p></section>
-      <div className="card flex flex-wrap items-center gap-3 p-4"><Link href={`/${locale}/sign-up`} className="btn">{L("Start free", "ابدأ مجانًا")}</Link><Link href={`/${locale}/sample-report`} className="btn btn-ghost">{L("See a sample report", "شاهد تقريرًا نموذجيًا")}</Link>
+      <div className="card flex flex-wrap items-center gap-3 p-4"><Link href={`${lp(locale)}/sign-up`} className="btn">{L("Start free", "ابدأ مجانًا")}</Link><Link href={`${lp(locale)}/sample-report`} className="btn btn-ghost">{L("See a sample report", "شاهد تقريرًا نموذجيًا")}</Link>
         <ul className="flex flex-wrap gap-x-4 text-xs text-[var(--muted)]">{TRUST_TICKS.map((x) => <li key={x.en}>✓ {t2(x, locale)}</li>)}</ul></div>
     </article>
   );

@@ -18,6 +18,7 @@ import { Tour } from "./tour";
 import { Breadcrumbs } from "./breadcrumbs";
 import { ModuleHint, type Hint } from "./module-hint";
 import { PlanBanner } from "./plan-banner";
+import { appPath, lp, stripDash } from "@/lib/paths";
 
 export async function Shell({ locale, children }: { locale: string; children: ReactNode }) {
   const t = await getTranslations();
@@ -30,7 +31,7 @@ export async function Shell({ locale, children }: { locale: string; children: Re
   const isAdmin = adminStatus.ok && adminStatus.data.admin;
   const degraded = !org && !noWorkspace; // orgs call failed or timed out: say so instead of showing dead-looking empty pages
   if (noWorkspace && !isAdmin) return <NoWorkspaceScreen locale={locale} t={t} />;
-  const L = (p: string) => `/${locale}${p === "/" ? "" : p}`;
+  const L = (p: string) => appPath(locale, p);
   const ar = locale === "ar";
   const x = (en: string, a: string) => (ar ? a : en);
   const groups: NavGroup[] = [
@@ -41,7 +42,7 @@ export async function Shell({ locale, children }: { locale: string; children: Re
       { href: L("/board"), label: x("Actions board", "لوحة الإجراءات") }, { href: L("/experiments"), label: x("Experiments", "التجارب") }, { href: L("/reports"), label: t("shell.reports") }] },
     { title: t("shell.settings"), items: [
       { href: L("/settings"), label: t("shell.settings") }, { href: L("/projects"), label: t("shell.projects") }, { href: L("/setup"), label: t("shell.setup") }, { href: L("/team"), label: x("Team", "الفريق") }, { href: L("/agency"), label: x("Agency", "الوكالة") }, { href: L("/integrations"), label: x("Integrations", "التكاملات") }, { href: L("/referral"), label: x("Invite a company", "ادعُ شركة") }, { href: L("/plan"), label: t("shell.plan") }] },
-    ...(isAdmin ? [{ title: x("Admin", "الإدارة"), items: [{ href: process.env.ADMIN_HOST ? `https://${process.env.ADMIN_HOST}/${locale}/admin` : L("/admin"), label: x("Admin panel", "لوحة الإدارة"), external: true }] }] : []),
+    ...(isAdmin ? [{ title: x("Admin", "الإدارة"), items: [{ href: process.env.ADMIN_HOST ? `https://${process.env.ADMIN_HOST}${lp(locale)}/admin` : `${lp(locale)}/admin`, label: x("Admin panel", "لوحة الإدارة"), external: true }] }] : []),
   ];
   const nav = <SideNav groups={groups} locale={locale} />;
   const tabs = tabGroups(locale);
@@ -50,7 +51,7 @@ export async function Shell({ locale, children }: { locale: string; children: Re
     .filter((p) => (seen.has(p.href) ? false : (seen.add(p.href), true))).map((p) => ({ href: p.href, label: p.label }));
   // Breadcrumb labels: every sidebar page and module tab, keyed by path (no locale).
   const crumbLabels: Record<string, string> = {};
-  for (const g of groups) for (const i of g.items) if (!i.external) crumbLabels[i.href.replace(/^[/](en|ar)/, "") || "/"] = i.label;
+  for (const g of groups) for (const i of g.items) if (!i.external) crumbLabels[stripDash(i.href)] = i.label;
   for (const g of tabs) for (const x of g.tabs) crumbLabels[x.href] = x.label;
   crumbLabels["/onboarding"] = t("onboard.crumb"); crumbLabels["/guide"] = t("easy.guideTitle");
   const hintKeys = ["keywords", "backlinks", "geo", "site-health", "local", "content", "analytics", "reports", "actions"] as const;

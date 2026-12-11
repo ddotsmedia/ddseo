@@ -2,12 +2,13 @@
 
 import { useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
+import { lp } from "@/lib/paths";
 
 // Better Auth lives on the API (/api/auth/*). The base URL is public because the browser posts to it.
 const AUTH_URL = ""; // same-origin: next.config rewrites /api/* to the API
 
 /** Only same-site paths are followed after sign-in (invitation links). */
-const nextPath = () => { try { const n = new URLSearchParams(window.location.search).get("next"); return n && new RegExp("^/[a-z]{2}/[A-Za-z0-9_/?=&%.-]*$").test(n) && !n.startsWith("//") ? n : null; } catch { return null; } };
+const nextPath = () => { try { const n = new URLSearchParams(window.location.search).get("next"); return n && new RegExp("^/(ar/)?[A-Za-z0-9_-][A-Za-z0-9_/?=&%.-]*$").test(n) && !n.startsWith("//") ? n : null; } catch { return null; } };
 export default function SignIn() {
   const t = useTranslations("signIn");
   const locale = useLocale();
@@ -29,7 +30,7 @@ export default function SignIn() {
         body: JSON.stringify({ email: form.get("email"), password: form.get("password") }),
       });
       const data = await res.json().catch(() => ({}));
-      if (!res.ok) setError(true); else if (data?.twoFactorRedirect) setNeedCode(true); else window.location.href = nextPath() ?? `/${locale}`;
+      if (!res.ok) setError(true); else if (data?.twoFactorRedirect) setNeedCode(true); else window.location.href = nextPath() ?? `${lp(locale)}/dashboard`;
     } catch {
       setError(true);
     } finally {
@@ -41,7 +42,7 @@ export default function SignIn() {
     e.preventDefault(); setPending(true); setError(false);
     try {
       const res = await fetch(`${AUTH_URL}/api/auth/two-factor/verify-totp`, { method: "POST", credentials: "include", headers: { "content-type": "application/json" }, body: JSON.stringify({ code: new FormData(e.currentTarget).get("code") }) });
-      if (res.ok) window.location.href = nextPath() ?? `/${locale}`; else setError(true);
+      if (res.ok) window.location.href = nextPath() ?? `${lp(locale)}/dashboard`; else setError(true);
     } catch { setError(true); } finally { setPending(false); }
   }
 
@@ -73,7 +74,7 @@ export default function SignIn() {
         </button>
         {error && <p role="alert" className="text-sm text-red-600">{t("failed")}</p>}
       </form>
-      <p className="mt-3 text-sm"><a className="underline" href={`/${locale}/forgot-password`}>{ar ? "نسيت كلمة المرور؟" : "Forgot your password?"}</a> · <a className="underline" href={`/${locale}/sign-up`}>{ar ? "إنشاء حساب مجاني" : "Create a free account"}</a></p>
+      <p className="mt-3 text-sm"><a className="underline" href={`${lp(locale)}/forgot-password`}>{ar ? "نسيت كلمة المرور؟" : "Forgot your password?"}</a> · <a className="underline" href={`${lp(locale)}/sign-up`}>{ar ? "إنشاء حساب مجاني" : "Create a free account"}</a></p>
     </section>
   );
 }

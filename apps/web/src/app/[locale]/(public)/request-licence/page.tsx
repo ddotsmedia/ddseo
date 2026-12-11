@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useLocale } from "next-intl";
 import { pub } from "@/lib/public-client";
 import { t2 } from "@/lib/public-content";
+import { lp } from "@/lib/paths";
 
 const SITE_KEY = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY;
 declare global { interface Window { turnstile?: { render: (el: HTMLElement, o: { sitekey: string; callback: (t: string) => void }) => void } } }
@@ -52,7 +53,7 @@ export default function RequestLicence() {
           <div className="card p-4" role="status">
             <p className="font-medium">{t2({ en: "Check your email", ar: "تحقق من بريدك" }, locale)}</p>
             <p className="mt-1 text-sm">{t2({ en: "We sent a confirmation link. It is valid for 48 hours. Your key is sent once you confirm.", ar: "أرسلنا رابط تأكيد صالحاً لمدة 48 ساعة. يُرسل مفتاحك بعد التأكيد." }, locale)}</p>
-            {sent.statusToken && <p className="mt-2 text-sm"><Link className="underline" href={`/${locale}/request-licence/status?token=${sent.statusToken}`} data-testid="status-link">{t2({ en: "Follow your request here", ar: "تابع طلبك هنا" }, locale)}</Link></p>}
+            {sent.statusToken && <p className="mt-2 text-sm"><Link className="underline" href={`${lp(locale)}/request-licence/status?token=${sent.statusToken}`} data-testid="status-link">{t2({ en: "Follow your request here", ar: "تابع طلبك هنا" }, locale)}</Link></p>}
             {sent.devVerifyUrl && <p className="mt-3 break-all text-xs text-[var(--muted)]">Dev only (no mail provider configured): <a className="underline" href={sent.devVerifyUrl}>{sent.devVerifyUrl}</a></p>}
           </div>
           {more === "saved" ? <p role="status" className="card p-3 text-sm">{t2({ en: "Thank you. We saved your details.", ar: "شكراً. حفظنا بياناتك." }, locale)}</p> : (

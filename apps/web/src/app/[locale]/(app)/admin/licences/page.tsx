@@ -3,6 +3,7 @@ import { apiGet } from "@/lib/api";
 import { CreateBatch, RowActions } from "../admin-client";
 import { DataTable } from "@/components/admin-ui";
 import { tableLabels, tx } from "@/components/admin-server";
+import { lp } from "@/lib/paths";
 
 type L = { id: string; key_hint: string; batch: string | null; bound_email: string | null; bound_domain: string | null; status: string; suspended: boolean; state: string; daysLeft: number | null; org_name: string | null; redeemed_email: string | null; renewal_requested_at: string | null };
 
@@ -40,7 +41,7 @@ export default async function Admin({ params }: { params: Promise<{ locale: stri
         </table>
       </div>
       <h2 className="font-medium">{tt("Redemption history", "سجل التفعيل")}</h2>
-      {hist.ok && <DataTable labels={tableLabels(locale)} searchable={false} rows={hist.data} cols={[{ key: "redeemed_at", label: tt("Redeemed", "التفعيل"), type: "datetime" }, { key: "key_hint", label: tt("Key", "المفتاح"), type: "mono" }, { key: "org_name", label: tt("Workspace", "مساحة العمل"), href: `/${locale}/admin/workspaces/{redeemed_org}` }, { key: "redeemed_by", label: "Email" }, { key: "expires_at", label: tt("Expires", "الانتهاء"), type: "date" }]} />}
+      {hist.ok && <DataTable labels={tableLabels(locale)} searchable={false} rows={hist.data} cols={[{ key: "redeemed_at", label: tt("Redeemed", "التفعيل"), type: "datetime" }, { key: "key_hint", label: tt("Key", "المفتاح"), type: "mono" }, { key: "org_name", label: tt("Workspace", "مساحة العمل"), href: `${lp(locale)}/admin/workspaces/{redeemed_org}` }, { key: "redeemed_by", label: "Email" }, { key: "expires_at", label: tt("Expires", "الانتهاء"), type: "date" }]} />}
     </section>
   );
 }

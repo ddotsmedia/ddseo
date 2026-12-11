@@ -3,6 +3,7 @@ import { seo } from "@/lib/seo";
 import { t2 } from "@/lib/public-content";
 import { CLASSES, NEVER, SOURCES } from "@/lib/site-content";
 import { PageTitle } from "@/components/site-ui";
+import { lp } from "@/lib/paths";
 
 const T = { en: "Data sources and methodology", ar: "مصادر البيانات والمنهجية" }, D = { en: "Where every number comes from, how we label it, and what DDSEO never claims.", ar: "من أين يأتي كل رقم، وكيف نصنّفه، وما لا يدّعيه DDSEO أبدًا." };
 export const generateMetadata = seo("/data-sources", T, D);
@@ -20,7 +21,7 @@ export default async function DataSources({ params }: { params: Promise<{ locale
       <ul className="mt-3 grid gap-2 sm:grid-cols-2">{CLASSES.map((c) => <li key={c.k.en} className="card"><strong>{t2(c.k, locale)}</strong><p className="text-sm text-[var(--muted)]">{t2(c.d, locale)}</p></li>)}</ul>
       <h2 className="mt-8 text-xl font-semibold">{t2({ en: "What DDSEO never claims", ar: "ما لا يدّعيه DDSEO أبدًا" }, locale)}</h2>
       <ul className="mt-3 grid gap-2">{t2(NEVER, locale).map((x) => <li key={x}>• {x}</li>)}</ul>
-      <p className="mt-6 text-sm"><Link href={`/${locale}/methodology`} className="underline">{t2({ en: "Read the full methodology", ar: "اقرأ المنهجية كاملة" }, locale)}</Link></p>
+      <p className="mt-6 text-sm"><Link href={`${lp(locale)}/methodology`} className="underline">{t2({ en: "Read the full methodology", ar: "اقرأ المنهجية كاملة" }, locale)}</Link></p>
     </article>
   );
 }

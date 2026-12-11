@@ -1,4 +1,5 @@
 "use client";
+import { lp } from "@/lib/paths";
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { adminCall } from "./admin-call";
@@ -46,7 +47,7 @@ export function AdminToolbar({ locale, s }: { locale: string; s: Strings }) {
     return () => { live = false; clearInterval(t); };
   }, []);
 
-  const go = (href: string) => { setOpen(false); router.push(href.startsWith("/admin") ? `/${locale}${href}` : href); };
+  const go = (href: string) => { setOpen(false); router.push(href.startsWith("/admin") ? `${lp(locale)}${href}` : href); };
   async function quick(a: NonNullable<Result["actions"]>[number]) {
     if (!a.path.startsWith("/api/")) { go(a.path); return; }
     setBusy(true);

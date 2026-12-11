@@ -3,7 +3,7 @@ import { renderToString } from "react-dom/server";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 
-vi.mock("next/navigation", () => ({ usePathname: () => "/en/quick-wins", useRouter: () => ({ refresh() {}, push() {} }), useSearchParams: () => new URLSearchParams("") }));
+vi.mock("next/navigation", () => ({ usePathname: () => "/dashboard/quick-wins", useRouter: () => ({ refresh() {}, push() {} }), useSearchParams: () => new URLSearchParams("") }));
 
 import { TeamManager, AgencyManager } from "./p1-team";
 import { HelpLink, OrgSwitcher } from "./p1-misc";
@@ -17,7 +17,7 @@ import { PUBLIC } from "@/lib/public-routes";
 import { PUBLIC_PATHS } from "@/lib/seo";
 import { tabGroups } from "@/lib/nav-config";
 
-const appDir = join(__dirname, "../app/[locale]/(app)");
+const appDir = join(__dirname, "../app/[locale]/(app)/dashboard");
 const exists = (href: string) => href === "/" || existsSync(join(appDir, ...href.split("/").filter(Boolean), "page.tsx"));
 
 describe("plan 2S UI", () => {
@@ -25,14 +25,14 @@ describe("plan 2S UI", () => {
     expect(WORKFLOW.map((w) => w.id)).toEqual(["find", "write", "fix", "prove"]);
     for (const w of WORKFLOW) for (const l of w.links) { expect(exists(l.href), l.href).toBe(true); expect(/[؀-ۿ]/.test(l.label.ar)).toBe(true); }
     const html = renderToString(<WorkflowHome locale="ar" />);
-    expect(html).toContain('data-testid="workflow-home"'); expect(html).toContain('href="/ar/quick-wins"'); expect(html).toContain("اكتشف");
+    expect(html).toContain('data-testid="workflow-home"'); expect(html).toContain('href="/ar/dashboard/quick-wins"'); expect(html).toContain("اكتشف");
   });
   it("help links point to guide sections that exist; every tab and nav page added in P1 exists", () => {
     const ids = new Set(GUIDE.map((g) => g.id));
     for (const [path, id] of Object.entries(HELP_FOR)) { expect(ids.has(id), `${path} -> ${id}`).toBe(true); if (path !== "/findings") expect(exists(path), path).toBe(true); }   // /findings/<id> is a dynamic route
     
     for (const g of GUIDE) expect(g.body.en.length).toBe(g.body.ar.length);
-    expect(renderToString(<HelpLink locale="en" label="Help" />)).toContain('href="/en/guide#quick-wins"');
+    expect(renderToString(<HelpLink locale="en" label="Help" />)).toContain('href="/dashboard/guide#quick-wins"');
     for (const g of tabGroups("en")) for (const t of g.tabs) expect(exists(t.href), t.href).toBe(true);
     for (const p of ["/team", "/agency", "/quick-wins", "/merge-planner", "/brand-voice"]) expect(exists(p), p).toBe(true);
   });
@@ -40,7 +40,7 @@ describe("plan 2S UI", () => {
     const labels = { title: "Get set up", done: "done", dismiss: "Hide", show: "Show", skip: "Skip", steps: Object.fromEntries(["site", "audit", "google", "keywords", "prompts", "team"].map((k) => [k, { label: k, href: `/${k}` }])) };
     const steps = [{ id: "site", done: true }, { id: "audit", done: true }, { id: "google", done: false }, { id: "keywords", done: false }, { id: "prompts", done: false }, { id: "team", done: false }];
     const html = renderToString(<ChecklistWidget locale="en" labels={labels} steps={steps} optional={["google", "team"]} />);
-    expect(html).toContain('role="progressbar"'); expect(html.match(/>Skip</g)).toHaveLength(2); expect(html).toContain('href="/en/team"');
+    expect(html).toContain('role="progressbar"'); expect(html.match(/>Skip</g)).toHaveLength(2); expect(html).toContain('href="/dashboard/team"');
   });
   it("team and agency screens: viewers get no controls, locked agency explains the licence", () => {
     const base = { you: { userId: "u1", role: "client_viewer" }, canManage: false, members: [{ userId: "u0", email: "o@x.com", name: null, role: "owner", isYou: false }, { userId: "u1", email: "v@x.com", name: null, role: "client_viewer", isYou: true }], invites: [{ id: "i", email: "p@x.com", role: "analyst", expiresAt: "2030-01-01T00:00:00Z", expired: false }] };

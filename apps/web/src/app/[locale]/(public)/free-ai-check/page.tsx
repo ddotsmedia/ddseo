@@ -5,6 +5,7 @@ import { useLocale } from "next-intl";
 import { pub } from "@/lib/public-client";
 import { t2 } from "@/lib/public-content";
 import { ASSISTANT_TEXT, TRUST_TICKS, prefillSite } from "@/lib/prefill";
+import { lp } from "@/lib/paths";
 
 type R = { host: string; aiBots: { bot: string; status: string }[]; llmsTxt: string; structuredData: { types: string[]; organisation: boolean }; sitemapDeclared: boolean | null; answerSampling: { status: string; samples?: { prompt: string; mentioned: boolean; cited: boolean }[] }; assistants?: { id: string; name: string; status: string; tested: number }[]; note: string };
 
@@ -55,7 +56,7 @@ export default function FreeAiCheck() {
               : <p className="mt-1 text-sm text-[var(--muted)]">{t2({ en: "Not run — answer sampling is not available in this free check right now. Missing, not zero.", ar: "لم تُنفَّذ — أخذ عيّنات الإجابات غير متاح في هذا الفحص حاليًا. ناقصة وليست صفرًا." }, locale)}</p>}
           </div>
           <p className="text-xs text-[var(--muted)]">{r.note}</p>
-          <div className="card p-4"><Link href={`/${locale}/sign-up`} className="btn inline-flex">{t2({ en: "Start free (no card)", ar: "ابدأ مجانًا (بلا بطاقة)" }, locale)}</Link></div>
+          <div className="card p-4"><Link href={`${lp(locale)}/sign-up`} className="btn inline-flex">{t2({ en: "Start free (no card)", ar: "ابدأ مجانًا (بلا بطاقة)" }, locale)}</Link></div>
         </section>
       )}
     </div>

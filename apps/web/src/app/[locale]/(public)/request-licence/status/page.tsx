@@ -5,6 +5,7 @@ import { useSearchParams } from "next/navigation";
 import { useLocale } from "next-intl";
 import { pub } from "@/lib/public-client";
 import { t2 } from "@/lib/public-content";
+import { lp } from "@/lib/paths";
 
 const STATES: Record<string, { title: { en: string; ar: string }; text: { en: string; ar: string } }> = {
   unverified: { title: { en: "Please confirm your email", ar: "يرجى تأكيد بريدك" }, text: { en: "We sent you a link. Open it to confirm your email; your request moves on after that.", ar: "أرسلنا لك رابطاً. افتحه لتأكيد بريدك؛ ينتقل طلبك بعد ذلك." } },
@@ -26,7 +27,7 @@ function Status() {
       {!state && !err && <p className="mt-3 text-[var(--muted)]">…</p>}
       {err && <p role="alert" className="mt-3 text-red-600">{err}</p>}
       {s && <div className="card mt-4 p-4" role="status"><p className="font-medium" data-testid="status-state">{t2(s.title, locale)}</p><p className="mt-1 text-sm">{t2(s.text, locale)}</p></div>}
-      <p className="mt-4 text-sm"><Link className="underline" href={`/${locale}/sign-up`}>{t2({ en: "Use DDSEO free now", ar: "استخدم DDSEO مجاناً الآن" }, locale)}</Link></p>
+      <p className="mt-4 text-sm"><Link className="underline" href={`${lp(locale)}/sign-up`}>{t2({ en: "Use DDSEO free now", ar: "استخدم DDSEO مجاناً الآن" }, locale)}</Link></p>
     </div>
   );
 }

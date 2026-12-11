@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useLocale } from "next-intl";
 import { pub } from "@/lib/public-client";
 import { t2 } from "@/lib/public-content";
+import { lp } from "@/lib/paths";
 
 type Result = { host: string; pagesCrawled: number; limit: number; partial: boolean; findingsBySeverity: Record<string, number>; totalFindings: number; topFindings: { id: string; title: string; severity: string; affectedUrls: number; recommendation: string }[]; aiBots: { bot: string; status: string }[]; llmsTxt: string };
 
@@ -62,7 +63,7 @@ export default function FreeAudit() {
           </div>
           <div className="card p-4">
             <p className="font-medium">{t2({ en: "Want the full picture — rankings, AI visibility, fixes and re-checks?", ar: "تريد الصورة الكاملة — الترتيب والظهور في الذكاء والإصلاحات وإعادة الفحص؟" }, locale)}</p>
-            <Link href={`/${locale}/sign-up`} className="btn mt-3 inline-flex">{t2({ en: "Start free (no card)", ar: "ابدأ مجانًا (بلا بطاقة)" }, locale)}</Link>
+            <Link href={`${lp(locale)}/sign-up`} className="btn mt-3 inline-flex">{t2({ en: "Start free (no card)", ar: "ابدأ مجانًا (بلا بطاقة)" }, locale)}</Link>
           </div>
         </section>
       )}

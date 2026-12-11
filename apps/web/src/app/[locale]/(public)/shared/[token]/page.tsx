@@ -2,7 +2,8 @@ import { getTranslations, setRequestLocale } from "next-intl/server";
 import Link from "next/link";
 import { apiGet } from "@/lib/api";
 import { SeverityChip } from "@/components/chips";
-import { DoNextCard, ProgressCard, type DoNextItem, type Progress } from "../../../(app)/easy-cards";
+import { DoNextCard, ProgressCard, type DoNextItem, type Progress } from "../../../(app)/dashboard/easy-cards";
+import { lp } from "@/lib/paths";
 
 type Shared = {
   brand: { name: string; logo: string | null; colour: string } | null;
@@ -16,7 +17,7 @@ export default async function SharedReport({ params }: { params: Promise<{ local
   setRequestLocale(locale);
   const t = await getTranslations("easy");
   const res = await apiGet<Shared>(`/api/public/shared/${encodeURIComponent(token)}?lang=${locale}`);
-  if (!res.ok) return <section className="card mx-auto max-w-xl text-center" data-testid="shared-expired"><p>{t("sharedExpired")}</p><Link href={`/${locale}/sign-up`} className="btn mt-4">{t("sharedCta")}</Link></section>;
+  if (!res.ok) return <section className="card mx-auto max-w-xl text-center" data-testid="shared-expired"><p>{t("sharedExpired")}</p><Link href={`${lp(locale)}/sign-up`} className="btn mt-4">{t("sharedCta")}</Link></section>;
   const r = res.data;
   return (
     <section className="grid gap-6" data-testid="shared-report">
@@ -37,7 +38,7 @@ export default async function SharedReport({ params }: { params: Promise<{ local
             </li>))}</ul>
         )}
       </div>
-      {!r.brand && <Link href={`/${locale}/sign-up`} className="btn w-fit">{t("sharedCta")}</Link>}
+      {!r.brand && <Link href={`${lp(locale)}/sign-up`} className="btn w-fit">{t("sharedCta")}</Link>}
     </section>
   );
 }

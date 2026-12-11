@@ -1,6 +1,7 @@
 "use client";
 import { useState } from "react";
 import { useLocale } from "next-intl";
+import { lp } from "@/lib/paths";
 
 export default function Reset() {
   const locale = useLocale(), ar = locale === "ar";
@@ -14,7 +15,7 @@ export default function Reset() {
   return (
     <section className="max-w-sm">
       <h1 className="text-2xl font-semibold">{ar ? "كلمة مرور جديدة" : "Choose a new password"}</h1>
-      {state === "done" ? <p role="status" className="mt-4 text-sm">{ar ? "تم التغيير." : "Password changed."} <a className="underline" href={`/${locale}/sign-in`}>{ar ? "تسجيل الدخول" : "Sign in"}</a></p> : (
+      {state === "done" ? <p role="status" className="mt-4 text-sm">{ar ? "تم التغيير." : "Password changed."} <a className="underline" href={`${lp(locale)}/sign-in`}>{ar ? "تسجيل الدخول" : "Sign in"}</a></p> : (
         <form onSubmit={onSubmit} className="mt-4 flex flex-col gap-3">
           <label className="flex flex-col gap-1 text-sm">{ar ? "كلمة المرور الجديدة (10 أحرف على الأقل)" : "New password (10+ characters)"}<input name="password" type="password" minLength={10} required autoComplete="new-password" className="rounded border border-[var(--border)] bg-transparent px-2 py-1" /></label>
           <button className="btn justify-center">{ar ? "حفظ" : "Save"}</button>

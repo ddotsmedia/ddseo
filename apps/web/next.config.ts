@@ -12,6 +12,8 @@ const nextConfig: NextConfig = {
   // Monorepo root so standalone tracing includes workspace packages.
   outputFileTracingRoot: path.join(path.dirname(fileURLToPath(import.meta.url)), "../.."),
   poweredByHeader: false,
+  // Optional separate build dir (local verification next to a running dev server); unset = .next.
+  distDir: process.env.NEXT_DIST_DIR || undefined,
   // Same-origin API access so the session cookie is set on the web origin.
   async rewrites() {
     return [{ source: "/api/:path*", destination: `${API}/api/:path*` }];

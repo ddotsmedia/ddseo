@@ -10,6 +10,6 @@ export default function manifest(): MetadataRoute.Manifest {
       { src: "/icons/icon-512.png", sizes: "512x512", type: "image/png", purpose: "any" },
       { src: "/icons/maskable-512.png", sizes: "512x512", type: "image/png", purpose: "maskable" },
     ],
-    shortcuts: [{ name: "Actions board", url: "/en/board" }, { name: "Site monitor", url: "/en/monitor" }],
+    shortcuts: [{ name: "Actions board", url: "/dashboard/board" }, { name: "Site monitor", url: "/dashboard/monitor" }],
   };
 }

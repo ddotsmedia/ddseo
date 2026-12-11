@@ -1,11 +1,11 @@
 import { describe, it, expect, vi } from "vitest";
 import { renderToString } from "react-dom/server";
 
-vi.mock("next/navigation", () => ({ useRouter: () => ({ push() {}, refresh() {} }), usePathname: () => "/en/projects" }));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push() {}, refresh() {} }), usePathname: () => "/dashboard/projects" }));
 vi.mock("next-intl", () => ({ useLocale: () => "en", useTranslations: () => (k: string) => k }));
 
 import { ProjectSwitcher, LocaleToggle, UserMenu } from "./shell-client";
-import { OpenProject } from "../app/[locale]/(app)/projects/open-button";
+import { OpenProject } from "../app/[locale]/(app)/dashboard/projects/open-button";
 import { isChunkError, reloadOnce } from "./chunk-reload";
 
 const projects = [{ id: "p1", name: "Acme" }, { id: "p2", name: "Demo شركة" }];
@@ -23,7 +23,7 @@ describe("client shell pieces render with real org + project data (server render
   });
   it("OpenProject, LocaleToggle and UserMenu render", () => {
     expect(renderToString(<OpenProject org="o1" project="p1" label="Open" />)).toContain("Open");
-    expect(renderToString(<LocaleToggle locale="en" label="العربية" />)).toContain('href="/ar/projects"');
+    expect(renderToString(<LocaleToggle locale="en" label="العربية" />)).toContain('href="/ar/dashboard/projects"');
     expect(renderToString(<UserMenu locale="ar" label="Account" signOut="Out" />)).toContain("Out");
   });
 });

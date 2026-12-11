@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
+import { lp } from "@/lib/paths";
 
 const KEY = "ddseo_tour_done";
 
@@ -22,7 +23,7 @@ export function Tour({ locale }: { locale: string }) {
           ? <button type="button" className="btn btn-on-dark" onClick={() => setStep(step + 1)}>{t("tourNext")}</button>
           : <button type="button" className="btn btn-on-dark" onClick={done}>{t("tourDone")}</button>}
         <button type="button" className="text-sm underline" onClick={done}>{t("tourSkip")}</button>
-        <Link href={`/${locale}/guide`} className="ms-auto text-sm" onClick={done}>{t("tourGuide")}</Link>
+        <Link href={`${lp(locale)}/dashboard/guide`} className="ms-auto text-sm" onClick={done}>{t("tourGuide")}</Link>
       </div>
     </aside>
   );

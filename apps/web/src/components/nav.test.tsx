@@ -18,10 +18,10 @@ describe("sidebar + module tabs (RUN.md 2W)", () => {
   });
   it("tabs show for every sub-page of a module, in both locales, and not elsewhere", () => {
     for (const l of ["en", "ar"]) {
-      mockPath = `/${l}/rendering`;
+      mockPath = `${l === "ar" ? "/ar" : ""}/dashboard/rendering`;
       const html = renderToString(<ModuleTabs groups={tabGroups(l)} locale={l} />);
-      for (const h of ["/site-health", "/rendering", "/logs", "/changes"]) expect(html).toContain(`href="/${l}${h}"`);
-      mockPath = `/${l}/actions`;
+      for (const h of ["/site-health", "/rendering", "/logs", "/changes"]) expect(html).toContain(`href="${l === "ar" ? "/ar" : ""}/dashboard${h}"`);
+      mockPath = `${l === "ar" ? "/ar" : ""}/dashboard/actions`;
       expect(renderToString(<ModuleTabs groups={tabGroups(l)} locale={l} />)).toBe("");
     }
   });

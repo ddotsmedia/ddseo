@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { get, setCtx } from "@/lib/client";
+import { lp, stripLocale } from "@/lib/paths";
 
 type Item = { key: string; group: "pages" | "projects" | "findings"; label: string; hint?: string; run: () => void };
 type PageLink = { href: string; label: string };
@@ -19,7 +20,7 @@ export function CommandPalette({ locale, pages, projects, org, project }: { loca
 
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
-      if (window.location.pathname.split("/")[2] === "admin") return;   // the admin panel has its own search (Ctrl/Cmd+K)
+      if (stripLocale(window.location.pathname).startsWith("/admin")) return;   // the admin panel has its own search (Ctrl/Cmd+K)
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") { e.preventDefault(); setOpen((o) => !o); }
       else if (e.key === "Escape") setOpen(false);
     };
@@ -41,8 +42,8 @@ export function CommandPalette({ locale, pages, projects, org, project }: { loca
     const m = (s: string) => !n || s.toLowerCase().includes(n);
     return [
       ...pages.filter((p) => m(p.label)).slice(0, 8).map((p): Item => ({ key: `p:${p.href}`, group: "pages", label: p.label, run: () => go(p.href) })),
-      ...projects.filter((p) => m(p.name)).slice(0, 5).map((p): Item => ({ key: `j:${p.id}`, group: "projects", label: p.name, run: () => { if (org) setCtx(org, p.id); setOpen(false); router.push(`/${locale}`); router.refresh(); } })),
-      ...hits.map((f): Item => ({ key: `f:${f.id}`, group: "findings", label: f.title ?? f.rule_id, hint: f.severity, run: () => go(`/${locale}/findings/${f.id}`) })),
+      ...projects.filter((p) => m(p.name)).slice(0, 5).map((p): Item => ({ key: `j:${p.id}`, group: "projects", label: p.name, run: () => { if (org) setCtx(org, p.id); setOpen(false); router.push(`${lp(locale)}/dashboard`); router.refresh(); } })),
+      ...hits.map((f): Item => ({ key: `f:${f.id}`, group: "findings", label: f.title ?? f.rule_id, hint: f.severity, run: () => go(`${lp(locale)}/dashboard/findings/${f.id}`) })),
     ];
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [q, pages, projects, hits, org, locale]);

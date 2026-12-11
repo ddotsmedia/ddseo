@@ -5,6 +5,7 @@ import { useSearchParams } from "next/navigation";
 import { useLocale } from "next-intl";
 import { pub } from "@/lib/public-client";
 import { t2 } from "@/lib/public-content";
+import { lp } from "@/lib/paths";
 
 function Verify() {
   const locale = useLocale();
@@ -28,7 +29,7 @@ function Verify() {
           <p className="text-sm">{t2({ en: "Copy this key now. We also emailed it to you.", ar: "انسخ هذا المفتاح الآن. أرسلناه أيضًا إلى بريدك." }, locale)}</p>
           <p className="mt-2 select-all break-all font-mono text-lg" data-testid="licence-key">{res.key}</p>
           <p className="mt-2 text-sm text-[var(--muted)]">{t2({ en: `Valid for ${res.days} days after you enter it under Settings, then Plan.`, ar: `صالح لمدة ${res.days} يومًا بعد إدخاله في الإعدادات ثم الخطة.` }, locale)}</p>
-          <Link href={`/${locale}/sign-in`} className="btn mt-4 inline-flex">{t2({ en: "Sign in and enter the key", ar: "سجّل الدخول وأدخل المفتاح" }, locale)}</Link>
+          <Link href={`${lp(locale)}/sign-in`} className="btn mt-4 inline-flex">{t2({ en: "Sign in and enter the key", ar: "سجّل الدخول وأدخل المفتاح" }, locale)}</Link>
         </div>
       )}
     </div>

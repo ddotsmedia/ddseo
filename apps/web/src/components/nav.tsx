@@ -1,11 +1,12 @@
 "use client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { appPath, stripDash } from "@/lib/paths";
 
 export type NavItem = { href: string; label: string; title?: string; external?: boolean };
 export type NavGroup = { title?: string; items: NavItem[] };
 
-const strip = (p: string) => p.replace(/^\/(en|ar)(?=\/|$)/, "").replace(/\/$/, "") || "/";
+const strip = stripDash;
 
 /** Sidebar links with an active state. Plain <a> elements inside <nav>, so the post-deploy smoke can click every one. */
 export function SideNav({ groups, locale }: { groups: NavGroup[]; locale: string }) {
@@ -37,7 +38,7 @@ export function ModuleTabs({ groups, locale, hidden }: { groups: TabGroup[]; loc
   if (!g) return null;
   return (
     <nav className="tabs" aria-label="Module sections" data-testid="module-tabs">
-      {g.tabs.map((t) => { const on = path === t.href || (path.startsWith(`${t.href}/`) && !g.tabs.some((o) => o.href !== t.href && o.href.length > t.href.length && (path === o.href || path.startsWith(`${o.href}/`)))); return <Link key={t.href} href={`/${locale}${t.href}`} className={`tab${on ? " is-active" : ""}`} aria-current={on ? "page" : undefined}>{t.label}</Link>; })}
+      {g.tabs.map((t) => { const on = path === t.href || (path.startsWith(`${t.href}/`) && !g.tabs.some((o) => o.href !== t.href && o.href.length > t.href.length && (path === o.href || path.startsWith(`${o.href}/`)))); return <Link key={t.href} href={appPath(locale, t.href)} className={`tab${on ? " is-active" : ""}`} aria-current={on ? "page" : undefined}>{t.label}</Link>; })}
     </nav>
   );
 }

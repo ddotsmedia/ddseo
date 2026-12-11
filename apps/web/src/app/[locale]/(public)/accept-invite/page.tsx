@@ -3,6 +3,7 @@ import { Suspense, useEffect, useState } from "react";
 import { useLocale } from "next-intl";
 import { useSearchParams } from "next/navigation";
 import { bi, ROLE_NAME } from "@/lib/bi";
+import { lp } from "@/lib/paths";
 
 type Peek = { workspace: string; role: string; email: string; matches: boolean };
 
@@ -22,15 +23,15 @@ function Accept() {
   async function accept() {
     const r = await fetch(`/api/team/invite/${token}/accept`, { method: "POST", credentials: "include", headers: { "content-type": "application/json" }, body: "{}" });
     const d = await r.json().catch(() => ({}));
-    if (r.ok) { document.cookie = `ddseo_ctx=${d.orgId}:; path=/; max-age=31536000; samesite=lax`; setState("done"); window.location.href = `/${locale}`; } else { setErr(typeof d.message === "string" ? d.message : x("Could not accept the invitation.", "تعذر قبول الدعوة.")); setState("error"); }
+    if (r.ok) { document.cookie = `ddseo_ctx=${d.orgId}:; path=/; max-age=31536000; samesite=lax`; setState("done"); window.location.href = `${lp(locale)}/dashboard`; } else { setErr(typeof d.message === "string" ? d.message : x("Could not accept the invitation.", "تعذر قبول الدعوة.")); setState("error"); }
   }
-  const next = encodeURIComponent(`/${locale}/accept-invite?token=${token}`);
+  const next = encodeURIComponent(`${lp(locale)}/accept-invite?token=${token}`);
   return (
     <section className="card mx-auto max-w-md" data-testid="accept-invite">
       <h1 className="text-2xl font-semibold">{x("Workspace invitation", "دعوة إلى مساحة عمل")}</h1>
       {state === "loading" && <p className="mt-3 text-sm text-[var(--muted)]">…</p>}
       {state === "invalid" && <p role="alert" className="mt-3 text-sm">{x("This invitation has expired or was withdrawn. Ask for a new one.", "انتهت هذه الدعوة أو سُحبت. اطلب دعوة جديدة.")}</p>}
-      {state === "signedout" && <div className="mt-3 grid gap-3 text-sm"><p>{x("Sign in, or create a free account, using the email address the invitation was sent to.", "سجّل الدخول أو أنشئ حسابًا مجانيًا بعنوان البريد الذي وصلته الدعوة.")}</p><div className="flex gap-2"><a className="btn" href={`/${locale}/sign-in?next=${next}`}>{x("Sign in", "تسجيل الدخول")}</a><a className="btn btn-ghost" href={`/${locale}/sign-up?next=${next}`}>{x("Create account", "إنشاء حساب")}</a></div></div>}
+      {state === "signedout" && <div className="mt-3 grid gap-3 text-sm"><p>{x("Sign in, or create a free account, using the email address the invitation was sent to.", "سجّل الدخول أو أنشئ حسابًا مجانيًا بعنوان البريد الذي وصلته الدعوة.")}</p><div className="flex gap-2"><a className="btn" href={`${lp(locale)}/sign-in?next=${next}`}>{x("Sign in", "تسجيل الدخول")}</a><a className="btn btn-ghost" href={`${lp(locale)}/sign-up?next=${next}`}>{x("Create account", "إنشاء حساب")}</a></div></div>}
       {(state === "ready" || state === "error") && info && (
         <div className="mt-3 grid gap-3 text-sm">
           <p>{x(`You were invited to "${info.workspace}" as ${ROLE_NAME[info.role]?.en ?? info.role}.`, `تمت دعوتك إلى «${info.workspace}» بدور ${ROLE_NAME[info.role]?.ar ?? info.role}.`)}</p>

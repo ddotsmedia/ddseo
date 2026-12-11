@@ -2,6 +2,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import type { TableLabels } from "./admin-table";
 import { InfoTip } from "./info-tip";
+import { lp } from "@/lib/paths";
 
 export const tx = (locale: string) => (en: string, ar: string) => (locale === "ar" ? ar : en);
 
@@ -22,7 +23,7 @@ export function AdminNav({ locale }: { locale: string }) {
   const t = tx(locale);
   return (
     <nav aria-label={t("Admin sections", "أقسام الإدارة")} className="tabs mb-5 flex-wrap">
-      {TABS.map(([h, en, ar]) => <Link key={h} href={`/${locale}/admin${h}`} className="tab">{t(en, ar)}</Link>)}
+      {TABS.map(([h, en, ar]) => <Link key={h} href={`${lp(locale)}/admin${h}`} className="tab">{t(en, ar)}</Link>)}
     </nav>
   );
 }

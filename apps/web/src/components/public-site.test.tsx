@@ -1,7 +1,7 @@
 import { describe, it, expect, vi } from "vitest";
 import { renderToString } from "react-dom/server";
 
-vi.mock("next/navigation", () => ({ useRouter: () => ({ push() {}, refresh() {} }), usePathname: () => "/en/welcome" }));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push() {}, refresh() {} }), usePathname: () => "/" }));
 let LOC = "en";
 vi.mock("next-intl", () => ({ useLocale: () => LOC, useTranslations: () => (k: string) => k }));
 
@@ -55,14 +55,14 @@ describe("routes, sitemap and SEO helpers", () => {
   it("sitemap lists every path in en and ar with language alternates", () => {
     const s = sitemap();
     expect(s.length).toBe(PUBLIC_PATHS.length * 2);
-    const home = s.find((x) => x.url === `${SITE}/ar/welcome`)!;
-    expect(home.alternates?.languages).toMatchObject({ en: `${SITE}/en/welcome`, ar: `${SITE}/ar/welcome` });
+    const home = s.find((x) => x.url === `${SITE}/ar`)!;
+    expect(home.alternates?.languages).toMatchObject({ en: `${SITE}/`, ar: `${SITE}/ar`, "x-default": `${SITE}/` });
   });
   it("page metadata: canonical per locale, hreflang pair, x-default, Arabic title in ar", () => {
     const m = pageMeta("ar", "/faq", { en: "FAQ", ar: "الأسئلة" }, { en: "d", ar: "و" });
     expect(m.title).toBe("الأسئلة");
     expect(m.alternates?.canonical).toBe(`${SITE}/ar/faq`);
-    expect(m.alternates?.languages).toMatchObject({ en: `${SITE}/en/faq`, ar: `${SITE}/ar/faq`, "x-default": `${SITE}/en/faq` });
+    expect(m.alternates?.languages).toMatchObject({ en: `${SITE}/faq`, ar: `${SITE}/ar/faq`, "x-default": `${SITE}/faq` });
   });
 });
 

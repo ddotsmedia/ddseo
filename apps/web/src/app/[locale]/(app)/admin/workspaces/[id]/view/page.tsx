@@ -3,6 +3,7 @@ import Link from "next/link";
 import { apiGet } from "@/lib/api";
 import { PageTitle, tableLabels, tx } from "@/components/admin-server";
 import { DataTable } from "@/components/admin-ui";
+import { lp } from "@/lib/paths";
 
 /** Read-only "view as": a server-rendered snapshot. No forms, no write calls; opening it is logged by the API. */
 export default async function ViewAs({ params }: { params: Promise<{ locale: string; id: string }> }) {
@@ -13,7 +14,7 @@ export default async function ViewAs({ params }: { params: Promise<{ locale: str
   return (
     <>
       <div role="status" className="mb-4 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">{t(`Viewing "${r.data.name}" as its owner would. Read-only: nothing here can be changed, and this view was logged.`, `عرض "${r.data.name}" كما يراه مالكها. للقراءة فقط: لا يمكن تغيير أي شيء وقد تم تسجيل هذا العرض.`)}</div>
-      <PageTitle sub={<Link className="underline" href={`/${locale}/admin/workspaces/${id}`}>← {t("Back to workspace", "العودة للمساحة")}</Link>}>{r.data.name}</PageTitle>
+      <PageTitle sub={<Link className="underline" href={`${lp(locale)}/admin/workspaces/${id}`}>← {t("Back to workspace", "العودة للمساحة")}</Link>}>{r.data.name}</PageTitle>
       <DataTable labels={tableLabels(locale)} searchable={false} rows={r.data.projects.map((p) => ({ ...p, crawl: p.lastCrawl?.status ?? null, pages: p.lastCrawl?.pages_crawled ?? null, connectorList: (p.connectors ?? []).map((c: { provider: string; status: string }) => `${c.provider}: ${c.status}`).join(", ") }))} cols={[
         { key: "name", label: t("Project", "المشروع") }, { key: "domain", label: t("Domain", "النطاق") }, { key: "crawl", label: t("Last crawl", "آخر زحف"), type: "badge" }, { key: "pages", label: t("Pages", "الصفحات"), type: "num" }, { key: "keywords", label: t("Keywords", "الكلمات"), type: "num" }, { key: "connectorList", label: t("Connections", "الاتصالات") },
       ]} />

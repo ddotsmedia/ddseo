@@ -219,7 +219,7 @@
     "googleNeeds": "GOOGLE_CLIENT_ID وGOOGLE_CLIENT_SECRET وGOOGLE_REDIRECT_URI وTOKEN_ENC_KEY في ملف .env",
     "ga4Needs": "اتصال جوجل أعلاه ثم اختيار خاصية GA4",
     "bingNeeds": "مفتاح واجهة أدوات مشرفي بينج (يصل في المرحلة S3)",
-    "psiNeeds": "PSI_API_KEY (مفتاح واجهة جوجل)",
+    "psiNeeds": "PAGESPEED_API_KEY (مفتاح واجهة جوجل)",
     "resendNeeds": "RESEND_API_KEY",
     "r2Needs": "R2_ACCOUNT_ID وR2_ACCESS_KEY_ID وR2_SECRET_ACCESS_KEY وR2_BUCKET"
   },

@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { t2 } from "@/lib/public-content";
+import { lp } from "@/lib/paths";
 
 const API = process.env.API_INTERNAL_URL ?? "http://127.0.0.1:3001";
 type Plans = { free: Record<string, number>; growth: Record<string, number> };
@@ -48,8 +49,8 @@ export async function PlanCard({ locale }: { locale: string }) {
       <h2 id="plan-h" className="text-xl font-semibold">{t2({ en: "Start free. Upgrade when you want more.", ar: "ابدأ مجاناً. وارقَ عندما تريد المزيد." }, locale)}</h2>
       <p className="mt-1 text-sm text-[var(--muted)]">{t2({ en: "No card and no key to start. A licence key upgrades you to Growth for 90 days.", ar: "بلا بطاقة وبلا مفتاح للبدء. مفتاح الترخيص يرقّيك إلى Growth لمدة 90 يوماً." }, locale)}</p>
       <div className="mt-4 grid gap-3 md:grid-cols-2">
-        <div className="card grid content-start gap-1"><h3 className="font-semibold">{t2({ en: "Free", ar: "مجاني" }, locale)}</h3><p className="text-sm text-[var(--muted)]">{t2({ en: "Forever, no card.", ar: "دائماً، بلا بطاقة." }, locale)}</p><Link href={`/${locale}/sign-up`} className="btn mt-2 w-fit">{t2({ en: "Start free", ar: "ابدأ مجاناً" }, locale)}</Link></div>
-        <div className="card grid content-start gap-1"><h3 className="font-semibold">Growth</h3><p className="text-sm text-[var(--muted)]">{t2({ en: "90 days with a licence key.", ar: "90 يوماً بمفتاح ترخيص." }, locale)}</p><Link href={`/${locale}/request-licence`} className="btn btn-ghost mt-2 w-fit">{t2({ en: "Get a Growth key", ar: "احصل على مفتاح Growth" }, locale)}</Link></div>
+        <div className="card grid content-start gap-1"><h3 className="font-semibold">{t2({ en: "Free", ar: "مجاني" }, locale)}</h3><p className="text-sm text-[var(--muted)]">{t2({ en: "Forever, no card.", ar: "دائماً، بلا بطاقة." }, locale)}</p><Link href={`${lp(locale)}/sign-up`} className="btn mt-2 w-fit">{t2({ en: "Start free", ar: "ابدأ مجاناً" }, locale)}</Link></div>
+        <div className="card grid content-start gap-1"><h3 className="font-semibold">Growth</h3><p className="text-sm text-[var(--muted)]">{t2({ en: "90 days with a licence key.", ar: "90 يوماً بمفتاح ترخيص." }, locale)}</p><Link href={`${lp(locale)}/request-licence`} className="btn btn-ghost mt-2 w-fit">{t2({ en: "Get a Growth key", ar: "احصل على مفتاح Growth" }, locale)}</Link></div>
       </div>
       {rows.length > 0 && (
         <div className="card mt-3 overflow-x-auto p-0">

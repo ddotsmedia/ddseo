@@ -5,6 +5,7 @@ import { bi, ROLE_NAME } from "@/lib/bi";
 import { del, patch, post, put } from "@/lib/client";
 import { toast } from "./toast";
 import { WhiteLabelButton } from "./p1-misc";
+import { lp } from "@/lib/paths";
 
 type Member = { userId: string; email: string; name: string | null; role: string; isYou: boolean };
 type Invite = { id: string; email: string; role: string; expiresAt: string; expired: boolean };
@@ -84,9 +85,9 @@ export function AgencyManager({ org, locale, data, projectId }: { org: string; l
     if (f.size > 150_000 || !/^image\/(png|jpeg|webp)$/.test(f.type)) { toast(x("Use a png, jpeg or webp image under 150 KB.", "استخدم صورة png أو jpeg أو webp أقل من 150 كيلوبايت."), "error"); return; }
     const rd = new FileReader(); rd.onload = () => setB((v) => ({ ...v, logo: String(rd.result) })); rd.readAsDataURL(f);
   }
-  const open = (orgId: string) => { document.cookie = `ddseo_ctx=${orgId}:; path=/; max-age=31536000; samesite=lax`; window.location.href = `/${locale}`; };
+  const open = (orgId: string) => { document.cookie = `ddseo_ctx=${orgId}:; path=/; max-age=31536000; samesite=lax`; window.location.href = `${lp(locale)}/dashboard`; };
   if (data.clientOf) return <section className="card max-w-xl" data-testid="agency-client"><p>{x("This is a client workspace. It runs on your agency's licence and uses your agency's branding on reports.", "هذه مساحة عميل. تعمل بترخيص وكالتك وتستخدم هويتها على التقارير.")}</p></section>;
-  if (!data.eligible) return <section className="card max-w-xl" data-testid="agency-locked"><h2 className="font-medium">{x("Agency workspaces", "مساحات الوكالات")}</h2><p className="mt-2 text-sm">{x(`Run up to ${data.max} client workspaces under one licence, with your own logo on reports and read-only links for clients. Add a licence key to this workspace to turn it on.`, `أدِر حتى ${data.max} مساحات عملاء بترخيص واحد، مع شعارك على التقارير وروابط قراءة فقط للعملاء. أضف مفتاح ترخيص لهذه المساحة لتفعيل ذلك.`)}</p><a className="btn mt-3 w-fit" href={`/${locale}/plan`}>{x("Open Plan", "افتح الخطة")}</a></section>;
+  if (!data.eligible) return <section className="card max-w-xl" data-testid="agency-locked"><h2 className="font-medium">{x("Agency workspaces", "مساحات الوكالات")}</h2><p className="mt-2 text-sm">{x(`Run up to ${data.max} client workspaces under one licence, with your own logo on reports and read-only links for clients. Add a licence key to this workspace to turn it on.`, `أدِر حتى ${data.max} مساحات عملاء بترخيص واحد، مع شعارك على التقارير وروابط قراءة فقط للعملاء. أضف مفتاح ترخيص لهذه المساحة لتفعيل ذلك.`)}</p><a className="btn mt-3 w-fit" href={`${lp(locale)}/dashboard/plan`}>{x("Open Plan", "افتح الخطة")}</a></section>;
   return (
     <div className="grid gap-6">
       <section className="card" data-testid="agency-clients">

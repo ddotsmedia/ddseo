@@ -219,7 +219,7 @@
     "googleNeeds": "GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, GOOGLE_REDIRECT_URI and TOKEN_ENC_KEY in .env",
     "ga4Needs": "The Google connection above, then pick a GA4 property",
     "bingNeeds": "A Bing Webmaster API key (arrives in sprint S3)",
-    "psiNeeds": "PSI_API_KEY (Google API key)",
+    "psiNeeds": "PAGESPEED_API_KEY (Google API key)",
     "resendNeeds": "RESEND_API_KEY",
     "r2Needs": "R2_ACCOUNT_ID, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY, R2_BUCKET"
   },
