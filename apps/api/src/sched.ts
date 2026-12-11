@@ -47,7 +47,7 @@ export async function sweepScheduledCollection(pool: pg.Pool, q: { rank: RankQue
     if (rank >= cap) break;
     const found = await withTenant(org, async (db) => ({
       projects: (await db.query("SELECT DISTINCT p.id FROM projects p JOIN keyword_sets s ON s.project_id = p.id JOIN keywords k ON k.keyword_set_id = s.id WHERE p.archived_at IS NULL AND NOT p.is_demo AND (s.schedule = 'daily' OR (s.schedule = 'weekly' AND $1::boolean))", [weekly])).rows as { id: string }[],
-      cohorts: (await db.query("SELECT c.id FROM prompt_cohorts c JOIN projects p ON p.id = c.project_id WHERE p.archived_at IS NULL AND NOT p.is_demo AND c.version = (SELECT max(version) FROM prompt_cohorts x WHERE x.project_id = c.project_id AND x.name = c.name)")).rows as { id: string }[],
+      cohorts: (await db.query("SELECT c.id FROM prompt_cohorts c JOIN projects p ON p.id = c.project_id WHERE p.archived_at IS NULL AND NOT p.is_demo AND c.version = (SELECT max(version) FROM prompt_cohorts x WHERE x.project_id = c.project_id AND x.name = c.name) AND (c.schedule = 'daily' OR (c.schedule = 'weekly' AND $1::boolean))", [weekly])).rows as { id: string }[],
     }), pool).catch(() => ({ projects: [], cohorts: [] }));
     for (const p of found.projects) { const key = `${day}:r:${p.id}`; if (rank >= cap || done.has(key)) continue; done.add(key); await q.rank.enqueue({ orgId: org, projectId: p.id, due: weekly ? "weekly" : "daily" }); rank++; }
     for (const c of found.cohorts) { const key = `${day}:a:${c.id}`; if (ai >= cap || done.has(key)) continue; done.add(key); await q.ai.enqueue({ orgId: org, cohortId: c.id }); ai++; }
