@@ -166,6 +166,19 @@ async function walk(browser, locale, mode) {
       await page.keyboard.press("Escape");
       await page.locator('[data-testid="palette"]').waitFor({ state: "hidden", timeout: 5000 });
       rows.push({ check: `${tag} easy controls`, result: "ok", detail: "mode toggle + palette" });
+      // palette navigates: type a sidebar page name, Enter, land on that page
+      current = `${tag} palette navigates`;
+      const target = hrefs.find((h) => h.startsWith("/") && h !== DASH && h.split("/").length === DASH.split("/").length + 1 && !h.includes("#"));
+      const name = target ? (await page.locator(`${linkSel}[href="${target}"]`).first().innerText()).trim().split(/\r?\n/)[0] : "";
+      if (target && name) {
+        await page.keyboard.press("Control+k");
+        await page.locator('[data-testid="palette"]').waitFor({ state: "visible", timeout: 5000 });
+        await page.keyboard.type(name);
+        await sleep(300);
+        await page.keyboard.press("Enter");
+        await page.waitForURL((u) => u.pathname.replace(/\/$/, "").endsWith(target.replace(/\/$/, "")), { timeout: NAV_TIMEOUT });
+        rows.push({ check: current, result: "ok", detail: target });
+      } else rows.push({ check: current, result: "skipped", detail: "no sidebar page to type" });
     } catch (e) { const msg = String(e.message ?? e).split("\n")[0].slice(0, 200); rows.push({ check: current, result: "FAIL", detail: msg }); fail(current, msg); }
   }
   // Free-tier flow (plan 3A): the pages that replaced the licence wall must render for the Smoke user (an internal, unlimited account)
@@ -194,6 +207,22 @@ async function walk(browser, locale, mode) {
       await page.goto(`/${locale}/licence`, { waitUntil: "domcontentloaded", timeout: 30_000 });
       await page.waitForURL((u) => u.pathname.endsWith("/plan"), { timeout: NAV_TIMEOUT });
       rows.push({ check: current, result: "ok", detail: "200 + redirect to /plan" });
+    } catch (e) { const msg = String(e.message ?? e).split("\n")[0].slice(0, 200); rows.push({ check: current, result: "FAIL", detail: msg }); fail(current, msg); }
+  }
+  // phone bottom nav: visible at phone width, a link works
+  if (mode === "mobile") {
+    current = `${tag} bottom nav`;
+    try {
+      await page.goto(DASH, { waitUntil: "domcontentloaded", timeout: 30_000 });
+      const bn = page.locator('[data-testid="bottom-nav"]');
+      await bn.waitFor({ state: "visible", timeout: NAV_TIMEOUT });
+      await page.waitForLoadState("networkidle", { timeout: NAV_TIMEOUT }).catch(() => {});
+      const links = await bn.locator("a").evaluateAll((as) => as.map((a) => a.getAttribute("href")));
+      const dest = links.find((h) => h && h !== DASH && h !== DASH + "/");
+      if (!dest) throw new Error("bottom nav has no link to another page");
+      await bn.locator(`a[href="${dest}"]`).first().click({ timeout: 5000 });
+      await page.waitForURL((u) => u.pathname.replace(/\/$/, "").endsWith(dest.replace(/\/$/, "")), { timeout: NAV_TIMEOUT });
+      rows.push({ check: current, result: "ok", detail: `visible, ${links.length} links, opened ${dest}` });
     } catch (e) { const msg = String(e.message ?? e).split("\n")[0].slice(0, 200); rows.push({ check: current, result: "FAIL", detail: msg }); fail(current, msg); }
   }
   // project switcher + language toggle

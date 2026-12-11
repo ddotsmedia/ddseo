@@ -234,7 +234,9 @@ export class EasyController {
     return this.tx(t, async (db) => {
       await this.requireProject(db, projectId);
       const r = (await db.query<{ expires_at: Date }>("SELECT expires_at FROM report_shares WHERE project_id = $1 AND expires_at > now() ORDER BY expires_at DESC LIMIT 1", [projectId])).rows[0];
-      return { active: !!r, expiresAt: r?.expires_at ?? null };
+      if (!r) return { active: false, expiresAt: null, viewCount: 0, lastViewedAt: null };
+      const v = (await this.pool.query<{ view_count: number; last_viewed_at: Date | null }>("SELECT view_count, last_viewed_at FROM report_share_index WHERE org_id = $1 AND project_id = $2 AND expires_at > now() ORDER BY expires_at DESC LIMIT 1", [t.orgId, projectId])).rows[0];
+      return { active: true, expiresAt: r.expires_at, viewCount: v?.view_count ?? 0, lastViewedAt: v?.last_viewed_at ?? null };
     });
   }
 
@@ -271,10 +273,12 @@ export class SharedReportController {
   constructor(@Inject(PG_POOL) private readonly pool: pg.Pool, @Optional() @Inject(PUBLIC_DEPS) deps: PublicDeps = {}) { this.limiter = deps.limiter ?? new RateLimiter(); }
 
   @Get("shared/:token")
-  async view(@Req() req: never, @Param("token") token: string, @Query("lang") l?: string) {
+  async view(@Req() req: never, @Res({ passthrough: true }) res: Response, @Param("token") token: string, @Query("lang") l?: string) {
+    // never cached or indexed; the token is only looked up by its SHA-256 hash (indexed equality, the secret is never string-compared)
+    res.setHeader("cache-control", "no-store"); res.setHeader("x-robots-tag", "noindex, nofollow, noarchive"); res.setHeader("referrer-policy", "no-referrer");
     enforce(this.limiter, "shared", clientIp(req), 120, 60_000);
     if (!/^[A-Za-z0-9_-]{20,64}$/.test(token)) throw new NotFoundException("This link is not valid.");
-    const idx = (await this.pool.query<{ org_id: string; project_id: string }>("SELECT org_id, project_id FROM report_share_index WHERE token_hash = $1 AND expires_at > now()", [sha(token)])).rows[0];
+    const idx = (await this.pool.query<{ org_id: string; project_id: string }>("UPDATE report_share_index SET view_count = view_count + 1, last_viewed_at = now() WHERE token_hash = $1 AND expires_at > now() RETURNING org_id, project_id", [sha(token)])).rows[0];
     if (!idx) throw new NotFoundException("This link has expired or was turned off.");
     const L = lang(l);
     const view = await withTenant(idx.org_id, (db) => shareView(db, idx.project_id, L), this.pool);

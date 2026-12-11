@@ -1,4 +1,5 @@
 import { getTranslations, setRequestLocale } from "next-intl/server";
+import { MT } from "@/components/metric-tip";
 import Link from "next/link";
 import { apiGet, resolveCtx } from "@/lib/api";
 import { EmptyNext } from "@/components/empty-next";
@@ -56,7 +57,7 @@ export default async function SiteHealth({ params, searchParams }: { params: Pro
         <div className="card mt-4 overflow-x-auto p-0">
           <table className="w-full text-start text-sm">
             <thead><tr className="border-b border-[var(--border)] text-[var(--muted)]">
-              <th className="p-3 text-start">{t("finding")}</th><th className="p-3 text-start">{t("severity")}</th><th className="p-3 text-start">{h("rule")}</th><th className="p-3 text-start">{h("template")}</th><th className="p-3 text-start">{h("affected")}</th>
+              <th className="p-3 text-start">{t("finding")}</th><th className="p-3 text-start">{t("severity")}<MT k="severity" l={locale} /></th><th className="p-3 text-start">{h("rule")}</th><th className="p-3 text-start">{h("template")}</th><th className="p-3 text-start">{h("affected")}<MT k="affected_pages" l={locale} /></th>
             </tr></thead>
             <tbody>
               {slice.map((f) => (

@@ -657,7 +657,9 @@
     "shareFor": "Link lasts",
     "shareDays": "{n} days",
     "shareRenew": "New share link",
-    "shareOnUntil": "Public link on until {date}"
+    "shareOnUntil": "Public link on until {date}",
+    "shareViews": "{n} views",
+    "shareLastViewed": "last viewed {date}"
   },
   "signUp": {
     "title": "Create your free account",

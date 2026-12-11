@@ -10,6 +10,7 @@ const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 } })
 // Signed-in pages: the API sets the session cookie on the shared context jar.
 await ctx.request.post(`${API}/api/auth/sign-in/email`, { headers: { "content-type": "application/json", origin: BASE }, data: { email: EMAIL, password: PASSWORD } }).catch(() => {});
 const page = await ctx.newPage();
+if (process.env.AXE_DEBUG) page.on("framenavigated", (f) => f === page.mainFrame() && console.log("  at", f.url()));
 let bad = 0;
 for (const p of PAGES) {
   await page.goto(`${BASE}${p}`, { waitUntil: "domcontentloaded" });

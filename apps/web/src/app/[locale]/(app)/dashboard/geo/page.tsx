@@ -1,4 +1,5 @@
 import { getTranslations, setRequestLocale } from "next-intl/server";
+import { MT } from "@/components/metric-tip";
 import { resolveCtx } from "@/lib/api";
 import Link from "next/link";
 import { PageHeader } from "@/components/page-header";
@@ -29,7 +30,7 @@ export default async function Geo({ params }: { params: Promise<{ locale: string
           </div>
           {m.ok && m.data.series.length > 0 ? (
             <div className="overflow-x-auto"><table className="w-full text-start text-sm">
-              <thead><tr className="border-b border-[var(--border)] text-[var(--muted)]"><th className="py-1.5 text-start">{t("surface")}</th><th className="py-1.5 text-start">{t("mention")}</th><th className="py-1.5 text-start">{t("citation")}</th></tr></thead>
+              <thead><tr className="border-b border-[var(--border)] text-[var(--muted)]"><th className="py-1.5 text-start">{t("surface")}</th><th className="py-1.5 text-start">{t("mention")}<MT k="ai_mention" l={locale} /></th><th className="py-1.5 text-start">{t("citation")}<MT k="ai_citation" l={locale} /></th></tr></thead>
               <tbody>{m.data.series.map((s) => (
                 <tr key={`${s.method}${s.surface}`} className="border-b border-[var(--border)]"><td className="py-1.5">{s.surface}</td>
                   <td className="py-1.5">{pct(s.mentionRate)} <span className="text-[var(--muted)]">({frac(s.mentionRate)})</span></td>

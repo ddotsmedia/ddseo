@@ -135,6 +135,16 @@ d("api: easy mode (one-box start, guides, page re-check, progress, share, prefs,
     expect((await h.post(`/api/projects/${projA}/report-share`).set(as(B, orgB)).send({})).status).toBe(404);
     expect((await h.delete(`/api/projects/${projA}/report-share`).set(as(B, orgB))).body.revoked).toBe(0);
     expect((await h.get(`/api/public/shared/${s.body.token}`)).status).toBe(200);
+    const hd = await h.get(`/api/public/shared/${s.body.token}`);
+    expect(hd.headers["x-robots-tag"]).toContain("noindex"); expect(hd.headers["referrer-policy"]).toBe("no-referrer"); expect(hd.headers["cache-control"]).toBe("no-store");
+    const st = await h.get(`/api/projects/${projA}/report-share`).set(as(A, orgA));
+    expect(st.body.viewCount).toBe(3); expect(st.body.lastViewedAt).toBeTruthy(); expect(JSON.stringify(st.body)).not.toContain(s.body.token);
+    expect((await h.get(`/api/projects/${projA}/report-share`).set(as(B, orgB))).status).toBe(404);
+    const V = await signUp("easy-viewer");
+    const vId = (await owner.query("SELECT id FROM users WHERE email = $1", [V.email])).rows[0].id;
+    await withTenant(orgA, (db) => db.query("INSERT INTO memberships (org_id, user_id, role) VALUES ($1,$2,'client_viewer')", [orgA, vId]), pool);
+    expect((await h.post(`/api/projects/${projA}/report-share`).set(as(V, orgA)).send({})).status).toBe(403);
+    expect((await h.delete(`/api/projects/${projA}/report-share`).set(as(V, orgA))).status).toBe(403);
     await owner.query("UPDATE report_share_index SET expires_at = now() - interval '1 minute'");
     expect((await h.get(`/api/public/shared/${s.body.token}`)).status).toBe(404);
     const s2 = await h.post(`/api/projects/${projA}/report-share`).set(as(A, orgA)).send({});

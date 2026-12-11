@@ -1,4 +1,5 @@
 import { getTranslations, setRequestLocale } from "next-intl/server";
+import { MT } from "@/components/metric-tip";
 import { apiGet, resolveCtx } from "@/lib/api";
 import { EmptyNext } from "@/components/empty-next";
 import { appPath } from "@/lib/paths";
@@ -46,7 +47,7 @@ export default async function Keywords({ params }: { params: Promise<{ locale: s
       {kw.data.length === 0 ? <EmptyNext title={en("keywordsTitle")} body={en("keywordsBody")} cta={en("keywordsCta")} href={appPath(locale, "/keyword-lists")} /> : (
         <div className="card overflow-x-auto p-0">
           <table className="w-full text-start text-sm">
-            <thead><tr className="border-b border-[var(--border)] text-[var(--muted)]"><th className="p-3 text-start">{t("keyword")}</th><th className="p-3 text-start">{t("set")}</th><th className="p-3 text-start">{t("rank")}</th><th className="p-3 text-start">{t("page")}</th></tr></thead>
+            <thead><tr className="border-b border-[var(--border)] text-[var(--muted)]"><th className="p-3 text-start">{t("keyword")}</th><th className="p-3 text-start">{t("set")}</th><th className="p-3 text-start">{t("rank")}<MT k="rank" l={locale} /></th><th className="p-3 text-start">{t("page")}</th></tr></thead>
             <tbody>{kw.data.map((r) => (
               <tr key={`${r.set_name}-${r.text}`} className="border-b border-[var(--border)] last:border-0"><td className="p-3">{r.text}</td><td className="p-3">{r.set_name}</td><td className="p-3">{rankCell(r)}</td><td className="break-all p-3">{r.url ?? "—"}</td></tr>
             ))}</tbody>

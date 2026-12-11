@@ -234,7 +234,7 @@ d("api: free tier, upgrade by licence key, verification, onboarding, share toggl
     const u = await mk(), x = await mk();
     const o = await ws(u), ox = await ws(x);
     const pid = (await h.post("/api/projects").set(as(u, o)).send({ name: "share", rootUrl: "https://share-me.test/" })).body.id as string;
-    expect((await h.get(`/api/projects/${pid}/report-share`).set(as(u, o))).body).toEqual({ active: false, expiresAt: null });
+    expect((await h.get(`/api/projects/${pid}/report-share`).set(as(u, o))).body).toMatchObject({ active: false, expiresAt: null });
     const a = await h.post(`/api/projects/${pid}/report-share`).set(as(u, o)).send({ days: 7 });
     expect(a.status).toBe(201);
     const st = (await h.get(`/api/projects/${pid}/report-share`).set(as(u, o))).body;

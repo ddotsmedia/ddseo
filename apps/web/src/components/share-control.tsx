@@ -9,7 +9,7 @@ import { lp } from "@/lib/paths";
 export function ShareControl({ org, project }: { org: string; project: string }) {
   const t = useTranslations("easy");
   const locale = useLocale();
-  const [st, setSt] = useState<{ active: boolean; expiresAt: string | null } | null>(null);
+  const [st, setSt] = useState<{ active: boolean; expiresAt: string | null; viewCount?: number; lastViewedAt?: string | null } | null>(null);
   const [days, setDays] = useState(30);
   const [link, setLink] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -20,7 +20,7 @@ export function ShareControl({ org, project }: { org: string; project: string })
     setBusy(false);
     if (!r.ok) { toast(t("shareFail"), "error"); return; }
     const url = `${window.location.origin}${lp(locale)}/shared/${r.data.token}`;
-    setLink(url); setSt({ active: true, expiresAt: r.data.expiresAt });
+    setLink(url); setSt({ active: true, expiresAt: r.data.expiresAt, viewCount: 0, lastViewedAt: null });
     try { await navigator.clipboard.writeText(url); toast(t("shareCopied")); } catch { /* the link is shown below */ }
   }
   async function off() {
@@ -37,6 +37,7 @@ export function ShareControl({ org, project }: { org: string; project: string })
       <button type="button" className="btn btn-ghost" onClick={on} disabled={busy}>{st?.active ? t("shareRenew") : t("shareCreate")}</button>
       {st?.active && <button type="button" className="btn btn-ghost" onClick={off} disabled={busy}>{t("shareStop")}</button>}
       {st?.active && st.expiresAt && <span className="text-xs text-[var(--muted)]" role="status" data-testid="share-status">{t("shareOnUntil", { date: new Date(st.expiresAt).toLocaleDateString(locale) })}</span>}
+      {st?.active && <span className="text-xs text-[var(--muted)]" data-testid="share-views">{t("shareViews", { n: st.viewCount ?? 0 })}{st.lastViewedAt ? ` · ${t("shareLastViewed", { date: new Date(st.lastViewedAt).toLocaleDateString(locale) })}` : ""}</span>}
       {link && <input readOnly value={link} dir="ltr" className="input w-full text-xs" onFocus={(e) => e.currentTarget.select()} aria-label={t("shareCreate")} />}
     </div>
   );

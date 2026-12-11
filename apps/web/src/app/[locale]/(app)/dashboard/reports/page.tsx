@@ -1,4 +1,5 @@
 import { getTranslations, setRequestLocale } from "next-intl/server";
+import { MT } from "@/components/metric-tip";
 import { apiGet, resolveCtx } from "@/lib/api";
 import { EmptyNext } from "@/components/empty-next";
 import { appPath } from "@/lib/paths";
@@ -27,7 +28,7 @@ export default async function Reports({ params }: { params: Promise<{ locale: st
         <ul className="mt-4 grid gap-2">
           {runs.map((r) => (
             <li key={r.id} className="card flex flex-wrap items-center justify-between gap-3">
-              <span>{r.finished_at ? new Date(r.finished_at).toLocaleString(locale) : "—"} · {r.pages_crawled} {t("pages")}</span>
+              <span>{r.finished_at ? new Date(r.finished_at).toLocaleString(locale) : "—"} · {r.pages_crawled} {t("pages")}<MT k="pages_crawled" l={locale} /></span>
               <span className="flex gap-2">
                 <a className="btn btn-ghost" href={`${lp(locale)}/dashboard/reports/download?run=${r.id}&fmt=html`} target="_blank" rel="noreferrer">HTML</a>
                 {r.has_pdf && <a className="btn" href={`${lp(locale)}/dashboard/reports/download?run=${r.id}&fmt=pdf`} target="_blank" rel="noreferrer">PDF</a>}

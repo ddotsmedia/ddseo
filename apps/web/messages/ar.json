@@ -657,7 +657,9 @@
     "shareFor": "مدة الرابط",
     "shareDays": "{n} يومًا",
     "shareRenew": "رابط مشاركة جديد",
-    "shareOnUntil": "الرابط العام يعمل حتى {date}"
+    "shareOnUntil": "الرابط العام يعمل حتى {date}",
+    "shareViews": "{n} مشاهدة",
+    "shareLastViewed": "آخر مشاهدة {date}"
   },
   "signUp": {
     "title": "أنشئ حسابك المجاني",

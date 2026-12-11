@@ -14,6 +14,8 @@ type Shared = {
   issues: { severity: string; title: string; affected: number; what: string; why: string; steps: string[]; effort: string }[];
 };
 
+export const metadata = { robots: { index: false, follow: false, nocache: true }, referrer: "no-referrer" as const };
+
 /** Read-only report behind a share link. No sign-in; the link expires and can be turned off by the owner. */
 export default async function SharedReport({ params }: { params: Promise<{ locale: string; token: string }> }) {
   const { locale, token } = await params;

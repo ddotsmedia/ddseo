@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { bi } from "@/lib/bi";
 import { get, patch, post } from "@/lib/client";
 import { toast } from "./toast";
+import { MT } from "./metric-tip";
 
 export type TrackerSet = { id: string; name: string; tags: string[]; engine: string; devices: string[]; country: string | null; city: string | null; depth: number; schedule: string; youtubeChannel: string | null };
 export type TrackerRow = { setId: string; setName: string; tags: string[]; engine: string; device: string; country: string; city: string | null; keyword: string; status: string | null; observedAt: string | null; rank: number | null; url: string | null; lastOkRank?: number | null; lastOkAt: string | null; change: number | null; spark: (number | null)[] };
@@ -114,7 +115,7 @@ export function RankTracker({ org, project, locale, data, canWrite, filters }: {
       <div className="card overflow-x-auto p-0" data-testid="rank-table">
         {total === 0 ? <p className="p-4 text-sm text-[var(--muted)]" data-testid="rank-empty">{x("No keywords yet. Add a list below, then check rankings.", "لا توجد كلمات بعد. أضف قائمة أدناه ثم افحص الترتيب.")}</p> : (
           <table className="w-full text-start text-sm">
-            <thead><tr className="border-b border-[var(--border)] text-[var(--muted)]"><th className="p-3 text-start">{x("Keyword", "الكلمة")}</th><th className="p-3 text-start">{x("Where", "أين")}</th><th className="p-3 text-start">{x("Position", "المركز")}</th><th className="p-3 text-start">{x("Change", "التغيّر")}</th><th className="p-3 text-start">{x("Your page", "صفحتك")}</th><th className="p-3 text-start">{x("Last check", "آخر فحص")}</th><th className="p-3" /></tr></thead>
+            <thead><tr className="border-b border-[var(--border)] text-[var(--muted)]"><th className="p-3 text-start">{x("Keyword", "الكلمة")}</th><th className="p-3 text-start">{x("Where", "أين")}</th><th className="p-3 text-start">{x("Position", "المركز")}<MT k="rank_position" l={locale} /></th><th className="p-3 text-start">{x("Change", "التغيّر")}<MT k="rank_change" l={locale} /></th><th className="p-3 text-start">{x("Your page", "صفحتك")}</th><th className="p-3 text-start">{x("Last check", "آخر فحص")}<MT k="last_check" l={locale} /></th><th className="p-3" /></tr></thead>
             <tbody>{data.rows.map((r) => (
               <tr key={`${r.setId}|${r.device}|${r.keyword}`} className="border-b border-[var(--border)] align-top last:border-0">
                 <td className="p-3">{r.keyword}<div className="text-xs text-[var(--muted)]">{r.setName}{r.tags.length ? ` · ${r.tags.join(", ")}` : ""}</div></td>
