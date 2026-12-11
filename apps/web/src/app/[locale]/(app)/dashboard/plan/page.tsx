@@ -32,7 +32,7 @@ export default async function PlanPage({ params }: { params: Promise<{ locale: s
         {(l.state === "expired" || (l.state === "active" && (l.daysLeft ?? 99) <= 15)) && <div><RenewalButton org={org} /></div>}
       </div>
       {!p.unlimited && <div className="card grid gap-3"><h2 className="font-medium">{t("usage")}</h2><UsageMeters meters={p.meters} locale={locale} /><p className="text-xs text-[var(--muted)]">{t("usageNote")}</p></div>}
-      {p.tier === "free" && (
+      {(p.tier === "free" || p.upgrade) && (
         <div className="card grid gap-3" data-testid="upgrade-card">
           <h2 className="font-medium">{t("upgradeTitle")}</h2>
           <p className="text-sm text-[var(--muted)]">{t("upgradeBody")}</p>

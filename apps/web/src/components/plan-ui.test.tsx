@@ -49,3 +49,21 @@ describe("free-tier UI (plan 3A)", () => {
     }
   });
 });
+
+import { TrialBanner } from "./trial-banner";
+describe("trial banner (en/ar)", () => {
+  const labels = (l: "en" | "ar") => ({ daysLeft: (l === "en" ? en : ar).planUi.trialDaysLeft, cta: (l === "en" ? en : ar).planUi.trialCta, ended: (l === "en" ? en : ar).planUi.trialEnded, upgrade: (l === "en" ? en : ar).planUi.upgradeLink });
+  it("shows days left; the upgrade / key CTA appears only from day 5", () => {
+    const early = renderToString(<TrialBanner trial={{ state: "active", daysLeft: 6, day: 2, cta: false }} labels={{ ...labels("en"), daysLeft: "Trial: 6 days left" }} href="/dashboard/plan" />);
+    expect(early).toContain("Trial: 6 days left"); expect(early).not.toContain("trial-cta");
+    for (const day of [5, 7]) {
+      const h = renderToString(<TrialBanner trial={{ state: "active", daysLeft: 8 - day, day, cta: true }} labels={{ ...labels("ar"), daysLeft: "x" }} href="/ar/dashboard/plan" />);
+      expect(h).toContain("trial-cta"); expect(h).toContain(ar.planUi.trialCta); expect(h).toContain('href="/ar/dashboard/plan"');
+    }
+  });
+  it("after the trial it says so and offers upgrade; both languages carry every trial string", () => {
+    const h = renderToString(<TrialBanner trial={{ state: "expired", daysLeft: 0, day: 0, cta: false }} labels={labels("en")} href="/dashboard/plan" />);
+    expect(h).toContain("trial has ended"); expect(h).toContain("Upgrade");
+    for (const k of ["trialDaysLeft", "trialCta", "trialEnded", "verifyPrompt", "verifyButton", "verifySent", "verifyDevLink", "verifyFailed"] as const) { expect(en.planUi[k]).toBeTruthy(); expect(ar.planUi[k]).toBeTruthy(); }
+  });
+});

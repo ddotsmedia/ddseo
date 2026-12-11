@@ -46,7 +46,7 @@ export class OrgsController {
     if (freeTierEnforced() && !(await isAdminEmail(this.pool, ((await this.pool.query("SELECT email FROM users WHERE id = $1", [userId])).rows[0]?.email as string) ?? ""))) {
       const owned = (await this.pool.query("SELECT org_id FROM admin_member_index WHERE user_id = $1 AND role = 'owner'", [userId])).rows as { org_id: string }[];
       let freeOwned = 0;
-      for (const o of owned) if ((await planOf(this.pool, o.org_id)).tier === "free") freeOwned++;
+      for (const o of owned) { const pl = await planOf(this.pool, o.org_id); if (pl.tier === "free" || pl.trial?.state === "active") freeOwned++; }
       if (freeOwned >= 1) throw new ForbiddenException({ statusCode: 403, code: "limit_reached", kind: "workspaces", used: freeOwned, limit: 1, tier: "free", upgrade: true, message: "The free plan includes one workspace. Add a licence key to your workspace to upgrade, or use the one you have." });
     }
     const id = await createOrganisation(name, {}, this.pool);

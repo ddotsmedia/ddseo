@@ -41,3 +41,22 @@ export function dueReminder(redeemedAt: Date, expiresAt: Date, now = new Date())
   const days = Math.floor((now.getTime() - redeemedAt.getTime()) / 86_400_000);
   return days >= 88 ? "day88" : days >= 75 ? "day75" : null;
 }
+
+/** Trial licence (owner request 2026-12-11): 7 x 24h of Growth limits, starting at email verification, enforced by the plan check at read time (no sweeper). */
+export const TRIAL_DAYS = 7;
+export const TRIAL_MS = TRIAL_DAYS * 86_400_000;
+/** Consumer mail providers: one person can own many addresses there, so the "one trial per company domain" rule does not apply to them (the per-email rule still does). */
+export const FREE_MAIL_DOMAINS = ["gmail.com", "googlemail.com", "outlook.com", "hotmail.com", "live.com", "msn.com", "yahoo.com", "ymail.com", "icloud.com", "me.com", "aol.com", "proton.me", "protonmail.com", "gmx.com", "mail.com", "zoho.com", "yandex.com", "qq.com", "163.com"] as const;
+/** Lowercased address without a "+tag" in the local part: a+1@x.com and a@x.com are the same person. */
+export const normaliseTrialEmail = (email: string): string => { const [l = "", d = ""] = email.trim().toLowerCase().split("@"); return `${l.split("+")[0]}@${d}`; };
+/** Company domain for the per-domain rule; null for free-mail providers. */
+export const trialCompanyDomain = (email: string): string | null => { const d = email.trim().toLowerCase().split("@")[1] ?? ""; return d && !(FREE_MAIL_DOMAINS as readonly string[]).includes(d) ? d : null; };
+export type TrialState = "active" | "expired" | "ended";
+export interface TrialInfo { state: TrialState; startedAt: Date; endsAt: Date; /** whole days left, rounded up; 0 when over */ daysLeft: number; /** 1..7 while active */ day: number; /** show Upgrade / enter-key CTA (day 5 onward) */ cta: boolean }
+export function trialState(c: { started_at: Date; ends_at: Date; ended_early_at: Date | null }, now = new Date()): TrialInfo {
+  const ms = c.ends_at.getTime() - now.getTime();
+  const state: TrialState = c.ended_early_at ? "ended" : ms <= 0 ? "expired" : "active";
+  const daysLeft = state === "active" ? Math.ceil(ms / 86_400_000) : 0;
+  const day = state === "active" ? Math.min(TRIAL_DAYS, Math.max(1, Math.floor((now.getTime() - c.started_at.getTime()) / 86_400_000) + 1)) : 0;
+  return { state, startedAt: c.started_at, endsAt: c.ends_at, daysLeft, day, cta: state === "active" && day >= 5 };
+}

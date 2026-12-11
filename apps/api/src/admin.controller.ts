@@ -1,7 +1,7 @@
 import { BadRequestException, Body, ConflictException, Controller, Delete, Get, Header, HttpCode, Inject, NotFoundException, Param, ParseUUIDPipe, Post, Put, Query, UseGuards } from "@nestjs/common";
 import { withTenant } from "@ddseo/db";
 import { RULESET_VERSION } from "@ddseo/audit-rules";
-import { LICENCE_DAYS, LICENCE_LIMITS, generateLicenceKey, hashLicenceKey, licenceState } from "@ddseo/shared";
+import { LICENCE_DAYS, LICENCE_LIMITS, generateLicenceKey, hashLicenceKey, licenceState, trialState } from "@ddseo/shared";
 import type pg from "pg";
 import { AdminGuard, Adm } from "./admin.guard.js";
 import { ADMIN_QUEUE_NAMES, QUEUE_ADMIN, type QueueAdmin } from "./admin-queues.js";
@@ -10,6 +10,7 @@ import type { Auth } from "./auth.js";
 import { sendMail } from "./mail.js";
 import { CRAWL_QUEUE, type CrawlQueue } from "./queue.js";
 import { effectiveLimits, orgUsage, planOf } from "./usage.js";
+import { workspaceTrial } from "./trial.js";
 import { AUTH, PG_POOL } from "./tenant.js";
 import { statfs } from "node:fs/promises";
 
@@ -193,8 +194,8 @@ export class AdminController {
       lastActivity: (await db.query("SELECT max(created_at) AS t FROM crawl_runs")).rows[0].t as Date | null,
     }), orgs))).map((r) => [r.org_id, r.data]));
     return Promise.all(orgs.map(async (o) => {
-      const l = lic.get(o.org_id), u = usage.get(o.org_id);
-      return { orgId: o.org_id, name: o.name, isDemo: o.is_demo, ownerWorkspace: owners.has(o.org_id), createdAt: o.created_at, members: members.get(o.org_id) ?? 0, licence: l ? { id: l.id as string, ...licenceState(l), expiresAt: l.expires_at as Date } : { state: "none" as const }, suspended: ov.get(o.org_id)?.suspended === true, limits: (await planOf(this.pool, o.org_id)).limits ?? (await effectiveLimits(this.pool, o.org_id)), limitOverrides: (ov.get(o.org_id)?.limits ?? null) as Record<string, number> | null, usage: u?.usage ?? null, spendMonthUsd: u?.spendMonth ?? 0, lastActivity: u?.lastActivity ?? null };
+      const l = lic.get(o.org_id), u = usage.get(o.org_id), plan = await planOf(this.pool, o.org_id);
+      return { orgId: o.org_id, name: o.name, isDemo: o.is_demo, ownerWorkspace: owners.has(o.org_id), createdAt: o.created_at, members: members.get(o.org_id) ?? 0, licence: l ? { id: l.id as string, ...licenceState(l), expiresAt: l.expires_at as Date } : { state: "none" as const }, suspended: ov.get(o.org_id)?.suspended === true, trial: plan.trial ? { state: plan.trial.state, endsAt: plan.trial.endsAt, daysLeft: plan.trial.daysLeft } : null, limits: plan.limits ?? (await effectiveLimits(this.pool, o.org_id)), limitOverrides: (ov.get(o.org_id)?.limits ?? null) as Record<string, number> | null, usage: u?.usage ?? null, spendMonthUsd: u?.spendMonth ?? 0, lastActivity: u?.lastActivity ?? null };
     }));
   }
 
@@ -263,6 +264,39 @@ export class AdminController {
     clearAdminCache();
     await audit(this.pool, a, "workspace.extend", id, undefined, { days, expiresAt: r.rows[0].expires_at });
     return { orgId: id, expiresAt: r.rows[0].expires_at };
+  }
+
+  /** Trial licences (global list): who, when it ends, state. */
+  @Get("trials")
+  async trials() {
+    const rows = (await this.pool.query(`SELECT c.id, c.email_norm AS email, c.company_domain, c.started_at, c.ends_at, c.ended_early_at, c.extended_days, u."emailVerified" AS verified, m.org_id, o.name AS org_name
+      FROM trial_claims c LEFT JOIN users u ON u.id = c.user_id LEFT JOIN admin_member_index m ON m.user_id = c.user_id AND m.role = 'owner' LEFT JOIN admin_org_index o ON o.org_id = m.org_id ORDER BY c.started_at DESC LIMIT 200`)).rows;
+    return rows.map((r) => ({ ...r, ...trialState(r) }));
+  }
+
+  private async trialClaimOf(orgId: string) {
+    const w = await workspaceTrial(this.pool, orgId);
+    if (!w) throw new NotFoundException("this workspace has no trial");
+    return w;
+  }
+
+  /** Admin-only: users cannot extend. Adds days after the later of now and the current end (reopens an expired or ended trial). Audit-logged. */
+  @Post("workspaces/:id/trial/extend") @HttpCode(200)
+  async extendTrial(@Adm() a: AdminCtx, @Param("id", ParseUUIDPipe) id: string, @Body() body: { days?: number }) {
+    const days = num(body?.days, 7, 1, 30), w = await this.trialClaimOf(id);
+    const r = await this.pool.query("UPDATE trial_claims SET ends_at = greatest(ends_at, now()) + make_interval(days => $2), ended_early_at = NULL, extended_days = extended_days + $2 WHERE id = $1 RETURNING ends_at", [w.claimId, days]);
+    clearAdminCache();
+    await audit(this.pool, a, "trial.extend", id, { endsAt: w.info.endsAt, state: w.info.state }, { days, endsAt: r.rows[0].ends_at });
+    return { orgId: id, endsAt: r.rows[0].ends_at };
+  }
+
+  @Post("workspaces/:id/trial/end") @HttpCode(200)
+  async endTrial(@Adm() a: AdminCtx, @Param("id", ParseUUIDPipe) id: string) {
+    const w = await this.trialClaimOf(id);
+    await this.pool.query("UPDATE trial_claims SET ended_early_at = coalesce(ended_early_at, now()) WHERE id = $1", [w.claimId]);
+    clearAdminCache();
+    await audit(this.pool, a, "trial.end_early", id, { endsAt: w.info.endsAt, state: w.info.state }, { ended: true });
+    return { orgId: id, ended: true };
   }
 
   @Put("workspaces/:id/limits")

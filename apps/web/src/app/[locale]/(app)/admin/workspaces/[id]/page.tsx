@@ -37,7 +37,7 @@ export default async function WorkspaceDetail({ params, searchParams }: { params
         <DataTable labels={L} searchable={false} rows={w.providerSpend} rowKey="provider" cols={[{ key: "provider", label: t("Provider", "المزوّد") }, { key: "usd", label: "USD", type: "usd" }]} />
       </>}
       {tab === "licence" && <>
-        <div className="mb-3 flex flex-wrap gap-2">{w.licence.state !== "none" && <PageAction label={t("Extend licence +30 days", "تمديد الترخيص 30 يوماً")} path={`/api/admin/workspaces/${id}/extend`} body={{ days: 30 }} />}</div>
+        <div className="mb-3 flex flex-wrap gap-2">{w.trial && <><PageAction label={t("Extend trial +7 days", "تمديد التجربة 7 أيام")} path={`/api/admin/workspaces/${id}/trial/extend`} body={{ days: 7 }} />{w.trial.state === "active" && <PageAction label={t("End trial now", "إنهاء التجربة الآن")} path={`/api/admin/workspaces/${id}/trial/end`} confirm={t("The workspace drops to the free plan; data is kept.", "تعود المساحة للخطة المجانية وتبقى البيانات.")} danger />}</>}{w.licence.state !== "none" && <PageAction label={t("Extend licence +30 days", "تمديد الترخيص 30 يوماً")} path={`/api/admin/workspaces/${id}/extend`} body={{ days: 30 }} />}</div>
         <DataTable labels={L} searchable={false} rows={w.licences} cols={[{ key: "key_hint", label: t("Key", "المفتاح"), type: "mono" }, { key: "status", label: t("Status", "الحالة"), type: "badge" }, { key: "suspended", label: t("Suspended", "موقوف"), type: "bool" }, { key: "redeemed_at", label: t("Redeemed", "التفعيل"), type: "date" }, { key: "expires_at", label: t("Expires", "الانتهاء"), type: "date" }]} />
       </>}
       {tab === "projects" && <>

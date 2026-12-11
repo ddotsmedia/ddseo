@@ -22,11 +22,26 @@ export class AccountController {
     return { accountRowId: row.id, ctx };
   }
 
+  /** Sends (or re-sends) the verification email. Verifying starts the 7-day trial. Outside production and without Resend, the link is returned so the flow can be tested from the outbox. */
+  @Post("verify-email") @HttpCode(200)
+  async verifyEmail(@UserId() userId: string) {
+    const u = (await this.pool.query(`SELECT email, "emailVerified" AS ev FROM users WHERE id = $1`, [userId])).rows[0] as { email: string; ev: boolean } | undefined;
+    if (!u) throw new BadRequestException("no such user");
+    if (u.ev) return { verified: true, sent: false };
+    await this.auth.api.sendVerificationEmail({ body: { email: u.email, callbackURL: "/dashboard" } });
+    let devLink: string | undefined;
+    if (!process.env.RESEND_API_KEY && process.env.NODE_ENV !== "production") {
+      const body = (await this.pool.query("SELECT body FROM email_outbox WHERE kind = 'verify_account' AND lower(to_email) = lower($1) ORDER BY created_at DESC LIMIT 1", [u.email])).rows[0]?.body as string | undefined;
+      devLink = body?.match(/https?:\/\/\S+/)?.[0];
+    }
+    return { verified: false, sent: true, ...(devLink ? { devLink } : {}) };
+  }
+
   /** Used by the app shell to show the Admin section and by Settings to nag about 2FA. Says nothing about other users. */
   @Get("status")
   async status(@UserId() userId: string) {
-    const u = (await this.pool.query(`SELECT email, "twoFactorEnabled" AS tf FROM users WHERE id = $1`, [userId])).rows[0];
-    return { admin: !!u && (await isAdminEmail(this.pool, u.email)), twoFactor: !!u?.tf, require2fa: process.env.ADMIN_REQUIRE_2FA !== "0" };
+    const u = (await this.pool.query(`SELECT email, "twoFactorEnabled" AS tf, "emailVerified" AS ev FROM users WHERE id = $1`, [userId])).rows[0];
+    return { emailVerified: !!u?.ev, admin: !!u && (await isAdminEmail(this.pool, u.email)), twoFactor: !!u?.tf, require2fa: process.env.ADMIN_REQUIRE_2FA !== "0" };
   }
 
   @Post("email")

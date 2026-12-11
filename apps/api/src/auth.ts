@@ -5,6 +5,7 @@ import type pg from "pg";
 import { sendMail } from "./mail.js";
 import { isSmokeRequest } from "./ratelimit.js";
 import { getSetting, isAdminEmail } from "./admin.service.js";
+import { startTrial } from "./trial.js";
 
 /** Email/password + TOTP 2FA. Identity only; tenancy lives in memberships (RLS). */
 export function createAuth(pool: pg.Pool) {
@@ -37,8 +38,10 @@ If you did not ask for this, ignore this email.` }); } },
       const u = (await pool.query("SELECT disabled_at FROM users WHERE id = $1", [session.userId])).rows[0];
       return u?.disabled_at ? false : { data: session };
     } } } },
-    // Verification mail goes through the outbox (Resend when RESEND_API_KEY is set). Required only when REQUIRE_EMAIL_VERIFICATION=1.
-    emailVerification: { sendOnSignUp: process.env.REQUIRE_EMAIL_VERIFICATION === "1", autoSignInAfterVerification: true,
+    // Verification mail goes through the outbox (Resend when RESEND_API_KEY is set; without it the message waits in the outbox as no_provider and the dev link is shown by POST /api/account/verify-email). Sign-in is gated on it only when REQUIRE_EMAIL_VERIFICATION=1; the 7-day trial always requires it.
+    emailVerification: { sendOnSignUp: true, autoSignInAfterVerification: true,
+      // the trial starts at verification, not at sign-up
+      afterEmailVerification: async (user) => { await startTrial(pool, user.id).catch(() => {}); },
       sendVerificationEmail: async ({ user, url }) => { await sendMail(pool, { to: user.email, kind: "verify_account", subject: "Confirm your DDSEO account", body: `Confirm your email to finish creating your account:
 
 ${url}` }); } },

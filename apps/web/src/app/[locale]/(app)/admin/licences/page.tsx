@@ -16,6 +16,7 @@ export default async function Admin({ params }: { params: Promise<{ locale: stri
   const rows = res.data;
   const hist = await apiGet<Record<string, unknown>[]>("/api/admin/licences/history");
   const tt = tx(locale);
+  const trials = await apiGet<Record<string, unknown>[]>("/api/admin/trials");
   const count = (s: string) => rows.filter((r) => r.state === s).length;
   return (
     <section className="grid gap-5">
@@ -40,6 +41,8 @@ export default async function Admin({ params }: { params: Promise<{ locale: stri
           ))}</tbody>
         </table>
       </div>
+      <h2 className="font-medium">{tt("Trials", "التجارب")}</h2>
+      {trials.ok && <DataTable labels={tableLabels(locale)} searchable={false} rows={trials.data} rowKey="id" cols={[{ key: "email", label: tt("Email", "البريد") }, { key: "state", label: tt("State", "الحالة"), type: "badge" }, { key: "daysLeft", label: tt("Days left", "الأيام المتبقية"), type: "num" }, { key: "started_at", label: tt("Started (verified)", "البدء (التأكيد)"), type: "datetime" }, { key: "ends_at", label: tt("Ends", "الانتهاء"), type: "datetime" }, { key: "extended_days", label: tt("Extended (days)", "تمديد (أيام)"), type: "num" }, { key: "org_name", label: tt("Workspace", "مساحة العمل"), href: `${lp(locale)}/admin/workspaces/{org_id}` }]} />}
       <h2 className="font-medium">{tt("Redemption history", "سجل التفعيل")}</h2>
       {hist.ok && <DataTable labels={tableLabels(locale)} searchable={false} rows={hist.data} cols={[{ key: "redeemed_at", label: tt("Redeemed", "التفعيل"), type: "datetime" }, { key: "key_hint", label: tt("Key", "المفتاح"), type: "mono" }, { key: "org_name", label: tt("Workspace", "مساحة العمل"), href: `${lp(locale)}/admin/workspaces/{redeemed_org}` }, { key: "redeemed_by", label: "Email" }, { key: "expires_at", label: tt("Expires", "الانتهاء"), type: "date" }]} />}
     </section>
