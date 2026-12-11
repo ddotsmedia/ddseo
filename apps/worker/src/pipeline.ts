@@ -1,6 +1,6 @@
 import { withTenant, recordProgress } from "@ddseo/db";
-import { crawl, checkAiBots, checkExternalLinks, externalOutlinks, checkHttpToHttps, tlsDaysLeft, type GuardOptions, type CrawlCheckpoint, type SiteProbeFns } from "@ddseo/crawler";
-import { putEvidence, type EvidenceRef, type StorageProvider } from "@ddseo/shared";
+import { AI_BOTS, crawl, checkAiBots, checkExternalLinks, externalOutlinks, checkHttpToHttps, tlsDaysLeft, type GuardOptions, type CrawlCheckpoint, type SiteProbeFns } from "@ddseo/crawler";
+import { AI_SEARCH_BOTS, putEvidence, type EvidenceRef, type StorageProvider } from "@ddseo/shared";
 import { runAudit, templateKey, RULESET_VERSION, freezeSnapshot, type Finding, type AuditContext } from "@ddseo/audit-rules";
 import { savePage, loadPages, tempRedirectStreaks, purgeExpiredEvidence } from "./repo.js";
 import type pg from "pg";
@@ -78,7 +78,7 @@ async function runCrawlJobInner(orgId: string, runId: string, o: RunOptions): Pr
     }
   }
   // Per-AI-bot robots.txt access (observed). Unknown = no robots.txt evidence: stored as no_data with no value.
-  const botRows = checkAiBots(summary.robotsTxt, origin);
+  const botRows = checkAiBots(summary.robotsTxt, origin, [...new Set<string>([...AI_BOTS, ...AI_SEARCH_BOTS])]);
   await t(async (db) => {
     for (const b of botRows) {
       await db.query(
