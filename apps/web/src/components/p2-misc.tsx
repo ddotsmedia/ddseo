@@ -28,7 +28,8 @@ export function TableCsv({ locale }: { locale: string }) {
   const x = bi(locale), path = usePathname();
   useEffect(() => {
     const done: HTMLElement[] = [];
-    document.querySelectorAll<HTMLTableElement>("main table, [data-app-content] table").forEach((t, i) => {
+    // Wait until the page has finished hydrating: inserting a node next to a table that React has not hydrated yet causes hydration error #418.
+    const timer = setTimeout(() => document.querySelectorAll<HTMLTableElement>("main table, [data-app-content] table").forEach((t, i) => {
       if (t.dataset.noCsv !== undefined || t.dataset.csvReady || t.rows.length < 2) return;
       t.dataset.csvReady = "1";
       const wrap = document.createElement("div"); wrap.className = "flex justify-end px-1 py-1"; wrap.dataset.testid = "table-csv";
@@ -39,8 +40,8 @@ export function TableCsv({ locale }: { locale: string }) {
         const a = document.createElement("a"); a.href = url; a.download = `${(path ?? "table").replace(/^\/(en|ar)\/?/, "").replace(/\W+/g, "-") || "table"}-${i + 1}.csv`; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 5000);
       };
       wrap.appendChild(b); t.parentElement?.insertBefore(wrap, t); done.push(wrap);
-    });
-    return () => { for (const w of done) w.remove(); document.querySelectorAll<HTMLTableElement>("table[data-csv-ready]").forEach((t) => delete t.dataset.csvReady); };
+    }), 1200);
+    return () => { clearTimeout(timer); for (const w of done) w.remove(); document.querySelectorAll<HTMLTableElement>("table[data-csv-ready]").forEach((t) => delete t.dataset.csvReady); };
   }, [path, x]);
   return null;
 }
