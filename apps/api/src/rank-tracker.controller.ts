@@ -1,6 +1,6 @@
 import { BadRequestException, Body, Controller, Get, Inject, NotFoundException, Param, ParseUUIDPipe, Patch, Query, UseGuards } from "@nestjs/common";
 import { withTenant } from "@ddseo/db";
-import { RANK_TRACKER_VERSION, SOV_METHODOLOGY, featureOwnership, positionBuckets, rankSubject, rankUrlChanges, shareOfVoice, type StoredItem } from "@ddseo/shared";
+import { RANK_TRACKER_VERSION, engineEnabled, SOV_METHODOLOGY, featureOwnership, positionBuckets, rankSubject, rankUrlChanges, shareOfVoice, type StoredItem } from "@ddseo/shared";
 import type pg from "pg";
 import { AuthGuard, PG_POOL, Roles, Tenant, TenantGuard, type TenantCtx } from "./tenant.js";
 import { parseSetSettings, type SetSettings } from "./keywords.controller.js";
@@ -71,6 +71,7 @@ export class RankTrackerController {
       return {
         version: RANK_TRACKER_VERSION,
         sets: allSets.map((s) => ({ id: s.id, name: s.name, tags: s.tags, engine: s.engine, devices: s.devices, country: s.country, city: s.city, depth: s.depth, schedule: s.schedule, youtubeChannel: s.youtube_channel })),
+        engines: ["google", "bing", "yahoo", "yandex", "baidu", "youtube"].map((id) => ({ id, enabled: engineEnabled(id) })),
         tags: [...new Set(allSets.flatMap((s) => s.tags))].sort(),
         rows: out,
         distribution: okLatest.length ? { infoClass: "observed", ...positionBuckets(okLatest.map((r) => r.rank)) } : null,
