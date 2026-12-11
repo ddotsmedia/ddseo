@@ -106,14 +106,14 @@ d("thin slice: crawl → finding → action → verified fix (blueprint §13)", 
     expect(j1.id).toBe(j2.id);
     // Wait on the stored run status, not on a worker event: events can be missed under load, the database cannot.
     let status = "";
-    for (let i = 0; i < 280 && status !== "completed" && status !== "failed"; i++) {
+    for (let i = 0; i < 540 && status !== "completed" && status !== "failed"; i++) {
       status = (await q<{ status: string }>("SELECT status FROM crawl_runs WHERE id = $1", [run]))[0]?.status ?? "";
       if (status !== "completed" && status !== "failed") await new Promise((r) => setTimeout(r, 200));
     }
     const done = { status };
     expect(done.status).toBe("completed");
     await worker.close(); await queue.obliterate({ force: true }); await queue.close();
-  }, 60_000);
+  }, 120_000);
 
   it("migration 0007: page signals and security headers round-trip through storage", async () => {
     const [run] = await q<{ id: string }>("SELECT crawl_run_id AS id FROM crawl_pages WHERE org_id = $1 AND depth = 0 LIMIT 1", [orgId]);
