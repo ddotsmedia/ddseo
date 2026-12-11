@@ -117,7 +117,7 @@ function ga4Observations(projectId: string, property: string, end: string, repor
 }
 
 /** Priority pages from goals that are on the project's host and were not inspected in the last 24 hours. */
-export async function priorityUrlsToInspect(db: Db, projectId: string): Promise<string[]> {
+export async function priorityUrlsToInspect(db: Db, projectId: string, now: Date = new Date()): Promise<string[]> {
   const { rows } = await db.query<{ root_url: string; priority_pages: string[] }>(
     "SELECT p.root_url, coalesce(array_agg(u) FILTER (WHERE u IS NOT NULL), '{}') AS priority_pages FROM projects p LEFT JOIN goals g ON g.project_id = p.id LEFT JOIN LATERAL unnest(g.priority_pages) AS u ON true WHERE p.id = $1 GROUP BY p.root_url", [projectId]);
   const row = rows[0];
@@ -125,7 +125,7 @@ export async function priorityUrlsToInspect(db: Db, projectId: string): Promise<
   const host = new URL(row.root_url).host.replace(/^www\./, "");
   const onHost = [...new Set(row.priority_pages)].filter((u) => { try { return new URL(u).host.replace(/^www\./, "") === host; } catch { return false; } });
   const recent = await db.query<{ subject_id: string }>(
-    "SELECT DISTINCT subject_id FROM observations WHERE project_id = $1 AND subject_type = 'gsc_url_inspection' AND observed_at > now() - interval '24 hours'", [projectId]);
+    "SELECT DISTINCT subject_id FROM observations WHERE project_id = $1 AND subject_type = 'gsc_url_inspection' AND observed_at > $2::timestamptz - interval '24 hours' AND observed_at <= $2::timestamptz", [projectId, now]);
   const done = new Set(recent.rows.map((r) => r.subject_id));
   return onHost.filter((u) => !done.has(u));
 }
@@ -196,7 +196,7 @@ export async function collectGoogle(orgId: string, connectorId: string, deps: Co
           const rows = await gscSearchAnalytics(token, p.external_id, { startDate: start, endDate: end, dimensions: ["page"], rowLimit: 1000 }, fetchFn);
           await record(gscBaselineObservations(conn.project_id, gscEnd, label, span, rows));
         }
-        const toInspect = await t((db) => priorityUrlsToInspect(db, conn.project_id));
+        const toInspect = await t((db) => priorityUrlsToInspect(db, conn.project_id, now));
         if (toInspect.length) await record(await inspectPriorityPages(p.external_id, toInspect, token, fetchFn, conn.project_id, now));
       } else {
         const report = await ga4RunReport(token, p.external_id, { startDate: ga4Start, endDate: ga4End, dimensions: ["date"], metrics: ["sessions", "totalUsers", "engagedSessions", "keyEvents", "purchaseRevenue"] }, fetchFn);
