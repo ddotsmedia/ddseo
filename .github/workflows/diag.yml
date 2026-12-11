@@ -1,6 +1,9 @@
 # Read-only production diagnostic: allowed forced-command ops only (status, compose ps/logs/images). Prints health and filtered log tails.
 name: diag
-on: { workflow_dispatch: {} }
+on:
+  workflow_dispatch:
+    inputs:
+      crawl: { description: "Start one crawl of the Smoke project via the normal API if it has none", type: boolean, default: false }
 permissions: { contents: read }
 concurrency: { group: ddseo-diag, cancel-in-progress: false }
 jobs:
@@ -33,7 +36,7 @@ jobs:
           echo "== images"; ssh vps docker compose -p ddseo images | flt || true
           for s in api web; do echo "== logs $s"; ssh vps docker compose -p ddseo logs --no-color --tail 200 $s 2>&1 | flt || true; done
       - name: API timings as Smoke user
-        env: { BASE: "https://ddotsseo.com", SMOKE_EMAIL: "${{ secrets.SMOKE_EMAIL }}", SMOKE_PASSWORD: "${{ secrets.SMOKE_PASSWORD }}" }
+        env: { BASE: "https://ddotsseo.com", SMOKE_EMAIL: "${{ secrets.SMOKE_EMAIL }}", SMOKE_PASSWORD: "${{ secrets.SMOKE_PASSWORD }}", CRAWL: "${{ inputs.crawl && '1' || '0' }}" }
         run: node infra/scripts/diag-timings.mjs
       - name: cleanup
         if: always()
