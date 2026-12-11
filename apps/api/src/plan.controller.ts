@@ -74,7 +74,7 @@ export class PlanController {
     // Provider spend (plan 2T usage meter): this month's ledger in AED, rounded to 0.1, shown beside pages, keywords and prompts.
     u.providerSpendAedPerMonth = Math.round(Number(await this.tx(t, async (db) => (await db.query("SELECT coalesce(sum(cost_usd),0) AS n FROM usage_ledger WHERE created_at >= date_trunc('month', now())")).rows[0].n)) * AED_PER_USD * 10) / 10;
     const meters = lim ? Object.keys(lim).map((k) => ({ kind: k, used: u[k] ?? 0, limit: lim[k]!, remaining: Math.max(0, Math.round((lim[k]! - (u[k] ?? 0)) * 10) / 10) })) : [];
-    return { tier: p.tier, verified: p.verified, licence: p.licenceState, meters, unlimited: !p.limits, verifiedCrawlPages: VERIFIED_FREE_CRAWL_PAGES, upgrade: p.tier === "free" };
+    return { tier: p.tier, verified: p.verified, licence: p.licenceState, meters, unlimited: !p.limits, verifiedCrawlPages: VERIFIED_FREE_CRAWL_PAGES, upgrade: p.tier === "free", ownerWorkspace: p.owner === true };
   }
 
   // ---- optional "verify your site": GSC connected, DNS TXT or meta tag unlocks a larger free crawl

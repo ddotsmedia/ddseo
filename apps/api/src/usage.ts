@@ -2,6 +2,7 @@ import { ForbiddenException } from "@nestjs/common";
 import { withTenant } from "@ddseo/db";
 import { LICENCE_LIMITS, aedToUsd, licenceState, planLimits, type LimitSet, type Tier } from "@ddseo/shared";
 import type pg from "pg";
+import { isOwnerOrg } from "./admin.service.js";
 
 export type LimitKind = "projects" | "crawledPagesPerMonth" | "trackedKeywords" | "aiPrompts";
 export type RateKind = "keywordLookupsPerDay" | "aiPromptRunsPerWeek";
@@ -46,16 +47,18 @@ export async function effectiveLimits(pool: pg.Pool, orgId: string, base: LimitS
   return out as LimitSet;
 }
 
-export interface PlanInfo { tier: Tier; verified: boolean; limits: LimitSet | null; licenceState: ReturnType<typeof licenceState>["state"] }
+export interface PlanInfo { tier: Tier; verified: boolean; limits: LimitSet | null; licenceState: ReturnType<typeof licenceState>["state"]; /** internal owner workspace (admin-owned): Growth limits, no expiry */ owner?: boolean }
 
 /**
  * Which plan a workspace is on. A licence is an upgrade, not a gate:
+ *  - internal OWNER workspace (owned by a current platform admin, see admin.service ownerOrgIds) -> growth limits, never expires;
  *  - active licence -> growth (90-day entitlements, unchanged);
  *  - internal accounts (smoke user) -> unlimited;
  *  - everything else -> free, with the verified-site crawl bonus;
  *  - expired/suspended licences stay read-only (TenantGuard) and are not limited further here.
  */
 export async function planOf(pool: pg.Pool, orgId: string): Promise<PlanInfo> {
+  if (freeTierEnforced() && await isOwnerOrg(pool, orgId)) return { tier: "growth", verified: false, limits: await effectiveLimits(pool, orgId, planLimits("growth", false)!), licenceState: "active", owner: true };
   const lic = (await pool.query("SELECT status, suspended, redeemed_at, expires_at FROM licences WHERE redeemed_org = coalesce((SELECT agency_org_id FROM agency_link_index WHERE client_org_id = $1), $1) AND status = 'redeemed'", [orgId])).rows[0];
   const state = licenceState(lic).state;
   if (state === "active") return { tier: "growth", verified: false, limits: await effectiveLimits(pool, orgId, planLimits("growth", false)!), licenceState: state };

@@ -26,6 +26,12 @@ describe("adminGate", () => {
     expect(adminGate("/en/dashboard", AH, AH)).toEqual({ action: "redirect", to: "/en/admin" });
     expect(adminGate("/en/welcome", AH, AH)).toEqual({ action: "redirect", to: "/en/admin" });
   });
+  it("admin host: Settings (two-factor setup for a new admin) is reachable with a session, sign-in without; sub-pages still go to admin", () => {
+    expect(adminGate("/en/settings", AH, AH, true)).toEqual({ action: "allow" });
+    expect(adminGate("/ar/settings", AH, AH, true)).toEqual({ action: "allow" });
+    expect(adminGate("/en/settings", AH, AH, false)).toEqual({ action: "redirect", to: "/en/sign-in" });
+    expect(adminGate("/en/settings/x", AH, AH, true)).toEqual({ action: "redirect", to: "/en/admin" });
+  });
   it("host match is case/port-insensitive and uses first forwarded value", () => {
     expect(adminGate("/", "ADMIN.ddotsseo.com:443", AH).action).toBe("redirect");
     expect(adminGate("/en/admin", "evil.com, admin.ddotsseo.com", AH).action).toBe("notfound");

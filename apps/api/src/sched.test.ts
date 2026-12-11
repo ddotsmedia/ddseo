@@ -1,0 +1,40 @@
+import { describe, expect, it } from "vitest";
+import { collectGate, dubaiDay, inWindow, schedFlag, sweepScheduledCollection } from "./sched.js";
+
+const keys = { DFS_LOGIN: "x", DFS_PASSWORD: "y" };
+const at = (dubaiHourNum: number) => new Date(Date.UTC(2026, 11, 11, (dubaiHourNum - 4 + 24) % 24, 30));
+
+describe("per-job scheduler flags", () => {
+  it("follows the global switch when unset", () => {
+    expect(schedFlag("STALE", {})).toBe(true);
+    expect(schedFlag("STALE", { DDSEO_SCHEDULERS: "off" })).toBe(false);
+  });
+  it("per-job flag overrides the global one, only for its own job", () => {
+    const env = { DDSEO_SCHEDULERS: "off", DDSEO_SCHED_REMINDERS: "on" };
+    expect(schedFlag("REMINDERS", env)).toBe(true);
+    expect(schedFlag("RETENTION", env)).toBe(false);
+    expect(schedFlag("REMINDERS", { DDSEO_SCHED_REMINDERS: "off" })).toBe(false);
+  });
+});
+
+describe("collection window and load guard", () => {
+  it("window is 01:00-06:00 Asia/Dubai (start inclusive, end exclusive)", () => {
+    expect(inWindow(at(0))).toBe(false); expect(inWindow(at(1))).toBe(true); expect(inWindow(at(5))).toBe(true); expect(inWindow(at(6))).toBe(false); expect(inWindow(at(14))).toBe(false);
+  });
+  it("needs keys, window and low load", () => {
+    expect(collectGate({ env: {}, now: at(2), load5: 0.1 }).reason).toBe("no_keys");
+    expect(collectGate({ env: keys, now: at(12), load5: 0.1 }).reason).toBe("outside_window");
+    expect(collectGate({ env: keys, now: at(2), load5: 3.01 }).reason).toBe("load");
+    expect(collectGate({ env: keys, now: at(2), load5: 3.0 }).ok).toBe(true);
+    expect(collectGate({ env: { ...keys, SCHED_MAX_LOAD5: "1.5" }, now: at(2), load5: 2 }).reason).toBe("load");
+    expect(collectGate({ env: { ...keys, DDSEO_SCHED_COLLECT: "off" }, now: at(2), load5: 0 }).reason).toBe("disabled");
+  });
+  it("dubaiDay rolls over at 20:00 UTC", () => { expect(dubaiDay(new Date("2026-12-11T20:30:00Z"))).toBe("2026-12-12"); });
+  it("sweep does nothing (no DB access) when the gate is closed", async () => {
+    const pool = { query: () => { throw new Error("must not be called"); } } as never;
+    const q = { rank: { enqueue: async () => { throw new Error("no"); } }, ai: { enqueue: async () => { throw new Error("no"); } } };
+    expect((await sweepScheduledCollection(pool, q, { env: {}, now: at(2), load5: 0 })).gate.reason).toBe("no_keys");
+    expect((await sweepScheduledCollection(pool, q, { env: keys, now: at(15), load5: 0 })).gate.reason).toBe("outside_window");
+    expect((await sweepScheduledCollection(pool, q, { env: keys, now: at(2), load5: 9 })).gate.reason).toBe("load");
+  });
+});

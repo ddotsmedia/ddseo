@@ -17,6 +17,29 @@ export async function isAdminEmail(pool: Q, email: string): Promise<boolean> {
   return (process.env.ADMIN_EMAILS ?? "").split(",").map((s) => s.trim().toLowerCase()).filter(Boolean).includes(e);
 }
 
+/** Current admin addresses: the admins table, or ADMIN_EMAILS only while that table is empty (same rule as isAdminEmail). */
+export async function adminEmails(pool: Q): Promise<string[]> {
+  const rows = (await pool.query("SELECT email FROM admins")).rows as { email: string }[];
+  if (rows.length) return rows.map((r) => r.email.toLowerCase());
+  return (process.env.ADMIN_EMAILS ?? "").split(",").map((x) => x.trim().toLowerCase()).filter(Boolean);
+}
+
+/**
+ * INTERNAL OWNER workspaces (owner decision 2026-12-11): a workspace whose 'owner'-role member is a current platform admin (and, unless ADMIN_REQUIRE_2FA=0, has two-factor on, so a squatted address earns nothing).
+ * Derived at runtime from the admins table: no flag to maintain, removing the admin withdraws it. Gets Growth limits, no expiry; kept out of admin stats; shown in /admin with an "Owner workspace" badge.
+ * Only the owner role counts: an admin who is merely a member of a customer workspace does not change that workspace's plan.
+ */
+export async function ownerOrgIds(pool: Q, onlyOrg?: string): Promise<Set<string>> {
+  const emails = await adminEmails(pool);
+  if (!emails.length) return new Set();
+  const rows = (await pool.query(
+    `SELECT DISTINCT m.org_id FROM admin_member_index m JOIN users u ON u.id = m.user_id
+      WHERE m.role = 'owner' AND lower(u.email) = ANY($1) AND u.disabled_at IS NULL AND ($2::boolean OR u."twoFactorEnabled") AND ($3::uuid IS NULL OR m.org_id = $3)`,
+    [emails, process.env.ADMIN_REQUIRE_2FA === "0", onlyOrg ?? null])).rows as { org_id: string }[];
+  return new Set(rows.map((r) => r.org_id));
+}
+export const isOwnerOrg = async (pool: Q, orgId: string) => (await ownerOrgIds(pool, orgId)).has(orgId);
+
 /** Every admin action is recorded: who, what, target, before/after, IP. Secrets are never passed in (callers pass masked values). */
 export async function audit(pool: Q, ctx: AdminCtx, action: string, target: string | null, before?: unknown, after?: unknown): Promise<void> {
   await pool.query("INSERT INTO admin_audit_log (actor_user_id, actor_email, action, target, before, after, ip) VALUES ($1,$2,$3,$4,$5,$6,$7)",
@@ -62,6 +85,9 @@ export async function getSetting<K extends SettingKey>(pool: Q, key: K): Promise
 /** Workspaces from the directory (no tenant content), newest first; per-workspace statistics cover at most ADMIN_MAX_ORGS (default 300) so the panel stays fast. */
 /** SQL: the user row (alias a) is not an internal account (e.g. the post-deploy smoke user). Internal accounts never count in admin stats or lists. */
 export const NOT_INTERNAL = (a: string) => `NOT EXISTS (SELECT 1 FROM internal_accounts ia WHERE ia.email = lower(${a}.email))`;
+
+/** Platform stats also leave out the admins themselves (they are staff, not sign-ups). */
+export const NOT_STAFF = (a: string) => `${NOT_INTERNAL(a)} AND NOT EXISTS (SELECT 1 FROM admins ad WHERE ad.email = lower(${a}.email))`;
 
 export async function listOrgs(pool: Q): Promise<{ org_id: string; name: string; is_demo: boolean; created_at: Date }[]> {
   return (await pool.query("SELECT org_id, name, is_demo, created_at FROM admin_org_index WHERE NOT EXISTS (SELECT 1 FROM admin_member_index m JOIN users u ON u.id = m.user_id JOIN internal_accounts ia ON ia.email = lower(u.email) WHERE m.org_id = admin_org_index.org_id) ORDER BY created_at DESC LIMIT $1", [Number(process.env.ADMIN_MAX_ORGS) || 300])).rows;

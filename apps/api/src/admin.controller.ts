@@ -5,7 +5,7 @@ import { LICENCE_DAYS, LICENCE_LIMITS, generateLicenceKey, hashLicenceKey, licen
 import type pg from "pg";
 import { AdminGuard, Adm } from "./admin.guard.js";
 import { ADMIN_QUEUE_NAMES, QUEUE_ADMIN, type QueueAdmin } from "./admin-queues.js";
-import { PROVIDERS, SETTING_DEFAULTS, addAdmin, audit, cached, clearAdminCache, eachOrg, getSettings, isAdminEmail, listOrgs, NOT_INTERNAL, removeAdmin, toCsv, LastAdminError, type AdminCtx } from "./admin.service.js";
+import { PROVIDERS, SETTING_DEFAULTS, addAdmin, audit, cached, clearAdminCache, eachOrg, getSettings, isAdminEmail, listOrgs, NOT_INTERNAL, NOT_STAFF, ownerOrgIds, removeAdmin, toCsv, LastAdminError, type AdminCtx } from "./admin.service.js";
 import type { Auth } from "./auth.js";
 import { sendMail } from "./mail.js";
 import { CRAWL_QUEUE, type CrawlQueue } from "./queue.js";
@@ -39,7 +39,7 @@ export class AdminController {
 
   // ---------------------------------------------------------------- dashboard
   private perOrg() {
-    return cached("dash-orgs", 60_000, () => eachOrg(this.pool, async (db) => {
+    return cached("dash-orgs", 60_000, async () => { const owners = await ownerOrgIds(this.pool); return eachOrg(this.pool, async (db) => {
       const one = async (sql: string) => (await db.query(sql)).rows[0];
       return {
         crawls: (await db.query("SELECT created_at::date AS d, count(*)::int AS n, coalesce(sum(pages_crawled),0)::int AS pages, count(*) FILTER (WHERE status = 'failed')::int AS failed FROM crawl_runs WHERE created_at > now() - interval '30 days' GROUP BY 1")).rows as CrawlDay[],
@@ -49,7 +49,7 @@ export class AdminController {
         budget: await one("SELECT coalesce(sum(cap_units),0)::float AS cap, coalesce(sum(used_units),0)::float AS used FROM budgets WHERE month = date_trunc('month', now())::date") as { cap: number; used: number },
         failedRuns: (await db.query("SELECT id, failure_reason, created_at FROM crawl_runs WHERE status = 'failed' ORDER BY created_at DESC LIMIT 5")).rows as { id: string; failure_reason: string | null; created_at: Date }[],
       };
-    }));
+    }, (await listOrgs(this.pool)).filter((o) => !owners.has(o.org_id))); });   // owner workspaces stay out of platform stats
   }
 
   @Get("dashboard")
@@ -64,9 +64,9 @@ export class AdminController {
     const caps = (await this.pool.query("SELECT value FROM admin_settings WHERE key LIKE 'provider_cap:%'")).rows;
     return {
       cards: {
-        signupsToday: await n(`SELECT count(*) AS n FROM users u WHERE created_at >= date_trunc('day', now()) AND ${NOT_INTERNAL("u")}`),
-        signups7d: await n(`SELECT count(*) AS n FROM users u WHERE created_at >= now() - interval '7 days' AND ${NOT_INTERNAL("u")}`),
-        signups30d: await n(`SELECT count(*) AS n FROM users u WHERE created_at >= now() - interval '30 days' AND ${NOT_INTERNAL("u")}`),
+        signupsToday: await n(`SELECT count(*) AS n FROM users u WHERE created_at >= date_trunc('day', now()) AND ${NOT_STAFF("u")}`),
+        signups7d: await n(`SELECT count(*) AS n FROM users u WHERE created_at >= now() - interval '7 days' AND ${NOT_STAFF("u")}`),
+        signups30d: await n(`SELECT count(*) AS n FROM users u WHERE created_at >= now() - interval '30 days' AND ${NOT_STAFF("u")}`),
         activeLicences: await n("SELECT count(*) AS n FROM licences WHERE status = 'redeemed' AND NOT suspended AND expires_at > now() AND NOT EXISTS (SELECT 1 FROM users ru JOIN internal_accounts ia ON ia.email = lower(ru.email) WHERE ru.id = licences.redeemed_by)"),
         expiring14d: await n("SELECT count(*) AS n FROM licences WHERE status = 'redeemed' AND NOT suspended AND expires_at > now() AND expires_at < now() + interval '14 days' AND NOT EXISTS (SELECT 1 FROM users ru JOIN internal_accounts ia ON ia.email = lower(ru.email) WHERE ru.id = licences.redeemed_by)"),
         requestsPending: await n("SELECT count(*) AS n FROM licence_requests WHERE verified_at IS NOT NULL AND licence_id IS NULL AND decided_at IS NULL"),
@@ -82,13 +82,13 @@ export class AdminController {
         errorRate7d: crawlsWeek ? Math.round((failedWeek / crawlsWeek) * 1000) / 10 : null,   // % of crawls in the last 7 days that failed; null = no crawls
       },
       charts: {
-        signups: series((await this.pool.query(`SELECT created_at::date AS d, count(*)::int AS n FROM users u WHERE created_at > now() - interval '30 days' AND ${NOT_INTERNAL("u")} GROUP BY 1`)).rows),
+        signups: series((await this.pool.query(`SELECT created_at::date AS d, count(*)::int AS n FROM users u WHERE created_at > now() - interval '30 days' AND ${NOT_STAFF("u")} GROUP BY 1`)).rows),
         redemptions: series((await this.pool.query("SELECT redeemed_at::date AS d, count(*)::int AS n FROM licences WHERE redeemed_at > now() - interval '30 days' AND NOT EXISTS (SELECT 1 FROM users ru JOIN internal_accounts ia ON ia.email = lower(ru.email) WHERE ru.id = licences.redeemed_by) GROUP BY 1")).rows),
         crawls: lastDays(DAYS).map((day) => ({ day, n: sumDay((c) => c.n, day, day) })),
         spend: lastDays(DAYS).map((day) => ({ day, byProvider: Object.fromEntries(spendRows.filter((r) => dayKey(r.day) === day).map((r) => [r.provider, r.usd])) })),
       },
       tables: {
-        latestSignups: (await this.pool.query(`SELECT id, email, created_at, "emailVerified" AS verified FROM users u WHERE ${NOT_INTERNAL("u")} ORDER BY created_at DESC LIMIT 10`)).rows,
+        latestSignups: (await this.pool.query(`SELECT id, email, created_at, "emailVerified" AS verified FROM users u WHERE ${NOT_STAFF("u")} ORDER BY created_at DESC LIMIT 10`)).rows,
         failedJobs: orgs.flatMap((o) => o.data.failedRuns.map((r) => ({ workspace: o.name, orgId: o.org_id, runId: r.id, reason: r.failure_reason, at: r.created_at }))).sort((a, b) => +new Date(b.at) - +new Date(a.at)).slice(0, 10),
         topWorkspacesBySpend: orgs.map((o) => ({ orgId: o.org_id, name: o.name, spendUsd: o.data.spendMonth })).filter((o) => o.spendUsd > 0).sort((a, b) => b.spendUsd - a.spendUsd).slice(0, 10),
       },
@@ -183,7 +183,7 @@ export class AdminController {
 
   // ---------------------------------------------------------------- workspaces
   private async workspaceRows() {
-    const orgs = await listOrgs(this.pool);
+    const orgs = await listOrgs(this.pool), owners = await ownerOrgIds(this.pool);
     const lic = new Map((await this.pool.query("SELECT redeemed_org, status, suspended, redeemed_at, expires_at, id FROM licences WHERE status = 'redeemed'")).rows.map((r) => [r.redeemed_org as string, r]));
     const ov = new Map((await this.pool.query("SELECT org_id, limits, suspended FROM workspace_overrides")).rows.map((r) => [r.org_id as string, r]));
     const members = new Map((await this.pool.query("SELECT org_id, count(*)::int AS n FROM admin_member_index GROUP BY 1")).rows.map((r) => [r.org_id as string, r.n as number]));
@@ -194,7 +194,7 @@ export class AdminController {
     }), orgs))).map((r) => [r.org_id, r.data]));
     return Promise.all(orgs.map(async (o) => {
       const l = lic.get(o.org_id), u = usage.get(o.org_id);
-      return { orgId: o.org_id, name: o.name, isDemo: o.is_demo, createdAt: o.created_at, members: members.get(o.org_id) ?? 0, licence: l ? { id: l.id as string, ...licenceState(l), expiresAt: l.expires_at as Date } : { state: "none" as const }, suspended: ov.get(o.org_id)?.suspended === true, limits: (await planOf(this.pool, o.org_id)).limits ?? (await effectiveLimits(this.pool, o.org_id)), limitOverrides: (ov.get(o.org_id)?.limits ?? null) as Record<string, number> | null, usage: u?.usage ?? null, spendMonthUsd: u?.spendMonth ?? 0, lastActivity: u?.lastActivity ?? null };
+      return { orgId: o.org_id, name: o.name, isDemo: o.is_demo, ownerWorkspace: owners.has(o.org_id), createdAt: o.created_at, members: members.get(o.org_id) ?? 0, licence: l ? { id: l.id as string, ...licenceState(l), expiresAt: l.expires_at as Date } : { state: "none" as const }, suspended: ov.get(o.org_id)?.suspended === true, limits: (await planOf(this.pool, o.org_id)).limits ?? (await effectiveLimits(this.pool, o.org_id)), limitOverrides: (ov.get(o.org_id)?.limits ?? null) as Record<string, number> | null, usage: u?.usage ?? null, spendMonthUsd: u?.spendMonth ?? 0, lastActivity: u?.lastActivity ?? null };
     }));
   }
 

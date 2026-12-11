@@ -39,7 +39,8 @@ services:
     image: ghcr.io/ddotsmedia/ddseo-api:${DDSEO_TAG:?set in .env}
     container_name: ddseo-api
     env_file: ${DDSEO_ENV_FILE:-.env}
-    environment: { ADMIN_HOST: admin.ddotsseo.com, STATUS_WEB_URL: "http://web:3000" }
+    # Owner 2026-12-11: only these three sweeps are on (the global DDSEO_SCHEDULERS=off in the server .env keeps every other scheduler off).
+    environment: { ADMIN_HOST: admin.ddotsseo.com, STATUS_WEB_URL: "http://web:3000", DDSEO_SCHED_REMINDERS: "on", DDSEO_SCHED_RETENTION: "on", DDSEO_SCHED_STALE: "on" }
     depends_on: { postgres: { condition: service_healthy }, redis: { condition: service_healthy } }
     ports: ["127.0.0.1:3041:3001"]
     healthcheck: { test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:3001/api/health || exit 1"], interval: 15s, timeout: 5s, retries: 5, start_period: 30s }

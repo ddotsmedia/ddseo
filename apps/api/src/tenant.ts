@@ -5,6 +5,7 @@ import { withTenant } from "@ddseo/db";
 import type pg from "pg";
 import { licenceState } from "@ddseo/shared";
 import type { Auth } from "./auth.js";
+import { isOwnerOrg } from "./admin.service.js";
 
 export const AUTH = Symbol("AUTH");
 export const PG_POOL = Symbol("PG_POOL");
@@ -43,6 +44,7 @@ export class TenantGuard implements CanActivate {
     if (!["GET", "HEAD", "OPTIONS"].includes(req.method) && !String(req.path).endsWith("/licence/request-renewal")) {
       const lic = (await this.pool.query("SELECT status, suspended, redeemed_at, expires_at FROM licences WHERE redeemed_org = coalesce((SELECT agency_org_id FROM agency_link_index WHERE client_org_id = $1), $1) AND status = 'redeemed'", [orgId])).rows[0];
       let s = licenceState(lic).state;
+      if ((s === "expired" || s === "suspended") && process.env.FREE_TIER_LIMITS !== "0" && await isOwnerOrg(this.pool, orgId)) s = "active";   // internal owner workspace: never expires (admin hard suspension below still applies)
       if ((await this.pool.query("SELECT 1 FROM workspace_overrides WHERE org_id = $1 AND suspended", [orgId])).rows[0]) s = "suspended";   // admin hard suspension (works without a licence)
       // No licence = the free plan (limits are enforced in usage.ts); a licence is an upgrade, never a gate.
       if (s === "expired" || s === "suspended") throw new ForbiddenException({ statusCode: 403, message: "Your licence is not active: the workspace is read-only.", code: "licence_inactive" });
