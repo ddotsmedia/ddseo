@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeAll, afterAll } from "vitest";
 import pg from "pg";
+import { randomUUID } from "node:crypto";
 import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -107,21 +108,27 @@ d("thin slice: crawl → finding → action → verified fix (blueprint §13)", 
   });
 
   it("BullMQ: duplicate submits run once; the job completes", async () => {
-    const queue = crawlQueue();
-    const worker = startCrawlWorker({ guard, perHostIntervalMs: 0, pool });
-    const run = await newRun();
-    const j1 = await enqueueCrawl(queue, { orgId, runId: run });
-    const j2 = await enqueueCrawl(queue, { orgId, runId: run });
-    expect(j1.id).toBe(j2.id);
-    // Wait on the stored run status, not on a worker event: events can be missed under load, the database cannot.
-    let status = "";
-    for (let i = 0; i < 540 && status !== "completed" && status !== "failed"; i++) {
-      status = (await q<{ status: string }>("SELECT status FROM crawl_runs WHERE id = $1", [run]))[0]?.status ?? "";
-      if (status !== "completed" && status !== "failed") await new Promise((r) => setTimeout(r, 200));
-    }
-    const done = { status };
-    expect(done.status).toBe("completed");
-    await worker.close(); await queue.obliterate({ force: true }); await queue.close();
+    // Private queue per test (unique name): no leftover jobs, no other worker can take the job. Completion is awaited on the worker event registered BEFORE enqueueing, no fixed sleeps.
+    const name = `ddseo-crawl-test-${randomUUID()}`;
+    const queue = crawlQueue(redisConnection(), name);
+    const worker = startCrawlWorker({ guard, perHostIntervalMs: 0, pool }, redisConnection(), name);
+    try {
+      await worker.waitUntilReady();
+      const run = await newRun();
+      const finished: string[] = [];
+      const settled = new Promise<void>((resolve, reject) => {
+        worker.on("completed", (job) => { finished.push(job.id ?? ""); resolve(); });
+        worker.on("failed", (_job, err) => reject(err));
+      });
+      const j1 = await enqueueCrawl(queue, { orgId, runId: run });
+      const j2 = await enqueueCrawl(queue, { orgId, runId: run });
+      expect(j1.id).toBe(j2.id);
+      await settled;
+      expect((await q<{ status: string }>("SELECT status FROM crawl_runs WHERE id = $1", [run]))[0]?.status).toBe("completed");
+      const counts = await queue.getJobCounts("waiting", "active", "completed", "failed", "delayed");
+      expect(finished).toEqual([j1.id]);
+      expect(counts).toMatchObject({ waiting: 0, active: 0, failed: 0, delayed: 0, completed: 1 });
+    } finally { await worker.close(); await queue.obliterate({ force: true }); await queue.close(); }
   }, 120_000);
 
   it("migration 0007: page signals and security headers round-trip through storage", async () => {

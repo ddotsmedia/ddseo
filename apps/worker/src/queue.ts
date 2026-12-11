@@ -14,8 +14,9 @@ export function redisConnection(url = process.env.REDIS_URL ?? "redis://localhos
   return { host: u.hostname, port: Number(u.port || 6379), password: u.password || undefined, maxRetriesPerRequest: null };
 }
 
-export function crawlQueue(connection = redisConnection()) {
-  return new Queue<CrawlJobData>(CRAWL_QUEUE, {
+/** `name` is overridable so tests can use a private queue (no leftover jobs or foreign workers on the shared name). */
+export function crawlQueue(connection = redisConnection(), name = CRAWL_QUEUE) {
+  return new Queue<CrawlJobData>(name, {
     connection,
     defaultJobOptions: { attempts: 3, backoff: { type: "exponential", delay: 30_000 }, removeOnComplete: 1000, removeOnFail: 5000 },
   });
@@ -26,8 +27,8 @@ export async function enqueueCrawl(q: Queue<CrawlJobData>, data: CrawlJobData) {
   return q.add("crawl", data, { jobId: `crawl-${data.runId}` });
 }
 
-export function startCrawlWorker(opts: RunOptions = {}, connection = redisConnection()) {
-  return new Worker<CrawlJobData>(CRAWL_QUEUE, async (job) => runCrawlJob(job.data.orgId, job.data.runId, opts), {
+export function startCrawlWorker(opts: RunOptions = {}, connection = redisConnection(), name = CRAWL_QUEUE) {
+  return new Worker<CrawlJobData>(name, async (job) => runCrawlJob(job.data.orgId, job.data.runId, opts), {
     connection,
     concurrency: Number(process.env.CRAWL_JOBS_CONCURRENCY ?? 1),
     lockDuration: 120_000,

@@ -216,7 +216,8 @@ d("api: post-launch P2 (monitor, hooks, API keys, board, tools, referral, push)"
     expect(await scanEvents(pool)).toBeGreaterThanOrEqual(3);
     const got = (await withTenant(orgA, async (db) => (await db.query("SELECT event FROM integration_deliveries WHERE endpoint_id = $1 ORDER BY event", [hook])).rows, pool)).map((r) => r.event);
     expect(got).toEqual(["crawl.completed", "finding.created", "rank.changed"]);
-    expect(await scanEvents(pool)).toBe(0);                                              // cursor moved: nothing is sent twice
+    await scanEvents(pool);                                                              // global scan: other suites' endpoints may legitimately have events, so assert only on THIS hook
+    expect((await withTenant(orgA, async (db) => (await db.query("SELECT count(*)::int AS n FROM integration_deliveries WHERE endpoint_id = $1", [hook])).rows[0], pool)).n).toBe(3);   // cursor moved: nothing is sent twice
   });
 
   // ------------------------------------------------------------------ API keys + public API
