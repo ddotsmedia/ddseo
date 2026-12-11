@@ -24,13 +24,24 @@ export function evaluate(bytes, targets = TARGET_MB, factor = FAIL_FACTOR) {
 
 export const line = (r) => r.mb === null ? `image-gate: ${r.svc} ${r.note} (FAIL)` : `image-gate: ${r.svc} ${r.mb} MB, target ${r.target}, fails above ${r.limit}: ${r.verdict.toUpperCase()}`;
 
+/** `docker image inspect --format {{.Size}}` is the uncompressed size on the classic image store but the COMPRESSED size on the containerd store (GitHub runners), and `docker history` sizes can be 0 for buildx images. So the flattened filesystem is also counted (docker create + export, never started) and the larger figure is used. */
+export function measure(ref) {
+  const inspect = Number(execFileSync("docker", ["image", "inspect", "--format", "{{.Size}}", ref], { encoding: "utf8" }).trim());
+  const id = execFileSync("docker", ["create", ref], { encoding: "utf8" }).trim();
+  let flat = 0;
+  try { flat = Number(execFileSync("sh", ["-c", `docker export ${id} | wc -c`], { encoding: "utf8" }).trim()); }
+  finally { execFileSync("docker", ["rm", id], { stdio: "ignore" }); }
+  console.log(`image-gate: ${ref} inspect=${inspect} flattened=${flat}`);
+  return Math.max(inspect, flat);
+}
+
 function main(argv) {
   const dry = argv.includes("--bytes");
   const bytes = {};
   for (const a of argv.filter((x) => x.includes("="))) {
     const [svc, val] = [a.slice(0, a.indexOf("=")), a.slice(a.indexOf("=") + 1)];
     if (!(svc in TARGET_MB)) { console.error(`image-gate: unknown service ${svc}`); process.exit(2); }
-    bytes[svc] = dry ? Number(val) : Number(execFileSync("docker", ["image", "inspect", "--format", "{{.Size}}", val], { encoding: "utf8" }).trim());
+    bytes[svc] = dry ? Number(val) : measure(val);
   }
   const { rows, pass } = evaluate(bytes);
   for (const r of rows) {
