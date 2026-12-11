@@ -102,10 +102,10 @@ export class EasyController {
   @HttpCode(200)
   async recheck(@Tenant() t: TenantCtx, @Param("id", ParseUUIDPipe) id: string, @Body() body: { url?: string }) {
     const f = await this.tx(t, async (db) => {
-      const r = (await db.query("SELECT id, project_id, rule_id, state FROM findings WHERE id = $1", [id])).rows[0];
+      const r = (await db.query("SELECT id, project_id, rule_id, state, affected_count FROM findings WHERE id = $1", [id])).rows[0];
       if (!r) throw new NotFoundException();
       const urls = (await db.query<{ url: string }>("SELECT url FROM finding_urls WHERE finding_id = $1 ORDER BY url", [id])).rows.map((x) => x.url);
-      return { ...r, urls } as { id: string; project_id: string; rule_id: string; state: string; urls: string[] };
+      return { ...r, urls } as { id: string; project_id: string; rule_id: string; state: string; affected_count: number; urls: string[] };
     });
     if (f.state === "resolved" || f.state === "dismissed") return { outcome: "already_closed", state: f.state };
     if (!PAGE_LOCAL_RULES.has(f.rule_id)) {
@@ -134,7 +134,7 @@ export class EasyController {
           resolved = true;
           await db.query("UPDATE findings SET state = 'resolved', resolved_at = now() WHERE id = $1", [id]);
           for (const a of (await db.query("SELECT id FROM actions WHERE finding_id = $1 AND technical_status IN ('in_progress','awaiting_verification')", [id])).rows) {
-            await db.query("INSERT INTO validations (org_id, action_id, passed, evidence) VALUES ($1,$2,true,$3)", [t.orgId, a.id, JSON.stringify({ rule_id: f.rule_id, rechecked_urls: fixed, method: "page_recheck" })]);
+            await db.query("INSERT INTO validations (org_id, action_id, passed, evidence) VALUES ($1,$2,true,$3)", [t.orgId, a.id, JSON.stringify({ rule_id: f.rule_id, rechecked_urls: fixed, method: "page_recheck", before: f.affected_count, after: remaining })]);
             await db.query("UPDATE actions SET technical_status = 'verified' WHERE id = $1", [a.id]);
           }
         }

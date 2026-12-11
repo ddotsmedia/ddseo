@@ -108,7 +108,10 @@ export class WorkController {
       const f = (await db.query("SELECT * FROM findings WHERE id = $1", [id])).rows[0];
       if (!f) throw new NotFoundException();
       const urls = (await db.query("SELECT url, detail FROM finding_urls WHERE finding_id = $1 ORDER BY url LIMIT 500", [id])).rows;
-      return { ...f, urls };
+      // Latest passed validation of this finding's actions: observed affected counts before and after the fix (null when not recorded, never 0).
+      const v = (await db.query<{ checked_at: string; evidence: { before?: number; after?: number } }>("SELECT v.checked_at, v.evidence FROM validations v JOIN actions a ON a.id = v.action_id WHERE a.finding_id = $1 AND v.passed ORDER BY v.checked_at DESC LIMIT 1", [id])).rows[0];
+      const verification = v ? { checkedAt: v.checked_at, before: typeof v.evidence?.before === "number" ? v.evidence.before : null, after: typeof v.evidence?.after === "number" ? v.evidence.after : null } : null;
+      return { ...f, urls, verification };
     });
   }
 
