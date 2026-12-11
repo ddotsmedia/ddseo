@@ -69,6 +69,7 @@ import { ReferralController } from "./referral.controller.js";
 import { P2_DEPS, type P2Deps } from "./p2deps.js";
 import { AI_QUEUE, BullAiQueue, type AiQueue } from "./queue.js";
 import { BullRankQueue, RANK_QUEUE, type RankQueue } from "./queue.js";
+import { IMPORT_MAX_BYTES } from "./keyword-import.js";
 
 @Module({})
 class AppModule {
@@ -87,6 +88,7 @@ export async function createApp(pool: pg.Pool, opts: { queue?: CrawlQueue; googl
   const app = await NestFactory.create<NestExpressApplication>(AppModule.forPool(pool, auth, opts.queue ?? new BullCrawlQueue(), opts.google ?? defaultGoogleDeps(), opts.collectQueue ?? new BullCollectQueue(), opts.rankQueue ?? new BullRankQueue(), opts.aiQueue ?? new BullAiQueue(), opts.publicDeps ?? {}, opts.summaryLlm ?? anthropicLlm(), opts.aiVolume === undefined ? aiVolumeFromEnv() : opts.aiVolume, opts.backlinks === undefined ? backlinksFromEnv() : opts.backlinks, opts.profile ?? {}, opts.mentions === undefined ? mentionsFromEnv() : opts.mentions, opts.resolver ?? systemResolver, opts.taskQueue ?? new BullTaskQueue(), opts.wp ?? {}, opts.reviews === undefined ? reviewsFromEnv() : opts.reviews, opts.queueAdmin ?? new BullQueueAdmin(), opts.p2 ?? {}, opts.keywordIntel ?? keywordIntelFromEnv()), { bodyParser: false, logger: ["error", "warn"] });
   app.use("/api/auth", toNodeHandler(auth));
   app.use("/api/projects/:projectId/logs", express.text({ type: "text/*", limit: "8mb" }));   // access logs are plain text
+  app.use("/api/projects/:projectId/keywords/import", express.text({ type: "text/csv", limit: IMPORT_MAX_BYTES }));   // CSV keyword import, 2 MB
   app.use(express.json({ limit: "256kb" }));
   return app;
 }

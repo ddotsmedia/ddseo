@@ -1,8 +1,9 @@
-import { BadRequestException, Body, ConflictException, Controller, Get, HttpCode, Inject, NotFoundException, Param, ParseUUIDPipe, Post, ServiceUnavailableException, UseGuards } from "@nestjs/common";
+import { BadRequestException, Body, ConflictException, Controller, Delete, Get, HttpCode, Inject, NotFoundException, Param, ParseUUIDPipe, Post, Query, ServiceUnavailableException, UnsupportedMediaTypeException, UseGuards } from "@nestjs/common";
 import { withTenant } from "@ddseo/db";
 import type pg from "pg";
 import { engineEnabled } from "@ddseo/shared";
 import { RANK_QUEUE, type RankQueue } from "./queue.js";
+import { KeywordCsvError, parseKeywordCsv } from "./keyword-import.js";
 import { assertWithinLimit, consumeRate } from "./usage.js";
 import { AuthGuard, PG_POOL, Roles, Tenant, TenantGuard, type TenantCtx } from "./tenant.js";
 
@@ -76,5 +77,43 @@ export class KeywordsController {
     await consumeRate(this.pool, t.orgId, "keywordLookupsPerDay", n);
     try { await this.ranks.enqueue({ orgId: t.orgId, projectId, ...(setId ? { setId } : {}), ...(engine ? { engine } : {}) }); } catch { throw new ServiceUnavailableException("could not enqueue rank check"); }
     return { status: "queued", keywords: n };
+  }
+
+  /** CSV import (keyword,volume,difficulty,cpc). Raw text/csv body up to 2 MB (app.ts). Accepted rows are stored in one transaction; empty metrics stay NULL. */
+  @Post("projects/:projectId/keywords/import")
+  @Roles(...WRITE)
+  async importCsv(@Tenant() t: TenantCtx, @Param("projectId", ParseUUIDPipe) projectId: string, @Body() body: unknown, @Query("filename") filename?: string) {
+    if (typeof body !== "string") throw new UnsupportedMediaTypeException("upload a CSV file (Content-Type text/csv)");
+    let parsed;
+    try { parsed = parseKeywordCsv(body); } catch (e) { if (e instanceof KeywordCsvError) throw new BadRequestException(e.message); throw e; }
+    const r = parsed.rows;
+    if (r.length) await assertWithinLimit(this.pool, t.orgId, "trackedKeywords", r.length);
+    const name = typeof filename === "string" ? filename.replace(/[\u0000-\u001f]/g, "").slice(0, 200) || null : null;
+    return withTenant(t.orgId, async (db) => {
+      const p = (await db.query("SELECT is_demo FROM projects WHERE id = $1", [projectId])).rows[0];
+      if (!p) throw new NotFoundException("project not found");
+      const imp = (await db.query("INSERT INTO keyword_imports (org_id, project_id, filename, row_count, status, is_demo) VALUES ($1,$2,$3,$4,'queued',$5) RETURNING id", [t.orgId, projectId, name, parsed.dataRows, p.is_demo])).rows[0];
+      if (r.length) await db.query(
+        "INSERT INTO keyword_import_rows (org_id, import_id, keyword, volume, difficulty, cpc, status) SELECT $1, $2, * FROM unnest($3::text[], $4::int[], $5::int[], $6::numeric[], $7::text[])",
+        [t.orgId, imp.id, r.map((x) => x.keyword), r.map((x) => x.volume), r.map((x) => x.difficulty), r.map((x) => x.cpc), r.map((x) => x.status)]);
+      await db.query("UPDATE keyword_imports SET status = 'ok' WHERE id = $1", [imp.id]);
+      return { id: imp.id, filename: name, rowCount: parsed.dataRows, imported: r.length, skipped: parsed.skipped.length, is_demo: p.is_demo, skippedRows: parsed.skipped.slice(0, 100) };
+    }, this.pool);
+  }
+
+  @Get("projects/:projectId/keywords/imports")
+  listImports(@Tenant() t: TenantCtx, @Param("projectId", ParseUUIDPipe) projectId: string) {
+    return withTenant(t.orgId, async (db) => {
+      if (!(await db.query("SELECT 1 FROM projects WHERE id = $1", [projectId])).rows[0]) throw new NotFoundException("project not found");
+      return (await db.query(
+      "SELECT i.id, i.filename, i.row_count, i.status, i.created_at, i.is_demo, (SELECT count(*)::int FROM keyword_import_rows r WHERE r.import_id = i.id) AS imported FROM keyword_imports i WHERE i.project_id = $1 ORDER BY i.created_at DESC LIMIT 50", [projectId])).rows;
+    }, this.pool);
+  }
+
+  @Delete("projects/:projectId/keywords/imports/:importId") @HttpCode(200) @Roles(...WRITE)
+  async deleteImport(@Tenant() t: TenantCtx, @Param("projectId", ParseUUIDPipe) projectId: string, @Param("importId", ParseUUIDPipe) importId: string) {
+    const n = await withTenant(t.orgId, async (db) => (await db.query("DELETE FROM keyword_imports WHERE id = $1 AND project_id = $2", [importId, projectId])).rowCount, this.pool);
+    if (!n) throw new NotFoundException("import not found");
+    return { ok: true };
   }
 }

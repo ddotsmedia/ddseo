@@ -1,9 +1,10 @@
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import { MT } from "@/components/metric-tip";
-import { apiGet, resolveCtx } from "@/lib/api";
+import { apiGet, getOrgs, resolveCtx } from "@/lib/api";
 import { EmptyNext } from "@/components/empty-next";
 import { appPath } from "@/lib/paths";
 import { AddKeywords, CheckRanks } from "./keyword-forms";
+import { KeywordImport, type ImportRow } from "./keyword-import";
 import { PageSub } from "@/components/page-sub";
 
 type Row = { set_name: string; text: string; lang: string; status: string | null; rank: number | null; url: string | null; observed_at: string | null; last_ok_at?: string | null; last_ok_rank?: number | null };
@@ -31,7 +32,8 @@ export default async function Keywords({ params }: { params: Promise<{ locale: s
   const en = await getTranslations("emptyNext");
   const { org, project } = await resolveCtx();
   if (!org || !project) return <p className="text-[var(--muted)]">{ct("empty")}</p>;
-  const [kw, ins] = await Promise.all([apiGet<Row[]>(`/api/projects/${project}/keyword-sets`, org), apiGet<Insights>(`/api/projects/${project}/search-insights`, org)]);
+  const [kw, ins, imp, orgs] = await Promise.all([apiGet<Row[]>(`/api/projects/${project}/keyword-sets`, org), apiGet<Insights>(`/api/projects/${project}/search-insights`, org), apiGet<ImportRow[]>(`/api/projects/${project}/keywords/imports`, org), getOrgs()]);
+  const canWrite = orgs.ok && ["owner", "admin", "analyst"].includes(orgs.data.find((o) => o.id === org)?.role ?? "");
   if (!kw.ok) return <p role="alert" className="text-red-600">{ct("apiUnavailable")}</p>;
   const i = ins.ok ? ins.data : null;
   const rankCell = (r: Row) => r.status === null ? t("notChecked") : r.status !== "ok" ? `${t("unavailable")}${r.last_ok_at ? ` · ${r.last_ok_rank === null || r.last_ok_rank === undefined ? "—" : `#${r.last_ok_rank}`} (${r.last_ok_at.slice(0, 10)})` : ""}` : r.rank === null ? t("outsideTop") : `#${r.rank}`;
@@ -54,6 +56,7 @@ export default async function Keywords({ params }: { params: Promise<{ locale: s
           </table>
         </div>
       )}
+      <KeywordImport org={org} project={project} canWrite={canWrite} imports={imp.ok ? imp.data : []} />
       <AddKeywords org={org} project={project} />
 
       <div id="aeo" className="card">
