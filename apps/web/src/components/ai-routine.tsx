@@ -7,6 +7,7 @@ export type RoutineItem = { key: string; period: "weekly" | "monthly" | "quarter
 export type Check = { id: string; kind: string; checkedOn: string; status: string; note: string };
 export type Crawl = { search: { verdict: string; blocked: string[]; checked: number; of: number }; training: { verdict: string; blocked: string[]; checked: number; of: number }; checkedAt: string | null };
 export type Clarity = { hasFacts: boolean; answersChecked: number; models: { surface: string; model: string | null; observedAt: string; nameCorrect: string; categoryMatch: string; sources: string[]; factFlags: { claim: string; reason: string; expected: string }[]; evidence: string | null }[] };
+export type Concepts = { hasFacts: boolean; answersChecked: number; concepts: { concept: string; status: string; brandModels: string[]; competitorsLinked: string[]; evidence: { surface: string; model: string | null; observedAt: string; sentence: string }[] }[]; corrections: { id: string; kind: string; en: string; ar: string; evidence: string[] }[] };
 export interface RoutineData { items: RoutineItem[]; checks: Check[] }
 
 const SURFACE: Record<string, string> = { chatgpt: "ChatGPT", gemini: "Gemini", claude: "Claude", perplexity: "Perplexity", google_ai_mode: "Google AI Mode" };
@@ -15,7 +16,7 @@ const STATUS = { none: ["None found", "لا يوجد"], action_needed: ["Action 
 const PERIOD = { weekly: ["Weekly", "أسبوعيًا"], monthly: ["Monthly", "شهريًا"], quarterly: ["Quarterly", "ربع سنويًا"] } as const;
 
 /** AI search routine: checklist (auto-ticked from observed data, manual ticks labelled), crawler access split, brand clarity per model, owner-dated Search Console checks. */
-export function AiRoutine({ org, project, locale, routine, crawl, clarity, canWrite }: { org: string; project: string; locale: string; routine: RoutineData; crawl: Crawl; clarity: Clarity; canWrite: boolean }) {
+export function AiRoutine({ org, project, locale, routine, crawl, clarity, concepts, canWrite }: { org: string; project: string; locale: string; routine: RoutineData; crawl: Crawl; clarity: Clarity; concepts: Concepts | null; canWrite: boolean }) {
   const x = bi(locale);
   const [items, setItems] = useState(routine.items);
   const [checks, setChecks] = useState(routine.checks);
@@ -84,6 +85,25 @@ export function AiRoutine({ org, project, locale, routine, crawl, clarity, canWr
             {m.evidence && <blockquote className="text-xs text-[var(--muted)]">“{m.evidence}”</blockquote>}
           </div>
         ))}
+      </section>
+
+      <section id="concepts" className={cardCls} data-testid="concepts">
+        <h2 className="font-semibold">{x("Concept gaps and corrections", "فجوات المفاهيم والتصحيحات")}</h2>
+        <p className="text-xs text-[var(--muted)]">{x("Generated from the latest stored answers (last 30 days). Concepts are your services from the brand facts sheet. No score; read the evidence before you act.", "مُولَّد من آخر الإجابات المحفوظة (آخر 30 يومًا). المفاهيم هي خدماتك من ورقة حقائق العلامة. بلا درجة؛ اقرأ الدليل قبل أن تتصرف.")}</p>
+        {!concepts?.hasFacts && <p className="text-sm">{x("Add your brand facts first (services are the concepts checked).", "أضف حقائق علامتك أولًا (الخدمات هي المفاهيم التي تُفحص).")}</p>}
+        {concepts?.hasFacts && concepts.concepts.map((c) => (
+          <div key={c.concept} className="grid gap-1 border-t border-[var(--border)] pt-2 text-sm" data-testid="concept-row">
+            <strong>{c.concept}</strong>
+            <span>{c.status === "linked" ? x("Linked to your brand by", "مرتبط بعلامتك في") + " " + c.brandModels.join(", ") : c.status === "gap" ? x("Not linked to you; linked to", "غير مرتبط بك؛ مرتبط بـ") + " " + c.competitorsLinked.join(", ") : c.status === "not_seen" ? x("Not seen in answers", "غير ظاهر في الإجابات") : x("No data", "لا توجد بيانات")}</span>
+            {c.evidence[0] && <blockquote className="text-xs text-[var(--muted)]">“{c.evidence[0].sentence}”</blockquote>}
+          </div>
+        ))}
+        {concepts?.hasFacts && concepts.corrections.length > 0 && <>
+          <h3 className="text-sm font-medium">{x("Correction checklist", "قائمة التصحيح")}</h3>
+          <ul className="grid list-disc gap-1 ps-5 text-sm" data-testid="corrections">
+            {concepts.corrections.map((a) => <li key={a.id}>{x(a.en, a.ar)}<span className="block text-xs text-[var(--muted)]">{a.evidence[0]}</span></li>)}
+          </ul>
+        </>}
       </section>
 
       <section id="search-console" className={cardCls} data-testid="search-console">
