@@ -1,0 +1,4 @@
+{"status_code":20000,"tasks":[{"id":"fx-comp-1","status_code":20000,"cost":0.0111,"result":[{"items":[
+ {"domain":"rival-one.test","avg_position":14.2,"intersections":310,"metrics":{"organic":{"etv":5400.6}}},
+ {"domain":"rival-two.test","avg_position":22.9,"intersections":120,"metrics":{"organic":{}}}
+]}]}]}

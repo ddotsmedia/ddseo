@@ -6,7 +6,7 @@ type Fetch = typeof fetch;
 export interface DfsAuth { login: string; password: string }
 const hdr = (a: DfsAuth) => ({ authorization: `Basic ${Buffer.from(`${a.login}:${a.password}`).toString("base64")}`, "content-type": "application/json" });
 
-async function call<T>(f: Fetch, a: DfsAuth, path: string, body: unknown, parse: (result: any) => T | null, endpoint: string, infoClass: ProviderResult<T>["infoClass"], methodology: string | null): Promise<ProviderResult<T>> {
+export async function call<T>(f: Fetch, a: DfsAuth, path: string, body: unknown, parse: (result: any) => T | null, endpoint: string, infoClass: ProviderResult<T>["infoClass"], methodology: string | null): Promise<ProviderResult<T>> {
   const mk = (data: T | null, status: ProviderResult<T>["status"], cost = 0, ref: string | null = null): ProviderResult<T> =>
     ({ data, status, infoClass, source: "dataforseo", endpoint, method: "provider_labs", methodology, observedAt: new Date(), costUnits: 1, costUsd: cost, chargeRef: ref });
   try {

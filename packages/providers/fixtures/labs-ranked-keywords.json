@@ -1,0 +1,6 @@
+{"status_code":20000,"tasks":[{"id":"fx-ranked-1","status_code":20000,"cost":0.0112,"result":[{"items":[
+ {"keyword_data":{"keyword":"seo dubai","keyword_info":{"search_volume":2400,"cpc":4.1},"keyword_properties":{"keyword_difficulty":38},"search_intent_info":{"main_intent":"commercial"}},"ranked_serp_element":{"serp_item":{"rank_absolute":4,"url":"https://a.test/seo-dubai"}}},
+ {"keyword_data":{"keyword":"seo agency dubai","keyword_info":{"search_volume":1900,"cpc":6.2},"keyword_properties":{"keyword_difficulty":45},"search_intent_info":{"main_intent":"transactional"}},"ranked_serp_element":{"serp_item":{"rank_absolute":12,"url":"https://a.test/agency"}}},
+ {"keyword_data":{"keyword":"seo pricing","keyword_info":{"search_volume":null},"keyword_properties":{"keyword_difficulty":null},"search_intent_info":{}},"ranked_serp_element":{"serp_item":{"rank_absolute":2,"url":"https://a.test/pricing"}}},
+ {"keyword_data":{"keyword":"تحسين محركات البحث","keyword_info":{"search_volume":5400,"cpc":1.9},"keyword_properties":{"keyword_difficulty":52},"search_intent_info":{"main_intent":"informational"}},"ranked_serp_element":{"serp_item":{"rank_absolute":7,"url":"https://a.test/ar"}}}
+]}]}]}

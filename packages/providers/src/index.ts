@@ -44,3 +44,4 @@ export * from "./dataforseo-mentions.js";
 export * from "./merchant.js";
 export * from "./wordpress.js";
 export * from "./local.js";
+export * from "./dataforseo-keyword-intel.js";
