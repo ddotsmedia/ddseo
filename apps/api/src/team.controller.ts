@@ -53,11 +53,11 @@ export class TeamController {
     });
     await this.pool.query("DELETE FROM team_invite_index WHERE org_id = $1 AND lower(email) = $2", [t.orgId, email]);
     await this.pool.query("INSERT INTO team_invite_index (token_hash, org_id, invite_id, email, role, expires_at) VALUES ($1,$2,$3,$4,$5,$6)", [sha(token), t.orgId, inv.id, email, role, expires]);
-    const link = `${web()}/${lang}/accept-invite?token=${token}`;
+    const link = `${web()}${lang === "ar" ? "/ar" : ""}/accept-invite?token=${token}`;
     const mail = inviteEmailText({ workspace, inviter, role, link, days: INVITE_DAYS, lang });
     const delivered = await sendMail(this.pool, { to: email, kind: "team_invite", subject: mail.subject, body: mail.body, dedupeKey: `invite:${inv.id}` }, this.deps.send);
     // The inviter always gets the link back so it can be shared by hand when email is not configured.
-    return { id: inv.id, email, role, expiresAt: expires.toISOString(), acceptPath: `/${lang}/accept-invite?token=${token}`, emailStatus: delivered };
+    return { id: inv.id, email, role, expiresAt: expires.toISOString(), acceptPath: `${lang === "ar" ? "/ar" : ""}/accept-invite?token=${token}`, emailStatus: delivered };
   }
 
   @Delete("invites/:id")

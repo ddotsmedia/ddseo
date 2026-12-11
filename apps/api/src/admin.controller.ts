@@ -167,7 +167,7 @@ export class AdminController {
   async forceReset(@Adm() a: AdminCtx, @Param("id", ParseUUIDPipe) id: string) {
     const u = await this.userRow(id);
     await this.pool.query(`DELETE FROM session WHERE "userId" = $1`, [id]);
-    await this.auth.api.requestPasswordReset({ body: { email: u.email, redirectTo: `${process.env.WEB_URL ?? "http://localhost:3010"}/en/reset-password` } });
+    await this.auth.api.requestPasswordReset({ body: { email: u.email, redirectTo: `${process.env.WEB_URL ?? "http://localhost:3010"}/reset-password` } });
     await audit(this.pool, a, "user.force_reset", u.email);
     return { id, resetEmailQueued: true };
   }
@@ -176,7 +176,7 @@ export class AdminController {
   async resend(@Adm() a: AdminCtx, @Param("id", ParseUUIDPipe) id: string) {
     const u = await this.userRow(id);
     if (u.verified) throw new ConflictException("This email address is already verified.");
-    await this.auth.api.sendVerificationEmail({ body: { email: u.email, callbackURL: `${process.env.WEB_URL ?? "http://localhost:3010"}/en` } });
+    await this.auth.api.sendVerificationEmail({ body: { email: u.email, callbackURL: `${process.env.WEB_URL ?? "http://localhost:3010"}/dashboard` } });
     await audit(this.pool, a, "user.resend_verification", u.email);
     return { id, sent: true };
   }
@@ -485,7 +485,7 @@ export class AdminController {
 
   @Get("emails/templates")
   emailTemplates() {
-    const s = { name: "Example Co", date: "2027-01-15", key: "DDSEO-XXXX-XXXX-XXXX", link: "https://ddotsseo.com/en/..." };
+    const s = { name: "Example Co", date: "2027-01-15", key: "DDSEO-XXXX-XXXX-XXXX", link: "https://ddotsseo.com/..." };
     return [
       { kind: "verify", subject: "Confirm your email for your free DDSEO licence", body: `Confirm your email to receive your free DDSEO licence key (valid 48 hours):\n\n${s.link}` },
       { kind: "licence", subject: "Your free DDSEO licence key", body: `Your licence key: ${s.key}\n\nSign in, open Settings, then Plan, and enter it. It gives you ${LICENCE_DAYS} days.` },

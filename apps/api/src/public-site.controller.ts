@@ -153,7 +153,7 @@ export class PublicSiteController implements OnModuleInit {
     // Same answer whether or not the address is already subscribed (no way to probe who subscribed).
     const row = (await this.pool.query("INSERT INTO newsletter_subscribers (email, email_norm, locale, token_hash) VALUES ($1,$2,$3,$4) ON CONFLICT (email_norm) DO UPDATE SET token_hash = EXCLUDED.token_hash WHERE newsletter_subscribers.confirmed_at IS NULL OR newsletter_subscribers.unsubscribed_at IS NOT NULL RETURNING id", [e.email, e.norm, locale, sha(token)])).rows[0];
     if (row) {
-      const link = `${webBase()}/${locale}/newsletter/confirm?token=${token}`;
+      const link = `${webBase()}${locale === "ar" ? "/ar" : ""}/newsletter/confirm?token=${token}`;
       const delivered = await sendMail(this.pool, { to: e.email, kind: "newsletter", subject: locale === "ar" ? "أكّد اشتراكك في نشرة DDSEO" : "Confirm your DDSEO newsletter subscription", body: locale === "ar" ? `أكّد اشتراكك بالضغط على الرابط:\n\n${link}\n\nإن لم تطلب ذلك تجاهل الرسالة.` : `Confirm your subscription:\n\n${link}\n\nIf you did not ask for this, ignore this email.`, dedupeKey: `newsletter:${sha(token)}` }, this.deps.send);
       return { status: "confirmation_sent", ...(delivered === "no_provider" && process.env.NODE_ENV !== "production" ? { devConfirmUrl: link } : {}) };
     }
@@ -186,7 +186,7 @@ export class PublicSiteController implements OnModuleInit {
     if (last && Date.now() - new Date(last.checked_at).getTime() < 4 * MIN) return;
     const t0 = Date.now();
     const db = await this.pool.query("SELECT 1").then(() => true, () => false);
-    const web = this.deps.webCheck ? await this.deps.webCheck().catch(() => false) : await fetch(`${process.env.STATUS_WEB_URL ?? webBase()}/en/welcome`, { signal: AbortSignal.timeout(4000) }).then((r) => r.ok, () => false);
+    const web = this.deps.webCheck ? await this.deps.webCheck().catch(() => false) : await fetch(`${process.env.STATUS_WEB_URL ?? webBase()}/`, { signal: AbortSignal.timeout(4000) }).then((r) => r.ok, () => false);
     await this.pool.query("INSERT INTO status_checks (api_ok, db_ok, web_ok, ms) VALUES (true,$1,$2,$3)", [db, web, Date.now() - t0]);
     await this.pool.query("DELETE FROM status_checks WHERE checked_at < now() - interval '90 days'");
   }

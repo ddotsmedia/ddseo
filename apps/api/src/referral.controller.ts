@@ -39,7 +39,7 @@ export class ReferralController {
     }), this.pool);
     const referredBy = (await this.pool.query<{ status: string }>("SELECT 1 FROM referral_claim_index WHERE referred_org_id = $1", [t.orgId])).rows.length > 0;
     const rewarded = d.claims.filter((c) => c.status === "rewarded").length;
-    return { code, link: code ? `${web()}/en/sign-up?ref=${code}` : null, days: REFERRAL_DAYS, max: REFERRAL_MAX_REWARDS, rewarded, creditDays: d.credit, claims: d.claims.map((c) => ({ id: c.id, status: c.status, rewardDays: c.reward_days, claimedAt: c.claimed_at, rewardedAt: c.rewarded_at })), referredBy, canManage: manage };
+    return { code, link: code ? `${web()}/sign-up?ref=${code}` : null, days: REFERRAL_DAYS, max: REFERRAL_MAX_REWARDS, rewarded, creditDays: d.credit, claims: d.claims.map((c) => ({ id: c.id, status: c.status, rewardDays: c.reward_days, claimedAt: c.claimed_at, rewardedAt: c.rewarded_at })), referredBy, canManage: manage };
   }
 
   /** This workspace says "I was invited by <code>". Only the owner, only once, before the first reward is paid. */

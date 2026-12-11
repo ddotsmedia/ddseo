@@ -159,7 +159,7 @@ export function outreachLink(base: string, site: string, locale: Lang, campaign:
   const host = prefillSite(site);
   if (!host) return null;
   const c = campaign.toLowerCase().replace(/[^a-z0-9_-]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40) || "outreach";
-  const u = new URL(`${base.replace(/\/$/, "")}/${locale}/free-ai-check`);
+  const u = new URL(`${base.replace(/\/$/, "")}${locale === "ar" ? "/ar" : ""}/free-ai-check`);
   u.searchParams.set("site", host); u.searchParams.set("utm_source", "outreach"); u.searchParams.set("utm_medium", "link"); u.searchParams.set("utm_campaign", c);
   return u.toString();
 }

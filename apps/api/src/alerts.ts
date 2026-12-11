@@ -48,7 +48,7 @@ export async function sendInstantAlerts(pool: pg.Pool, o: { now?: Date; send?: S
       return Promise.all(ps.map(async (p) => ({ ...p, ch: await projectChanges(db, p.id, now, 3) })));
     }, pool);
     for (const m of members) for (const p of projects) {
-      const link = `${base}/${m.locale}`;
+      const link = `${base}${m.locale === "ar" ? "/ar" : ""}/dashboard`;
       const msgs: { key: string; kind: "critical" | "rank_drop" | "ai_drop"; detail: string }[] = [];
       if (m.ic) for (const c of p.ch.critical) msgs.push({ key: `crit:${m.user_id}:${c.id}`, kind: "critical", detail: m.locale === "ar" ? `${c.title}${c.pages ? ` (${c.pages} صفحة)` : ""}` : `${c.title}${c.pages ? ` (${c.pages} pages)` : ""}` });
       if (m.idr && p.ch.drops.length) msgs.push({ key: `drop:${m.user_id}:${p.id}:${(p.ch.latestRankAt ?? now.toISOString()).slice(0, 10)}`, kind: "rank_drop", detail: p.ch.drops.slice(0, 5).map((d) => `${d.keyword}: ${d.from} -> ${d.to ?? (m.locale === "ar" ? "خارج النتائج" : "out of the checked results")}`).join("; ") });
@@ -56,7 +56,7 @@ export async function sendInstantAlerts(pool: pg.Pool, o: { now?: Date; send?: S
       for (const x of msgs) {
         const txt = instantAlertText({ kind: x.kind, project: p.name, detail: x.detail, link, lang: m.locale });
         if ((await sendMail(pool, { to: m.email, kind: "instant_alert", subject: txt.subject, body: txt.body, dedupeKey: x.key }, o.send)) !== "duplicate") sent++;
-        await pushToUsers(pool, [m.user_id], { title: txt.subject, body: x.detail, url: `/${m.locale}` }, x.key, o.push).catch(() => 0);   // PWA push (plan 2T): no-op without a subscription; no_provider without VAPID keys
+        await pushToUsers(pool, [m.user_id], { title: txt.subject, body: x.detail, url: `${m.locale === "ar" ? "/ar" : ""}/dashboard` }, x.key, o.push).catch(() => 0);   // PWA push (plan 2T): no-op without a subscription; no_provider without VAPID keys
         if (m.wa_on && m.wa) await sendWhatsapp(pool, { to: m.wa, text: txt.whatsapp, dedupeKey: `wa:${x.key}` }, o.sendWa);
       }
     }

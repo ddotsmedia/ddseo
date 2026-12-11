@@ -116,7 +116,7 @@ export const toCsv = (cols: string[], rows: Record<string, unknown>[]) => [cols.
 export const PROVIDERS = [
   { id: "dataforseo", env: ["DFS_LOGIN", "DFS_PASSWORD"], label: "DataForSEO" },
   { id: "google", env: ["GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET"], label: "Google (Search Console, GA4, Business Profile)" },
-  { id: "pagespeed", env: ["PSI_API_KEY"], label: "PageSpeed Insights" },
+  { id: "pagespeed", env: ["PAGESPEED_API_KEY"], label: "PageSpeed Insights" },
   { id: "bing", env: ["BING_API_KEY"], label: "Bing Webmaster" },
   { id: "clarity", env: ["CLARITY_API_TOKEN"], label: "Microsoft Clarity" },
   { id: "knowledge_graph", env: ["KG_API_KEY"], label: "Google Knowledge Graph" },

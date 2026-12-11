@@ -174,7 +174,7 @@ export class PublicController {
     if (phone && !PHONE_RE.test(phone)) throw new BadRequestException("Enter a phone number with digits only, or leave it empty.");
     await this.pool.query("INSERT INTO licence_requests (email, email_norm, company_domain, company, site, note, phone, locale, token_hash, status_token_hash, ip_hash) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)", [e.email, e.norm, company, body?.company?.trim().slice(0, 120) || null, body?.site?.trim().slice(0, 200) || null, body?.note?.trim().slice(0, 500) || null, phone, body?.locale === "ar" ? "ar" : "en", sha(token), sha(statusToken), hashIp(ip)]);
     await notifyOwner(this.pool, { subject: "New licence request", body: `A new licence request arrived from ${e.email}. Open the admin Today page to review it.`, dedupeKey: `licreq:${sha(token)}` }, { send: this.deps.send });
-    const web = `${process.env.WEB_URL ?? "http://localhost:3010"}/${body?.locale === "ar" ? "ar" : "en"}/request-licence`;
+    const web = `${process.env.WEB_URL ?? "http://localhost:3010"}${body?.locale === "ar" ? "/ar" : ""}/request-licence`;
     const link = `${web}/verify?token=${token}`, statusLink = `${web}/status?token=${statusToken}`;
     const delivered = await sendMail(this.pool, { to: e.email, kind: "verify", subject: "Confirm your email for your free DDSEO licence", body: `Confirm your email to receive your free DDSEO licence key (valid 48 hours):\n\n${link}\n\nFollow your request here:\n${statusLink}\n\nIf you did not ask for this, ignore this email.` }, this.deps.send);
     // Without a mail provider the link is returned in development only, so the flow can be tested end to end.

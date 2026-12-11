@@ -47,7 +47,7 @@ export async function sendWeeklyDigests(pool: pg.Pool, o: { now?: Date; send?: S
     for (const m of members) for (const p0 of projects) {
       const p = { ...p0, cw: competitorDigestText(cwByProject.get(p0.id)!, m.locale) };
       const todos = doNext(p.open.map((f) => ({ id: f.id, ruleId: f.rule_id, severity: f.severity, affected: f.affected_count, title: f.title })), m.locale, 3).map((x) => ({ title: x.title, effortLabel: x.effortLabel }));
-      const { subject, body } = weeklyDigestText({ project: p.name, wins: p.wins.map((w) => ({ title: w.title ?? w.rule_id, pages: w.n || undefined })), todos, link: `${base}/${m.locale}`, lang: m.locale, extra: [...digestExtraLines(p.extra, m.locale), ...(p.cw.length ? ["", m.locale === "ar" ? "مراقبة المنافسين" : "Competitor watch", ...p.cw] : [])] });
+      const { subject, body } = weeklyDigestText({ project: p.name, wins: p.wins.map((w) => ({ title: w.title ?? w.rule_id, pages: w.n || undefined })), todos, link: `${base}${m.locale === "ar" ? "/ar" : ""}/dashboard`, lang: m.locale, extra: [...digestExtraLines(p.extra, m.locale), ...(p.cw.length ? ["", m.locale === "ar" ? "مراقبة المنافسين" : "Competitor watch", ...p.cw] : [])] });
       if ((await sendMail(pool, { to: m.email, kind: "weekly_digest", subject, body, dedupeKey: `digest:${m.user_id}:${p.id}:${wk}` }, o.send)) !== "duplicate") sent++;
     }
   }

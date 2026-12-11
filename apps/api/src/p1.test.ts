@@ -48,7 +48,7 @@ d("api: post-launch P1 (team, agency, alerts, quick wins, merge planner, brand v
     const inv = await h.post("/api/team/invites").set(as(A, orgA)).send({ email: V.email.toUpperCase(), role: "client_viewer", locale: "en" });
     expect(inv.status).toBe(201);
     expect(inv.body).toMatchObject({ email: V.email, role: "client_viewer", emailStatus: "sent" });
-    expect(mails.some((m) => m.to === V.email && m.kind === "team_invite" && m.body.includes("/en/accept-invite?token="))).toBe(true);
+    expect(mails.some((m) => m.to === V.email && m.kind === "team_invite" && m.body.includes("/accept-invite?token="))).toBe(true);
     const token = String(inv.body.acceptPath).split("token=")[1]!;
     const t0 = (await h.get("/api/team").set(as(A, orgA))).body;
     expect(t0.members).toHaveLength(1); expect(t0.invites.map((i: { email: string }) => i.email)).toEqual([V.email]); expect(t0.canManage).toBe(true);

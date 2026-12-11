@@ -76,10 +76,10 @@ async function record(pool: pg.Pool, orgId: string, projectId: string, project: 
     for (const p of people) {
       if (e.severity === "low" || (e.severity === "medium" && !p.ic)) continue;      // low items live on the Monitor page only; medium needs the instant-alert switch
       const text = monitorEventText(e, p.locale);
-      await sendMail(pool, { to: p.email, kind: "monitor_alert", subject: p.locale === "ar" ? `تنبيه DDSEO · ${project}` : `DDSEO alert · ${project}`, body: `${text}\n\n${(process.env.PUBLIC_BASE_URL ?? "https://ddotsseo.com").replace(/\/$/, "")}/${p.locale}/monitor`, dedupeKey: `mon:${id}:${p.user_id}` }, deps.send);
+      await sendMail(pool, { to: p.email, kind: "monitor_alert", subject: p.locale === "ar" ? `تنبيه DDSEO · ${project}` : `DDSEO alert · ${project}`, body: `${text}\n\n${(process.env.PUBLIC_BASE_URL ?? "https://ddotsseo.com").replace(/\/$/, "")}${p.locale === "ar" ? "/ar" : ""}/dashboard/monitor`, dedupeKey: `mon:${id}:${p.user_id}` }, deps.send);
     }
     const crit = e.severity === "critical" || e.severity === "high";
-    if (crit) await pushToUsers(pool, people.filter((p) => p.ic).map((p) => p.user_id), { title: `DDSEO · ${project}`, body: monitorEventText(e, "en"), url: "/en/monitor" }, id, deps.push);
+    if (crit) await pushToUsers(pool, people.filter((p) => p.ic).map((p) => p.user_id), { title: `DDSEO · ${project}`, body: monitorEventText(e, "en"), url: "/dashboard/monitor" }, id, deps.push);
     await emitEvent(pool, orgId, { event: "monitor.alert", projectId, data: { kind: e.kind, severity: e.severity, url: e.url, text: monitorEventText(e, "en"), detail: e.detail }, dedupe: `mon:${id}` }, deps.now);
   }
 }

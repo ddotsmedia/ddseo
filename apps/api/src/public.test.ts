@@ -117,7 +117,7 @@ d("api: public tools (free audit, free AI check, licence request)", () => {
     const saved = process.env.RESEND_API_KEY; delete process.env.RESEND_API_KEY;
     const email = `n${randomUUID().slice(0, 8)}@gmail.com`;
     const r = await request(app2.getHttpServer()).post("/api/public/licence-request").send({ email });
-    expect(r.body.devVerifyUrl).toMatch(/\/en\/request-licence\/verify\?token=/);
+    expect(r.body.devVerifyUrl).toMatch(/\/request-licence\/verify\?token=/);
     expect((await pool.query("SELECT status FROM email_outbox WHERE to_email = $1", [email])).rows[0].status).toBe("no_provider");
     process.env.RESEND_API_KEY = saved; if (saved === undefined) delete process.env.RESEND_API_KEY;
     await app2.close();
