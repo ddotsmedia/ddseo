@@ -123,3 +123,5 @@
 - 2026-12-12 CSV keyword import (Haiku): migration 0046 keyword_imports/keyword_import_rows (RLS, composite FKs); POST /keywords/import + GET list + DELETE; parser apps/api/src/keyword-import.ts; Keywords page upload panel; api 325/325, web 166/166 on ddseo_test. Commit local only, not pushed.
 - 2026-12-12 Theme C token audit (Haiku): Tailwind amber/red/emerald/green/slate classes mapped to tokens (--danger, --danger-bg, --warn-bg, --accent-tint, --muted); chart series and admin charts use --chart-1..4; new tokens in globals.css; web 170/170 pass. Not pushed.
 - 2026-12-12 Owner-safe onboarding gate, single NoticeBar, toast dedupe/cap, Theme C fixes (emptyNext.printPdf key, input placeholder token) (Haiku): web tests 188/188; live axe scan not run (dev server :3010 unresponsive)
+
+- 2026-12-12 a11y names, 375px overflow, tour, sticky bar (Haiku): web 188/188; axe serious/critical 0 on all 18 capture pages (before: 8 nodes on dashboard/admin); 375px overflow offending elements home 121->0, pricing 30->0, reports 0->0; verification text 0 on onboarding and admin. Verified on isolated stack (ports 3210/3201, temp DB ddseo_verify, dropped). Not pushed yet.

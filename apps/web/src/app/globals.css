@@ -114,6 +114,7 @@ a:focus-visible, button:focus-visible, summary:focus-visible, select:focus-visib
 .palette-item { display: flex; align-items: center; justify-content: space-between; gap: .75rem; width: 100%; padding: .55rem .65rem; border-radius: 10px; font-size: .9rem; text-align: start; color: var(--ink); }
 .palette-item[aria-selected="true"], .palette-item:hover { background: var(--accent-tint); }
 .tour-card { position: fixed; z-index: 85; bottom: 1rem; inset-inline-start: 1rem; width: min(22rem, calc(100vw - 2rem)); padding: 1rem; border-radius: 16px; background: var(--sidebar); color: var(--on-band); box-shadow: 0 16px 48px rgba(14, 59, 54, .4); }
+@media (max-width: 639px) { .tour-card { inset-inline: .75rem; bottom: calc(5rem + env(safe-area-inset-bottom)); width: auto; } }
 .tour-card a { color: var(--accent-bright); text-decoration: underline; }
 .mode-toggle { display: inline-flex; border: 1px solid var(--border); border-radius: 10px; overflow: hidden; }
 .mode-toggle button { padding: .4rem .7rem; font-size: .8rem; font-weight: 600; color: var(--muted); min-height: 36px; }
@@ -137,4 +138,8 @@ a:focus-visible, button:focus-visible, summary:focus-visible, select:focus-visib
   main { max-width: none !important; padding: 0 !important; }
   a[href]::after { content: none !important; }
 }
+/* Narrow phones (375px): grid/flex children may shrink, long values wrap, wide tables scroll in their own region. */
+.grid > *, .flex > * { min-width: 0; }
+dd, td, th, .card p, .card h3, .value { overflow-wrap: anywhere; }
+[role="region"][tabindex="0"] { overflow-x: auto; }
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }

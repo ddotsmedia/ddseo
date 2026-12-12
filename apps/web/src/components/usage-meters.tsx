@@ -25,7 +25,7 @@ export function UsageMeters({ meters, locale }: { meters: Meter[]; locale: strin
         return (
           <li key={m.kind}>
             <div className="flex items-baseline justify-between gap-2 text-sm"><span>{ar ? lab.ar : lab.en}{per ? <span className="text-[var(--muted)]"> · {per}</span> : null}</span><span className="tabular-nums">{m.used.toLocaleString(locale)} / {m.limit.toLocaleString(locale)}</span></div>
-            <div className="mt-1 h-2 overflow-hidden rounded-full bg-[var(--border)]" role="progressbar" aria-valuenow={m.used} aria-valuemin={0} aria-valuemax={m.limit}><div className={`h-full ${colour}`} style={{ width: `${pct}%` }} /></div>
+            <div className="mt-1 h-2 overflow-hidden rounded-full bg-[var(--border)]" role="progressbar" aria-label={ar ? lab.ar : lab.en} aria-valuenow={m.used} aria-valuemin={0} aria-valuemax={m.limit}><div className={`h-full ${colour}`} style={{ width: `${pct}%` }} /></div>
           </li>
         );
       })}

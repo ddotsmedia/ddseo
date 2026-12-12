@@ -20,7 +20,7 @@ export default async function Demo({ params }: { params: Promise<{ locale: strin
         <section className="card"><h2 className="font-medium">{L("Do this next", "افعل هذا الآن")}</h2>
           <ol className="mt-2 grid gap-2 text-sm">{DEMO.doNext.map((d) => <li key={d.title.en} className="flex justify-between gap-3 border-b border-[var(--border)] pb-1 last:border-0"><span>{t2(d.title, locale)}</span><span className="text-[var(--muted)]">{t2(d.effort, locale)}</span></li>)}</ol></section>
         <section className="card"><h2 className="font-medium">{L("Your progress", "تقدمك")}</h2>
-          <div className="mt-3 h-2 overflow-hidden rounded-full bg-[var(--border)]" role="progressbar" aria-valuenow={DEMO.progress} aria-valuemin={0} aria-valuemax={100}><div className="h-full bg-[var(--accent)]" style={{ width: `${DEMO.progress}%` }} /></div>
+          <div className="mt-3 h-2 overflow-hidden rounded-full bg-[var(--border)]" role="progressbar" aria-label={L("Your progress", "تقدمك")} aria-valuenow={DEMO.progress} aria-valuemin={0} aria-valuemax={100}><div className="h-full bg-[var(--accent)]" style={{ width: `${DEMO.progress}%` }} /></div>
           <p className="mt-2 text-sm">{L(`${DEMO.progress}% of critical and high issues fixed`, `${DEMO.progress}% من المشكلات الحرجة والعالية تم إصلاحها`)}</p>
           <ul className="mt-3 flex flex-wrap gap-2 text-xs">{DEMO.severity.map(([s, n]) => <li key={s} className="chip chip-neutral">{s}: {n}</li>)}</ul></section>
       </div>

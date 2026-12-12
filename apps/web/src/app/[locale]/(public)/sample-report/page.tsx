@@ -14,7 +14,7 @@ export default async function SampleReport({ params }: { params: Promise<{ local
       <p className="mb-4 flex flex-wrap items-center gap-2 text-sm"><SampleBadge locale={locale} /><span dir="ltr">{R.site}</span><span className="text-[var(--muted)]">· {t2(DRAFT_NOTE, locale)}</span></p>
       <div className="grid gap-4" data-testid="sample-report">
         {R.pillars.map((p) => (
-          <section key={p.t.en} className="card overflow-x-auto p-0">
+          <section key={p.t.en} className="card overflow-x-auto p-0" role="region" tabIndex={0} aria-label={t2(p.t, locale)}>
             <h2 className="border-b border-[var(--border)] p-3 text-lg font-semibold">{t2(p.t, locale)}</h2>
             <table className="w-full min-w-[22rem] text-start text-sm"><tbody>
               {p.rows.map(([k, v, c]) => <tr key={k} className="border-b border-[var(--border)] last:border-0"><td className="p-3">{k}</td><td className="p-3 font-semibold" dir="ltr">{v}</td><td className="p-3 text-[var(--muted)]" dir="ltr">{c}</td></tr>)}

@@ -53,7 +53,7 @@ export async function PlanCard({ locale }: { locale: string }) {
         <div className="card grid content-start gap-1"><h3 className="font-semibold">Growth</h3><p className="text-sm text-[var(--muted)]">{t2({ en: "90 days with a licence key.", ar: "90 يوماً بمفتاح ترخيص." }, locale)}</p><Link href={`${lp(locale)}/request-licence`} className="btn btn-ghost mt-2 w-fit">{t2({ en: "Get a Growth key", ar: "احصل على مفتاح Growth" }, locale)}</Link></div>
       </div>
       {rows.length > 0 && (
-        <div className="card mt-3 overflow-x-auto p-0">
+        <div className="card mt-3 overflow-x-auto p-0" role="region" tabIndex={0} aria-label={t2({ en: "What you get", ar: "ما تحصل عليه" }, locale)}>
           <table className="w-full min-w-[22rem] text-start text-sm"><thead><tr className="border-b border-[var(--border)] text-[var(--muted)]"><th className="p-3 text-start font-medium">{t2({ en: "What you get", ar: "ما تحصل عليه" }, locale)}</th><th className="p-3 text-start font-medium">{t2({ en: "Free", ar: "مجاني" }, locale)}</th><th className="p-3 text-start font-medium">Growth</th></tr></thead>
             <tbody>{rows.map(([a, f, g]) => <tr key={a} className="border-b border-[var(--border)] last:border-0"><td className="p-3">{a}</td><td className="p-3">{f}</td><td className="p-3">{g}</td></tr>)}</tbody></table>
         </div>

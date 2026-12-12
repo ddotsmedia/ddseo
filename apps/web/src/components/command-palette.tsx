@@ -76,5 +76,5 @@ export function CommandPalette({ locale, pages, projects, org, project }: { loca
 }
 
 export function PaletteButton({ label }: { label: string }) {
-  return <button type="button" className="btn btn-ghost" aria-label={label} onClick={() => window.dispatchEvent(new Event("ddseo:palette"))} data-testid="palette-button">{label} <kbd className="hidden text-xs text-[var(--muted)] sm:inline">Ctrl K</kbd></button>;
+  return <button type="button" className="btn btn-ghost" onClick={() => window.dispatchEvent(new Event("ddseo:palette"))} data-testid="palette-button">{label} <kbd className="hidden text-xs text-[var(--muted)] sm:inline">Ctrl K</kbd></button>;
 }

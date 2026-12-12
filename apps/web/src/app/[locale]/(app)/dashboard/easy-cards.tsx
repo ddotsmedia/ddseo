@@ -44,7 +44,7 @@ export async function ProgressCard({ locale, progress }: { locale: string; progr
             <div className="text-4xl font-semibold">{progress.percent.toLocaleString(locale)}%</div>
             {poly && <svg viewBox={`0 0 ${W} ${H}`} width={W} height={H} role="img" aria-label={t("progressTrend")} style={{ direction: "ltr" }}><polyline points={poly} fill="none" stroke="var(--accent)" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" /></svg>}
           </div>
-          <div className="progress-bar mt-3" role="progressbar" aria-valuenow={progress.percent} aria-valuemin={0} aria-valuemax={100}><span style={{ width: `${progress.percent}%` }} /></div>
+          <div className="progress-bar mt-3" role="progressbar" aria-label={t("progressTitle")} aria-valuenow={progress.percent} aria-valuemin={0} aria-valuemax={100}><span style={{ width: `${progress.percent}%` }} /></div>
           <p className="mt-2 text-sm text-[var(--muted)]">{t("progressBody", { resolved: (progress.resolved ?? 0).toLocaleString(locale), total: total.toLocaleString(locale) })}</p>
           {progress.since && <p className="text-xs text-[var(--muted)]">{t("progressSince", { date: new Date(progress.since).toLocaleDateString(locale) })}</p>}
         </>
