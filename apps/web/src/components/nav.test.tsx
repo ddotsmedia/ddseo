@@ -40,8 +40,8 @@ describe("theme contrast AA", () => {
   const pairs: [string, string, string][] = [
     ["on-primary on primary button", "#04342c", "#10b981"], ["white on accent (toast)", "#ffffff", "#0f766e"], ["ink on ground", "#0e3b36", "#f4f8f7"], ["muted on ground", "#4b6360", "#f4f8f7"], ["muted on white", "#4b6360", "#ffffff"],
     ["accent link on ground", "#0f766e", "#f4f8f7"], ["ink on white card", "#0e3b36", "#ffffff"],
-    ["on-dark on heading band", "#d5efe9", "#0e5e55"], ["on-dark-muted on heading band", "#a7d8cb", "#0e5e55"], ["on-band on active nav", "#e6fffa", "#0e5e55"], ["ink on bright btn-on-dark", "#0e3b36", "#7fd6b5"],
-    ["critical", "#b91c1c", "#fef2f2"], ["high", "#9a3412", "#ffedd5"], ["medium", "#a16207", "#fefce8"], ["pass", "#065f46", "#d1fae5"], ["fail", "#991b1b", "#fee2e2"], ["needs connection", "#92400e", "#fef3c7"], ["warning text", "#7a4b0e", "#faeeda"], ["neutral chip", "#4b6360", "#f1f5f9"], ["teal text on tint", "#0f766e", "#e8f7f2"],
+    ["on-dark on heading band", "#d5efe9", "#0e5e55"], ["on-dark-muted on heading band", "#a7d8cb", "#0e5e55"], ["on-band on active nav", "#e6fffa", "#0e5e55"], ["ink on bright btn-on-dark", "#0e3b36", "#92e2c4"],
+    ["critical", "#b91c1c", "#fef2f2"], ["high", "#9a3412", "#ffedd5"], ["medium", "#a16207", "#fefce8"], ["pass", "#065f46", "#d1fae5"], ["fail", "#991b1b", "#fee2e2"], ["needs connection", "#92400e", "#fef3c7"], ["warning text", "#7a4b0e", "#faeeda"], ["neutral chip", "#4b6360", "#f1f5f9"], ["teal text on tint", "#0f766e", "#e8f7f2"], ["danger text on card", "#a32d2d", "#ffffff"], ["danger text on danger tint", "#a32d2d", "#fbeaea"], ["warn text on warn tint", "#7a4b0e", "#faeeda"], ["muted on accent tint", "#4b6360", "#e8f7f2"],
   ];
   for (const [n, fg, bg] of pairs) it(n, () => expect(ratio(fg, bg)).toBeGreaterThanOrEqual(4.5));
 });

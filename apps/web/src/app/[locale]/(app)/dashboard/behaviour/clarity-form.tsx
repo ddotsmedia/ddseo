@@ -31,7 +31,7 @@ export function ClarityForm({ org, project, connectorId, ar }: { org: string; pr
           <button className="btn w-fit" disabled={busy}>{ar ? "ربط Clarity" : "Connect Clarity"}</button>
         </form>
       ) : <button className="btn w-fit" disabled={busy} onClick={collect}>{ar ? "جلب البيانات" : "Fetch data"}</button>}
-      {msg && <p role={msg.ok ? "status" : "alert"} className={`text-sm ${msg.ok ? "text-[var(--muted)]" : "text-red-600"}`}>{msg.text}</p>}
+      {msg && <p role={msg.ok ? "status" : "alert"} className={`text-sm ${msg.ok ? "text-[var(--muted)]" : "text-[var(--danger)]"}`}>{msg.text}</p>}
     </div>
   );
 }

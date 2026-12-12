@@ -10,7 +10,7 @@ export default async function Logs({ params }: { params: Promise<{ locale: strin
   const { org, project } = await resolveCtx();
   if (!org || !project) return <p className="text-[var(--muted)]">{T("No project yet.", "لا يوجد مشروع بعد.")}</p>;
   const res = await apiGet<L>(`/api/projects/${project}/logs`, org);
-  if (!res.ok) return <p role="alert" className="text-red-600">{T("This is not available right now. Please try again later.", "الخدمة غير متاحة الآن. حاول لاحقًا.")}</p>;
+  if (!res.ok) return <p role="alert" className="text-[var(--danger)]">{T("This is not available right now. Please try again later.", "الخدمة غير متاحة الآن. حاول لاحقًا.")}</p>;
   const pct = (v: number | null) => (v === null ? "—" : `${Math.round(v * 100)}%`);
   const label: Record<string, string> = { verified: T("verified", "موثَّق"), claimed_failed_verification: T("claimed, failed verification", "مُدَّعى وفشل التحقق"), claimed_by_user_agent: T("claimed by user agent (not verifiable)", "مُدَّعى من وكيل المستخدم (لا يمكن التحقق)") };
   return (

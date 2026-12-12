@@ -16,7 +16,7 @@ export default async function Agency({ params }: { params: Promise<{ locale: str
     <section className="grid max-w-3xl gap-4">
       <PageHeader title={x("Agency", "الوكالة")} sub={x("Client workspaces, white-label reports and read-only links for clients.", "مساحات العملاء وتقارير بعلامتك وروابط قراءة فقط للعملاء.")} />
       <p className="text-sm"><Link className="underline" href={`${lp(locale)}/dashboard/agency-issues`}>{x("Cross-client issues: the same problem on several clients", "مشكلات مشتركة: المشكلة نفسها في عدة عملاء")}</Link></p>
-      {org && res?.ok ? <AgencyManager org={org} locale={locale} data={res.data} projectId={project} /> : <p role="alert" className="text-red-600">{x("Agency settings could not be loaded.", "تعذر تحميل إعدادات الوكالة.")}</p>}
+      {org && res?.ok ? <AgencyManager org={org} locale={locale} data={res.data} projectId={project} /> : <p role="alert" className="text-[var(--danger)]">{x("Agency settings could not be loaded.", "تعذر تحميل إعدادات الوكالة.")}</p>}
     </section>
   );
 }

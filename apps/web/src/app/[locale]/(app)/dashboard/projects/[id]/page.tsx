@@ -12,7 +12,7 @@ export default async function ProjectSettings({ params }: { params: Promise<{ lo
   const { org } = await resolveCtx();
   if (!org) return <p className="text-[var(--muted)]">{ct("empty")}</p>;
   const res = await apiGet<{ id: string; name: string; root_url: string; domain: string; archived_at: string | null }>(`/api/projects/${id}`, org);
-  if (!res.ok) return <p role="alert" className="text-red-600">{t("notFound")}</p>;
+  if (!res.ok) return <p role="alert" className="text-[var(--danger)]">{t("notFound")}</p>;
   const p = res.data;
   return (
     <section className="grid gap-4">

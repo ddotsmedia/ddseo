@@ -34,7 +34,7 @@ export default async function Keywords({ params }: { params: Promise<{ locale: s
   if (!org || !project) return <p className="text-[var(--muted)]">{ct("empty")}</p>;
   const [kw, ins, imp, orgs] = await Promise.all([apiGet<Row[]>(`/api/projects/${project}/keyword-sets`, org), apiGet<Insights>(`/api/projects/${project}/search-insights`, org), apiGet<ImportRow[]>(`/api/projects/${project}/keywords/imports`, org), getOrgs()]);
   const canWrite = orgs.ok && ["owner", "admin", "analyst"].includes(orgs.data.find((o) => o.id === org)?.role ?? "");
-  if (!kw.ok) return <p role="alert" className="text-red-600">{ct("apiUnavailable")}</p>;
+  if (!kw.ok) return <p role="alert" className="text-[var(--danger)]">{ct("apiUnavailable")}</p>;
   const i = ins.ok ? ins.data : null;
   const rankCell = (r: Row) => r.status === null ? t("notChecked") : r.status !== "ok" ? `${t("unavailable")}${r.last_ok_at ? ` · ${r.last_ok_rank === null || r.last_ok_rank === undefined ? "—" : `#${r.last_ok_rank}`} (${r.last_ok_at.slice(0, 10)})` : ""}` : r.rank === null ? t("outsideTop") : `#${r.rank}`;
   const empty = <p className="text-sm text-[var(--muted)]">{t("needsData")}</p>;

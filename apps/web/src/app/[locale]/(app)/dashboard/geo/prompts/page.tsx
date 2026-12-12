@@ -17,7 +17,7 @@ export default async function GeoPrompts({ params }: { params: Promise<{ locale:
   if (!org || !project) return <p className="text-[var(--muted)]">{ct("empty")}</p>;
   const [detail, orgs] = await Promise.all([loadGeo(org, project, true), getOrgs()]);
   const canWrite = orgs.ok && ["owner", "admin", "analyst"].includes(orgs.data.find((o) => o.id === org)?.role ?? "");
-  if (!detail) return <p role="alert" className="text-red-600">{ct("apiUnavailable")}</p>;
+  if (!detail) return <p role="alert" className="text-[var(--danger)]">{ct("apiUnavailable")}</p>;
   return (
     <section className="grid gap-6">
       <PageHeader title={t("promptsTitle")} sub={t("promptsSub")} />

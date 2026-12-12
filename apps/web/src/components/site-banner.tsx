@@ -7,7 +7,7 @@ export async function SiteBanner({ locale }: { locale: string }) {
   const text = (locale === "ar" ? c?.bannerAr || c?.bannerEn : c?.bannerEn || c?.bannerAr) ?? "";
   if (!text && !c?.maintenance) return null;
   return (
-    <div role="status" className="border-b border-amber-300 bg-amber-50 px-4 py-2 text-center text-sm text-amber-900">
+    <div role="status" className="border-b border-[var(--amber)] bg-[var(--warn-bg)] px-4 py-2 text-center text-sm text-[var(--warn)]">
       {c?.maintenance && <strong>{locale === "ar" ? "صيانة: قد تتأخر بعض الميزات. " : "Maintenance: some features may be slow. "}</strong>}{text}
     </div>
   );

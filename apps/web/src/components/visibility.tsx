@@ -53,7 +53,7 @@ export function AeoView({ org, project, locale, data }: { org: string; project: 
         {data.tree && data.tree.length ? (
           <ul className="grid gap-2 text-sm">{data.tree.map((n) => (
             <li key={`${n.topic}|${n.keyword}`}><details><summary className="cursor-pointer"><b>{n.topic}</b> › {n.keyword} <span className="text-xs text-[var(--muted)]">({n.questions.length})</span></summary>
-              <ul className="ms-5 mt-1 grid list-disc gap-1">{n.questions.map((q) => <li key={q.question}>{q.question} <span className="text-xs text-[var(--muted)]" dir="ltr">{q.answerDomains.length ? q.answerDomains.join(", ") : dash}</span> {q.ownCited ? <span className="text-xs text-emerald-700">{x("you answer it", "أنت تجيب عنه")}</span> : null}</li>)}</ul></details></li>))}</ul>
+              <ul className="ms-5 mt-1 grid list-disc gap-1">{n.questions.map((q) => <li key={q.question}>{q.question} <span className="text-xs text-[var(--muted)]" dir="ltr">{q.answerDomains.length ? q.answerDomains.join(", ") : dash}</span> {q.ownCited ? <span className="text-xs text-[var(--accent)]">{x("you answer it", "أنت تجيب عنه")}</span> : null}</li>)}</ul></details></li>))}</ul>
         ) : <Empty>{x("No People-also-ask boxes seen in your checked searches yet.", "لم تُرصد صناديق «أسئلة يطرحها الناس» في عمليات البحث المفحوصة بعد.")}</Empty>}
       </div>
 
@@ -82,7 +82,7 @@ export function AeoView({ org, project, locale, data }: { org: string; project: 
         {data.pages ? (
           <ul className="grid gap-2 text-sm">{data.pages.map((p) => (
             <li key={p.url}><details><summary className="cursor-pointer"><span dir="ltr">{p.url}</span> {p.target ? <span className="rounded border border-[var(--border)] px-1 text-xs">{x("mapped page", "صفحة مربوطة")}</span> : null} <span className="text-xs text-[var(--muted)]">{x(`${p.counts.passed} passed · ${p.counts.failed} to fix · ${p.counts.unknown} not measured`, `${p.counts.passed} ناجح · ${p.counts.failed} للإصلاح · ${p.counts.unknown} غير مقاس`)}</span></summary>
-              <ul className="ms-5 mt-1 grid gap-1">{p.checks.map((c) => <li key={c.id}><span className={c.state === "pass" ? "text-emerald-700" : c.state === "fail" ? "text-red-700" : "text-[var(--muted)]"}>{c.state === "pass" ? x("Pass", "ناجح") : c.state === "fail" ? x("Fix", "إصلاح") : x("Not measured", "غير مقاس")}</span> · {c.label[ar ? "ar" : "en"]}{c.state === "fail" ? <span className="text-xs text-[var(--muted)]"> — {c.fix[ar ? "ar" : "en"]}</span> : null}</li>)}</ul></details></li>))}</ul>
+              <ul className="ms-5 mt-1 grid gap-1">{p.checks.map((c) => <li key={c.id}><span className={c.state === "pass" ? "text-[var(--accent)]" : c.state === "fail" ? "text-[var(--danger)]" : "text-[var(--muted)]"}>{c.state === "pass" ? x("Pass", "ناجح") : c.state === "fail" ? x("Fix", "إصلاح") : x("Not measured", "غير مقاس")}</span> · {c.label[ar ? "ar" : "en"]}{c.state === "fail" ? <span className="text-xs text-[var(--muted)]"> — {c.fix[ar ? "ar" : "en"]}</span> : null}</li>)}</ul></details></li>))}</ul>
         ) : <Empty>{x("Run a site check first, then the pages appear here.", "شغّل فحص الموقع أولًا لتظهر الصفحات هنا.")}</Empty>}
       </div>
     </div>
@@ -129,7 +129,7 @@ export function VisibilityView({ org, project, locale, data }: { org: string; pr
 /* ---------------- S5: where you can appear ---------------- */
 export type Where = { engines: { bing: boolean; youtube: boolean }; surfaces: string[]; topics: { topic: string; cells: Record<string, { state: "present" | "missing" | "eligible" | "unknown"; evidence: string }> }[] | null };
 const WS: Record<string, { en: string; ar: string }> = { google: { en: "Google", ar: "جوجل" }, bing: { en: "Bing", ar: "بينج" }, aio: { en: "Google AI Overviews", ar: "نظرة الذكاء في جوجل" }, chatgpt: { en: "ChatGPT", ar: "شات جي بي تي" }, gemini: { en: "Gemini", ar: "جيميني" }, claude: { en: "Claude", ar: "كلود" }, perplexity: { en: "Perplexity", ar: "بيربليكسيتي" }, youtube: { en: "YouTube", ar: "يوتيوب" } };
-const STATE: Record<string, { en: string; ar: string; cls: string }> = { present: { en: "Present", ar: "موجود", cls: "text-emerald-700" }, missing: { en: "Missing", ar: "غائب", cls: "text-red-700" }, eligible: { en: "Can appear", ar: "يمكن الظهور", cls: "text-amber-700" }, unknown: { en: "Unknown", ar: "غير معروف", cls: "text-[var(--muted)]" } };
+const STATE: Record<string, { en: string; ar: string; cls: string }> = { present: { en: "Present", ar: "موجود", cls: "text-[var(--accent)]" }, missing: { en: "Missing", ar: "غائب", cls: "text-[var(--danger)]" }, eligible: { en: "Can appear", ar: "يمكن الظهور", cls: "text-[var(--warn)]" }, unknown: { en: "Unknown", ar: "غير معروف", cls: "text-[var(--muted)]" } };
 
 export function WhereView({ org, project, locale, data }: { org: string; project: string; locale: string; data: Where }) {
   const x = bi(locale), ar = locale === "ar";

@@ -81,7 +81,7 @@ export function AiRoutine({ org, project, locale, routine, crawl, clarity, conce
             <span>{x("Name", "الاسم")}: {m.nameCorrect === "yes" ? x("Mentioned correctly", "مذكور بشكل صحيح") : m.nameCorrect === "not_mentioned" ? x("Not mentioned", "غير مذكور") : x("No data", "لا توجد بيانات")}</span>
             <span>{x("Services named", "الخدمات المذكورة")}: {m.categoryMatch === "yes" ? x("Match your services", "تطابق خدماتك") : m.categoryMatch === "no" ? x("Do not match your services", "لا تطابق خدماتك") : x("Not checked", "لم يُفحص")}</span>
             <span>{x("Sources", "المصادر")}: {m.sources.length ? m.sources.join(", ") : x("None cited", "لا مصادر")}</span>
-            {m.factFlags.map((f, i) => <span key={i} className="text-red-600">{x("Possible wrong fact", "حقيقة محتملة خاطئة")}: “{f.claim}” ({f.reason.replace(/_/g, " ")}; {x("expected", "المتوقع")} {f.expected})</span>)}
+            {m.factFlags.map((f, i) => <span key={i} className="text-[var(--danger)]">{x("Possible wrong fact", "حقيقة محتملة خاطئة")}: “{f.claim}” ({f.reason.replace(/_/g, " ")}; {x("expected", "المتوقع")} {f.expected})</span>)}
             {m.evidence && <blockquote className="text-xs text-[var(--muted)]">“{m.evidence}”</blockquote>}
           </div>
         ))}

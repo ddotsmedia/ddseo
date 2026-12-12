@@ -63,8 +63,8 @@ export default async function AdminToday({ params }: { params: Promise<{ locale:
             </div>
             <div className="mt-5 grid gap-3 md:grid-cols-2">
               <BarChart title={t("Signups per day", "التسجيلات يومياً")} data={charts.signups} caption={weekCaption(charts.signups, t("sign-ups", "تسجيلاً"), "تسجيلاً", locale)} tip={t("One bar per day for the last 30 days.", "عمود لكل يوم خلال آخر 30 يوماً.")} />
-              <BarChart title={t("Licence redemptions per day", "تفعيل التراخيص يومياً")} data={charts.redemptions} color="#0e5e55" caption={weekCaption(charts.redemptions, t("licences redeemed", "ترخيصاً مفعّلاً"), "ترخيصاً مفعّلاً", locale)} tip={t("How many people entered a licence key (upgraded to Growth) each day.", "كم شخصاً أدخل مفتاح ترخيص (ترقية إلى Growth) كل يوم.")} />
-              <BarChart title={t("Crawls per day", "الزحف يومياً")} data={charts.crawls} color="#7c3aed" caption={weekCaption(charts.crawls, t("crawls", "عملية زحف"), "عملية زحف", locale)} tip={t("Site audits started per day.", "فحوص المواقع التي بدأت كل يوم.")} />
+              <BarChart title={t("Licence redemptions per day", "تفعيل التراخيص يومياً")} data={charts.redemptions} color="var(--chart-2)" caption={weekCaption(charts.redemptions, t("licences redeemed", "ترخيصاً مفعّلاً"), "ترخيصاً مفعّلاً", locale)} tip={t("How many people entered a licence key (upgraded to Growth) each day.", "كم شخصاً أدخل مفتاح ترخيص (ترقية إلى Growth) كل يوم.")} />
+              <BarChart title={t("Crawls per day", "الزحف يومياً")} data={charts.crawls} color="var(--chart-1)" caption={weekCaption(charts.crawls, t("crawls", "عملية زحف"), "عملية زحف", locale)} tip={t("Site audits started per day.", "فحوص المواقع التي بدأت كل يوم.")} />
               <SpendChart title={t("Provider spend per day (USD)", "إنفاق المزوّدين يومياً (دولار)")} data={charts.spend} empty={t("No provider spend recorded yet.", "لا إنفاق مسجل بعد.")} />
             </div>
             <h2 className="mb-2 mt-6 font-medium">{t("Latest signups", "أحدث التسجيلات")}</h2>

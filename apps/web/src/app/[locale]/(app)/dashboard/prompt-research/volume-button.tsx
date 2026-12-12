@@ -18,7 +18,7 @@ export function VolumeButton({ org, project, ar, available }: { org: string; pro
     <div className="flex flex-wrap items-center gap-3">
       <button className="btn" disabled={busy || !available} onClick={go}>{ar ? "اجلب تقديرات حجم البحث بالذكاء الاصطناعي" : "Fetch AI search volume estimates"}</button>
       {!available && <span className="text-xs text-[var(--muted)]">{ar ? "غير مفعّل بعد: يحتاج حساب DataForSEO." : "Not set up yet: needs a DataForSEO account."}</span>}
-      {msg && <span role={msg.ok ? "status" : "alert"} className={`text-sm ${msg.ok ? "text-[var(--muted)]" : "text-red-600"}`}>{msg.t}</span>}
+      {msg && <span role={msg.ok ? "status" : "alert"} className={`text-sm ${msg.ok ? "text-[var(--muted)]" : "text-[var(--danger)]"}`}>{msg.t}</span>}
     </div>
   );
 }

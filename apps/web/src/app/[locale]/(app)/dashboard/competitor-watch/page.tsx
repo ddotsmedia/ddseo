@@ -13,7 +13,7 @@ export default async function CompetitorWatch({ params }: { params: Promise<{ lo
   return (
     <section className="grid max-w-4xl gap-4">
       <PageHeader title={x("Competitor watch", "مراقبة المنافسين")} sub={x("What your competitors published, how they moved and where AI now cites them.", "ما نشره منافسوك وكيف تحركوا وأين تقتبسهم الإجابات الآن.")} />
-      {res.ok ? <CompetitorWatchView org={org} project={project} locale={locale} data={res.data} /> : <p role="alert" className="text-red-600">{x("This is not available right now. Please try again later.", "الخدمة غير متاحة الآن. حاول لاحقًا.")}</p>}
+      {res.ok ? <CompetitorWatchView org={org} project={project} locale={locale} data={res.data} /> : <p role="alert" className="text-[var(--danger)]">{x("This is not available right now. Please try again later.", "الخدمة غير متاحة الآن. حاول لاحقًا.")}</p>}
     </section>
   );
 }

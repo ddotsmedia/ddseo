@@ -12,7 +12,7 @@ export default async function Experiments({ params }: { params: Promise<{ locale
   const { org, project } = await resolveCtx();
   if (!org || !project) return <p className="text-[var(--muted)]">{T("No project yet.", "لا يوجد مشروع بعد.")}</p>;
   const res = await apiGet<E[]>(`/api/projects/${project}/experiments`, org);
-  if (!res.ok) return <p role="alert" className="text-red-600">{T("This is not available right now. Please try again later.", "الخدمة غير متاحة الآن. حاول لاحقًا.")}</p>;
+  if (!res.ok) return <p role="alert" className="text-[var(--danger)]">{T("This is not available right now. Please try again later.", "الخدمة غير متاحة الآن. حاول لاحقًا.")}</p>;
   const pct = (v: number | null | undefined) => (v === null || v === undefined ? "—" : `${v > 0 ? "+" : ""}${(v * 100).toFixed(1)}%`);
   const verdict: Record<string, string> = { positive: T("Test group did better than control", "أداء مجموعة الاختبار أفضل من الضابطة"), negative: T("Test group did worse than control", "أداء مجموعة الاختبار أسوأ من الضابطة"), inconclusive: T("No clear difference", "لا فرق واضح"), too_early: T("Too early to tell", "مبكر للحكم"), not_enough_data: T("Not enough data", "بيانات غير كافية") };
   return (

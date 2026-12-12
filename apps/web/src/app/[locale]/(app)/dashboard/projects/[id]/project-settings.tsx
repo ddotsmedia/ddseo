@@ -29,7 +29,7 @@ export function RenameForm({ org, project, name }: { org: string; project: strin
       <h2 className="font-medium">{t("rename")}</h2>
       <label className="grid gap-1 text-sm">{t("name")}<input name="name" defaultValue={name} required maxLength={120} className="input" /></label>
       <button className="btn w-fit">{t("save")}</button>
-      {msg && <p role={msg.ok ? "status" : "alert"} className={msg.ok ? "text-sm text-emerald-700" : "text-sm text-red-600"}>{msg.text}</p>}
+      {msg && <p role={msg.ok ? "status" : "alert"} className={msg.ok ? "text-sm text-[var(--accent)]" : "text-sm text-[var(--danger)]"}>{msg.text}</p>}
     </form>
   );
 }
@@ -53,17 +53,17 @@ export function ArchiveProject({ org, project, name }: { org: string; project: s
     router.refresh();
   }
   return (
-    <div className="card grid max-w-xl gap-3 border-red-200">
+    <div className="card grid max-w-xl gap-3 border-[var(--danger)]">
       <h2 className="font-medium">{t("archiveTitle")}</h2>
       <p className="text-sm text-[var(--muted)]">{t("archiveBody")}</p>
-      <button className="btn btn-ghost w-fit text-red-700" onClick={() => { setErr(null); dlg.current?.showModal(); }}>{t("archive")}</button>
+      <button className="btn btn-ghost w-fit text-[var(--danger)]" onClick={() => { setErr(null); dlg.current?.showModal(); }}>{t("archive")}</button>
       <dialog ref={dlg} className="m-auto w-[min(28rem,92vw)] rounded-xl border border-[var(--border)] p-5 backdrop:bg-black/40" aria-labelledby="archive-h">
         <h3 id="archive-h" className="text-lg font-semibold">{t("confirmTitle", { name })}</h3>
         <p className="mt-2 text-sm text-[var(--muted)]">{t("confirmBody")}</p>
-        {err && <p role="alert" className="mt-2 text-sm text-red-600">{t("archiveFailed")} {err}</p>}
+        {err && <p role="alert" className="mt-2 text-sm text-[var(--danger)]">{t("archiveFailed")} {err}</p>}
         <div className="mt-4 flex justify-end gap-2">
           <button className="btn btn-ghost" onClick={() => dlg.current?.close()}>{t("cancel")}</button>
-          <button className="btn bg-red-700" disabled={busy} onClick={confirm}>{t("confirmArchive")}</button>
+          <button className="btn bg-[var(--danger)]" disabled={busy} onClick={confirm}>{t("confirmArchive")}</button>
         </div>
       </dialog>
     </div>

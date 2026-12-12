@@ -41,7 +41,7 @@ export default function SignUp() {
         <label className="flex flex-col gap-1 text-sm">{t("email")}<input name="email" type="email" required autoComplete="email" dir="ltr" className="input" /></label>
         <label className="flex flex-col gap-1 text-sm">{t("password")}<input name="password" type="password" required minLength={10} autoComplete="new-password" className="input" /><span className="text-xs text-[var(--muted)]">{t("passwordHint")}</span></label>
         <button type="submit" disabled={pending} className="btn justify-center">{pending ? t("working") : t("submit")}</button>
-        {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
+        {error && <p role="alert" className="text-sm text-[var(--danger)]">{error}</p>}
       </form>
       <ul className="mt-4 grid gap-1 text-xs text-[var(--muted)]">{[t("tick1"), t("tick2"), t("tick3")].map((x) => <li key={x}>✓ {x}</li>)}</ul>
       <p className="mt-4 text-sm">{t("have")} <a className="underline" href={`${lp(locale)}/sign-in`}>{t("signIn")}</a></p>

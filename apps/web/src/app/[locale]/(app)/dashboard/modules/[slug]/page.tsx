@@ -12,7 +12,7 @@ export default async function ModulePage({ params }: { params: Promise<{ locale:
     <section className="card max-w-2xl">
       <h1 className="text-2xl font-semibold">{t(m.key)}</h1>
       <p className="mt-2 text-[var(--muted)]">{t(`${m.key}Desc`)}</p>
-      <p className="mt-4 inline-block rounded-full bg-slate-100 px-3 py-1 text-sm">{t("arrives", { sprint: m.sprint })}</p>
+      <p className="mt-4 inline-block rounded-full bg-[var(--background)] px-3 py-1 text-sm">{t("arrives", { sprint: m.sprint })}</p>
     </section>
   );
 }

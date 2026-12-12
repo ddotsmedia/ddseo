@@ -14,7 +14,7 @@ export default async function Analytics({ params, searchParams }: { params: Prom
   if (!org || !project) return <p className="text-[var(--muted)]">{ar ? "لا يوجد مشروع بعد." : "No project yet."}</p>;
   const days = ["7", "28", "90"].includes(sp.days ?? "") ? sp.days! : "28";
   const res = await apiGet<Res>(`/api/projects/${project}/analytics?days=${days}`, org);
-  if (!res.ok) return <p role="alert" className="text-red-600">{ar ? "الخدمة غير متاحة الآن. حاول لاحقًا." : "This is not available right now. Please try again later."}</p>;
+  if (!res.ok) return <p role="alert" className="text-[var(--danger)]">{ar ? "الخدمة غير متاحة الآن. حاول لاحقًا." : "This is not available right now. Please try again later."}</p>;
   const show = (m: Metric, v: number | null) => v === null ? "—" : m.unit === "ratio" ? `${(Math.round(v * 1000) / 10).toLocaleString(locale)}%` : v.toLocaleString(locale);
   const delta = (m: Metric) => m.value === null || m.previous === null || m.previous === 0 ? null : Math.round(((m.value - m.previous) / m.previous) * 100);
   return (

@@ -66,7 +66,7 @@ export default async function Overview({ params }: { params: Promise<{ locale: s
   if (!res.ok) return (
     // Degraded: the project summary failed, but every other section that loaded is still shown.
     <section className="grid gap-6" data-testid="overview-degraded">
-      <p role="alert" className="card text-sm text-red-600">{t("summaryUnavailable")}</p>
+      <p role="alert" className="card text-sm text-[var(--danger)]">{t("summaryUnavailable")}</p>
       <ToolCards org={org} project={project} locale={locale} />
       {easy.ok && (
         <div className="grid gap-6 lg:grid-cols-2">
@@ -95,7 +95,7 @@ export default async function Overview({ params }: { params: Promise<{ locale: s
             {expert && <><dt className="text-[var(--muted)]">{t("status")}</dt><dd>{o.latestRun?.status ?? "—"}</dd></>}
           </dl>
           {o.crawlInProgress && o.lastCrawl && <p role="status" className="mt-2 text-sm text-[var(--muted)]">{ar ? "زحف جديد قيد التنفيذ. الأرقام أدناه من آخر زحف مكتمل." : "New crawl in progress. The numbers below are from the last completed crawl."}</p>}
-          {o.latestRun?.status === "failed" && o.latestRun.failure_reason && <p role="alert" className="mt-2 text-sm text-red-600">{o.latestRun.failure_reason}</p>}
+          {o.latestRun?.status === "failed" && o.latestRun.failure_reason && <p role="alert" className="mt-2 text-sm text-[var(--danger)]">{o.latestRun.failure_reason}</p>}
         </div>
         <div className="grid gap-2 justify-items-end">
         <CrawlButton org={org} project={project} activeRun={o.latestRun?.id} activeStatus={o.latestRun?.status} disabledReason={o.crawlable ? undefined : at("sampleProject")} />

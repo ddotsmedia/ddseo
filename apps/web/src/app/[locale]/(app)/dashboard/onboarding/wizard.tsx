@@ -69,7 +69,7 @@ export function Wizard({ org, locale }: { org: string; locale: string }) {
     </ol>
   );
   const back = <button type="button" className="btn btn-ghost" onClick={() => { setErr(null); setStep(step - 1); }}>{t("back")}</button>;
-  const errBox = err && <p role="alert" className="text-sm text-red-600">{err.text}{err.upgrade && <> <a className="font-medium underline" href={`${lp(locale)}/dashboard/plan`}>{t("upgrade")}</a></>}</p>;
+  const errBox = err && <p role="alert" className="text-sm text-[var(--danger)]">{err.text}{err.upgrade && <> <a className="font-medium underline" href={`${lp(locale)}/dashboard/plan`}>{t("upgrade")}</a></>}</p>;
 
   return (
     <section className="mx-auto w-full max-w-xl" data-testid="onboarding">
@@ -98,7 +98,7 @@ export function Wizard({ org, locale }: { org: string; locale: string }) {
             </div>
             <p className="text-sm text-[var(--muted)]">{det.competitorsNeedKey ? t("q2noKey") : t("q2sub")}</p>
             {det.competitorsNeedKey && <p className="text-xs text-[var(--muted)]" data-testid="competitor-tip">{t("q2tip")}</p>}
-            <ul className="grid gap-1">{picked.map((c) => <li key={c} className="flex items-center justify-between rounded border border-[var(--border)] px-3 py-1.5 text-sm"><span dir="ltr">{c}</span><button type="button" className="text-red-600" onClick={() => setPicked(picked.filter((x) => x !== c))} aria-label={t("remove", { c })}>×</button></li>)}</ul>
+            <ul className="grid gap-1">{picked.map((c) => <li key={c} className="flex items-center justify-between rounded border border-[var(--border)] px-3 py-1.5 text-sm"><span dir="ltr">{c}</span><button type="button" className="text-[var(--danger)]" onClick={() => setPicked(picked.filter((x) => x !== c))} aria-label={t("remove", { c })}>×</button></li>)}</ul>
             {picked.length < 3 && <div className="flex gap-2"><input className="input min-w-0 flex-1" dir="ltr" value={manual} onChange={(e) => setManual(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); addManual(); } }} placeholder="competitor.com" aria-label={t("addRival")} /><button type="button" className="btn btn-ghost" onClick={addManual}>{t("add")}</button></div>}
             {errBox}
             <div className="flex items-center justify-between gap-2">{back}<div className="flex flex-wrap justify-end gap-2"><button type="button" className="btn btn-ghost" disabled={busy} onClick={() => finish(true)}>{t("startNow")}</button><button type="button" className="btn btn-ghost" onClick={() => { setPicked([]); setStep(3); }}>{t("skip")}</button><button type="button" className="btn" onClick={() => setStep(3)}>{t("next")}</button></div></div>

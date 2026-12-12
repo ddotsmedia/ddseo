@@ -20,7 +20,7 @@ export default async function PlanPage({ params }: { params: Promise<{ locale: s
   const { org, project } = await resolveCtx();
   if (!org) return <p className="text-[var(--muted)]">{ct("empty")}</p>;
   const [plan, lic, ver] = await Promise.all([apiGet<Plan>("/api/plan", org), apiGet<Lic>("/api/licence", org), project ? apiGet<Ver>(`/api/projects/${project}/verification`, org) : Promise.resolve(null)]);
-  if (!plan.ok || !lic.ok) return <p role="alert" className="text-red-600">{ct("apiUnavailable")}</p>;
+  if (!plan.ok || !lic.ok) return <p role="alert" className="text-[var(--danger)]">{ct("apiUnavailable")}</p>;
   const p = plan.data, l = lic.data;
   return (
     <section className="mx-auto grid max-w-2xl gap-5" data-testid="plan-page">

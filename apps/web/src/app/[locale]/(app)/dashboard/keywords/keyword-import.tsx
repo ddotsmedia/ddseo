@@ -50,7 +50,7 @@ export function KeywordImport({ org, project, canWrite, imports }: { org: string
           <input type="file" accept=".csv,text/csv" className="sr-only" disabled={busy} onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) void upload(f); }} />
         </label>
       ) : <p className="text-sm text-[var(--muted)]">{t("importNoWrite")}</p>}
-      {msg && <p role={msg.ok ? "status" : "alert"} className={msg.ok ? "text-sm text-emerald-700" : "text-sm text-red-600"}>{msg.text}</p>}
+      {msg && <p role={msg.ok ? "status" : "alert"} className={msg.ok ? "text-sm text-[var(--accent)]" : "text-sm text-[var(--danger)]"}>{msg.text}</p>}
       {result && result.reasons.length > 0 && <ul className="grid gap-1 text-xs text-[var(--muted)]">{result.reasons.map((r) => <li key={r}>{r}</li>)}</ul>}
       {imports.length === 0 ? <p className="text-sm text-[var(--muted)]">{t("importEmpty")}</p> : (
         <ul className="grid gap-1 text-sm">
@@ -58,8 +58,8 @@ export function KeywordImport({ org, project, canWrite, imports }: { org: string
             <li key={i.id} className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border)] py-1.5">
               <span className="break-all">{i.filename ?? "CSV"} · {i.created_at.slice(0, 10)} · {i.imported} / {i.row_count}</span>
               <span className="flex items-center gap-3">
-                {i.is_demo && <span className="rounded border border-amber-400 bg-amber-50 px-2 py-0.5 text-xs text-amber-900" data-testid="sample-badge">{t("importSample")}</span>}
-                {canWrite && <button className="text-xs text-red-600 underline" onClick={() => remove(i.id)}>{t("importDelete")}</button>}
+                {i.is_demo && <span className="rounded border border-[var(--amber)] bg-[var(--warn-bg)] px-2 py-0.5 text-xs text-[var(--warn)]" data-testid="sample-badge">{t("importSample")}</span>}
+                {canWrite && <button className="text-xs text-[var(--danger)] underline" onClick={() => remove(i.id)}>{t("importDelete")}</button>}
               </span>
             </li>
           ))}

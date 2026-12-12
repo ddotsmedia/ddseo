@@ -14,7 +14,7 @@ export default async function PromptResearch({ params }: { params: Promise<{ loc
   const { org, project } = await resolveCtx();
   if (!org || !project) return <p className="text-[var(--muted)]">{ar ? "لا يوجد مشروع بعد." : "No project yet."}</p>;
   const res = await apiGet<R>(`/api/projects/${project}/prompt-research`, org);
-  if (!res.ok) return <p role="alert" className="text-red-600">{ar ? "الخدمة غير متاحة الآن. حاول لاحقًا." : "This is not available right now. Please try again later."}</p>;
+  if (!res.ok) return <p role="alert" className="text-[var(--danger)]">{ar ? "الخدمة غير متاحة الآن. حاول لاحقًا." : "This is not available right now. Please try again later."}</p>;
   const { conversational, aiVolume } = res.data;
   const n = (v: number) => v.toLocaleString(locale);
   return (

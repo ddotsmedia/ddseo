@@ -17,18 +17,18 @@ export default async function Status({ params }: { params: Promise<{ locale: str
   const s = await load();
   const L = (en: string, ar: string) => t2({ en, ar }, locale);
   const state = (v: boolean | null) => (v === null ? L("No data yet", "لا توجد بيانات بعد") : v ? L("Operational", "يعمل") : L("Problem", "مشكلة"));
-  const cls = (v: boolean | null) => (v === null ? "text-[var(--muted)]" : v ? "text-green-700" : "text-red-600");
+  const cls = (v: boolean | null) => (v === null ? "text-[var(--muted)]" : v ? "text-[var(--accent)]" : "text-[var(--danger)]");
   return (
     <div className="max-w-2xl">
       <PageTitle locale={locale} h={t2(T, locale)} sub={t2(D, locale)} />
-      {!s ? <p role="alert" className="card p-4 text-red-600">{L("We could not reach the status service just now. If you can read this page, the website itself is up.", "تعذّر الوصول إلى خدمة الحالة الآن. إن كنت تقرأ هذه الصفحة فالموقع نفسه يعمل.")}</p> : (
+      {!s ? <p role="alert" className="card p-4 text-[var(--danger)]">{L("We could not reach the status service just now. If you can read this page, the website itself is up.", "تعذّر الوصول إلى خدمة الحالة الآن. إن كنت تقرأ هذه الصفحة فالموقع نفسه يعمل.")}</p> : (
         <div className="grid gap-4" data-testid="status">
           <ul className="grid gap-3 sm:grid-cols-2">
             <li className="card"><p className="text-sm text-[var(--muted)]">{L("Website (ddotsseo.com)", "الموقع (ddotsseo.com)")}</p><p className={`text-lg font-semibold ${cls(s.web)}`} data-testid="status-web">{state(s.web)}</p></li>
             <li className="card"><p className="text-sm text-[var(--muted)]">{L("API and database", "واجهة API وقاعدة البيانات")}</p><p className={`text-lg font-semibold ${cls(s.api)}`} data-testid="status-api">{state(s.api)}</p></li>
           </ul>
           <p className="text-sm">{L("Uptime, last 30 days", "مدة التشغيل، آخر 30 يومًا")}: <strong dir="ltr">{s.uptime30d === null ? L("not enough samples yet", "عيّنات غير كافية بعد") : `${s.uptime30d}%`}</strong> <span className="text-[var(--muted)]">({s.samples30d} {L("samples", "عيّنة")})</span></p>
-          {s.days.length > 0 && <ul className="flex flex-wrap gap-1" aria-label={L("Daily results", "النتائج اليومية")}>{s.days.map((d) => <li key={d.day} title={`${d.day}: ${d.ok}/${d.checks}`} className={`h-6 w-3 rounded-sm ${d.ok === d.checks ? "bg-green-600" : "bg-red-600"}`} />)}</ul>}
+          {s.days.length > 0 && <ul className="flex flex-wrap gap-1" aria-label={L("Daily results", "النتائج اليومية")}>{s.days.map((d) => <li key={d.day} title={`${d.day}: ${d.ok}/${d.checks}`} className={`h-6 w-3 rounded-sm ${d.ok === d.checks ? "bg-[var(--accent)]" : "bg-[var(--danger)]"}`} />)}</ul>}
           <p className="text-xs text-[var(--muted)]">{s.note}</p>
         </div>
       )}

@@ -17,7 +17,7 @@ export function GenerateButton({ org, project, month, ar }: { org: string; proje
     <span className="inline-flex items-center gap-2 print:hidden">
       <button className="btn" disabled={busy} onClick={go}>{ar ? "إنشاء / تحديث التقرير" : "Generate / refresh report"}</button>
       <button className="btn btn-ghost" onClick={() => window.print()}>{ar ? "طباعة / PDF" : "Print / save as PDF"}</button>
-      {err && <span role="alert" className="text-sm text-red-600">{err}</span>}
+      {err && <span role="alert" className="text-sm text-[var(--danger)]">{err}</span>}
     </span>
   );
 }

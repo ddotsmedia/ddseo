@@ -13,7 +13,7 @@ const inter = Inter({ subsets: ["latin"], variable: "--font-inter", display: "sw
 const arabic = IBM_Plex_Sans_Arabic({ subsets: ["arabic"], weight: ["400", "500", "600"], variable: "--font-arabic", display: "swap" });
 const jakarta = Plus_Jakarta_Sans({ subsets: ["latin"], weight: ["700", "800"], variable: "--font-jakarta", display: "swap" });
 
-export const viewport: Viewport = { themeColor: "#0b1d33" };
+export const viewport: Viewport = { themeColor: "#0e5e55" };
 
 export function generateStaticParams() {
   return routing.locales.map((locale) => ({ locale }));

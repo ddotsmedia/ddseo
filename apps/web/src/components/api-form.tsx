@@ -32,7 +32,7 @@ export function ApiForm({ org, project, path, fields, button, ok, method = "post
       <div className="flex flex-wrap items-center gap-3">
         <button className="btn" disabled={busy || !!disabledReason} title={disabledReason}>{button}</button>
         {disabledReason && <span className="text-xs text-[var(--muted)]">{disabledReason}</span>}
-        {msg && <span role={msg.ok ? "status" : "alert"} className={`text-sm ${msg.ok ? "text-[var(--muted)]" : "text-red-600"}`}>{msg.t}</span>}
+        {msg && <span role={msg.ok ? "status" : "alert"} className={`text-sm ${msg.ok ? "text-[var(--muted)]" : "text-[var(--danger)]"}`}>{msg.t}</span>}
       </div>
       {secret && <code className="block break-all rounded bg-[var(--surface)] p-2 text-xs">{secret}</code>}
     </form>

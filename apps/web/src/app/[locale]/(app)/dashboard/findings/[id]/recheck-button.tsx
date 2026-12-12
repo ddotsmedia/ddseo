@@ -29,7 +29,7 @@ export function RecheckButton({ org, findingId, pageLocal, disabled }: { org: st
   return (
     <div>
       <button type="button" className="btn" onClick={go} disabled={busy || disabled}>{busy ? t("checking") : pageLocal ? t("markFixed") : t("markFixedFull")}</button>
-      {msg && <p role="status" className={`mt-2 text-sm ${msg.ok ? "text-emerald-700" : "text-[var(--muted)]"}`}>{msg.text}</p>}
+      {msg && <p role="status" className={`mt-2 text-sm ${msg.ok ? "text-[var(--accent)]" : "text-[var(--muted)]"}`}>{msg.text}</p>}
     </div>
   );
 }

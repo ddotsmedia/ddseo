@@ -21,7 +21,7 @@ export default async function Backlinks({ params }: { params: Promise<{ locale: 
   const { org, project } = await resolveCtx();
   if (!org || !project) return <p className="text-[var(--muted)]">{ar ? "لا يوجد مشروع بعد." : "No project yet."}</p>;
   const res = await apiGet<R>(`/api/projects/${project}/backlinks`, org);
-  if (!res.ok) return <p role="alert" className="text-red-600">{ar ? "الخدمة غير متاحة الآن. حاول لاحقًا." : "This is not available right now. Please try again later."}</p>;
+  if (!res.ok) return <p role="alert" className="text-[var(--danger)]">{ar ? "الخدمة غير متاحة الآن. حاول لاحقًا." : "This is not available right now. Please try again later."}</p>;
   const r = res.data;
   const n = (v: number) => v.toLocaleString(locale);
   return (
@@ -37,7 +37,7 @@ export default async function Backlinks({ params }: { params: Promise<{ locale: 
           <ul className="grid gap-1 text-sm sm:grid-cols-2">{Object.entries(r.summary.byKind).map(([k, v]) => <li key={k} className="flex justify-between border-b border-[var(--border)] py-1"><span>{(KIND[k] ?? [k, k])[ar ? 1 : 0]}</span><b>{n(v)}</b></li>)}</ul>
           {r.changes && <p className="mt-2 text-sm">{ar ? "جديد" : "New"}: <b>{r.changes.new.length}</b> · {ar ? "مفقود" : "Lost"}: <b>{r.changes.lost.length}</b> <span className="text-[var(--muted)]">{ar ? "منذ اللقطة السابقة" : "since the previous snapshot"}</span></p>}
         </div>
-        {r.risk && <p role="note" className="rounded border border-amber-400 bg-amber-50 px-3 py-2 text-sm text-amber-900">{r.risk.note} <a className="underline" href={r.risk.policyUrl} target="_blank" rel="noreferrer">Google</a></p>}
+        {r.risk && <p role="note" className="rounded border border-[var(--amber)] bg-[var(--warn-bg)] px-3 py-2 text-sm text-[var(--warn)]">{r.risk.note} <a className="underline" href={r.risk.policyUrl} target="_blank" rel="noreferrer">Google</a></p>}
         <div className="card">
           <h2 className="mb-1 font-medium">{ar ? "نصوص الروابط" : "Anchor text"} ({r.anchors?.links ?? 0})</h2>
           <p className="text-sm text-[var(--muted)]">{Object.entries(r.anchors?.counts ?? {}).map(([k, v]) => `${k}: ${v}`).join(" · ")}</p>

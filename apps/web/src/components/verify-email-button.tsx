@@ -16,7 +16,7 @@ export function VerifyEmailButton({ org, labels }: { org: string; labels: { butt
     <span className="flex flex-wrap items-center gap-2">
       <button type="button" className="font-medium text-[var(--accent)] underline" onClick={go} disabled={state === "busy"} data-testid="verify-email-btn">{labels.button}</button>
       {state === "sent" && <span role="status">{labels.sent}</span>}
-      {state === "failed" && <span role="alert" className="text-red-600">{labels.failed}</span>}
+      {state === "failed" && <span role="alert" className="text-[var(--danger)]">{labels.failed}</span>}
       {link && <a href={link} className="underline" data-testid="verify-dev-link">{labels.devLink}</a>}
     </span>
   );

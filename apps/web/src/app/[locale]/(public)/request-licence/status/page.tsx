@@ -25,7 +25,7 @@ function Status() {
     <div className="mx-auto w-full max-w-md" data-testid="licence-status">
       <h1 className="text-3xl font-semibold">{t2({ en: "Your licence request", ar: "طلب الترخيص" }, locale)}</h1>
       {!state && !err && <p className="mt-3 text-[var(--muted)]">…</p>}
-      {err && <p role="alert" className="mt-3 text-red-600">{err}</p>}
+      {err && <p role="alert" className="mt-3 text-[var(--danger)]">{err}</p>}
       {s && <div className="card mt-4 p-4" role="status"><p className="font-medium" data-testid="status-state">{t2(s.title, locale)}</p><p className="mt-1 text-sm">{t2(s.text, locale)}</p></div>}
       <p className="mt-4 text-sm"><Link className="underline" href={`${lp(locale)}/sign-up`}>{t2({ en: "Use DDSEO free now", ar: "استخدم DDSEO مجاناً الآن" }, locale)}</Link></p>
     </div>

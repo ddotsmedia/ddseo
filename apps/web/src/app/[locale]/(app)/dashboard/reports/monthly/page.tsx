@@ -25,7 +25,7 @@ export default async function MonthlyReport({ params, searchParams }: { params: 
   if (!org || !project) return <p className="text-[var(--muted)]">{ar ? "لا يوجد مشروع بعد." : "No project yet."}</p>;
   const month = /^\d{4}-\d{2}$/.test(sp.month ?? "") ? sp.month! : lastMonth();
   const res = await apiGet<Res>(`/api/projects/${project}/monthly-report?month=${month}`, org);
-  if (!res.ok) return <p role="alert" className="text-red-600">{ar ? "الخدمة غير متاحة الآن. حاول لاحقًا." : "This is not available right now. Please try again later."}</p>;
+  if (!res.ok) return <p role="alert" className="text-[var(--danger)]">{ar ? "الخدمة غير متاحة الآن. حاول لاحقًا." : "This is not available right now. Please try again later."}</p>;
   const r = res.data;
   const show = (m: Metric, v: number | null) => v === null ? "—" : m.unit === "ratio" ? `${(Math.round(v * 1000) / 10).toLocaleString(locale)}%` : v.toLocaleString(locale);
   return (
@@ -45,7 +45,7 @@ export default async function MonthlyReport({ params, searchParams }: { params: 
             <li key={i}>{c.text} <span className="text-xs text-[var(--muted)]">{c.metricIds.map((id) => <a key={id} href={`#m-${id}`} className="ms-1 underline">{id}</a>)}</span></li>
           ))}</ul>
         </div>
-        {!r.report.context && <p role="note" className="rounded border border-amber-400 bg-amber-50 px-3 py-2 text-sm text-amber-900">{ar ? "أُنشئ هذا التقرير بصيغة قديمة. اضغط «إنشاء / تحديث التقرير» لعرضه بالمحاور الخمسة." : "This report was made in an older format. Click “Generate / refresh report” to see it in the five pillars."}</p>}
+        {!r.report.context && <p role="note" className="rounded border border-[var(--amber)] bg-[var(--warn-bg)] px-3 py-2 text-sm text-[var(--warn)]">{ar ? "أُنشئ هذا التقرير بصيغة قديمة. اضغط «إنشاء / تحديث التقرير» لعرضه بالمحاور الخمسة." : "This report was made in an older format. Click “Generate / refresh report” to see it in the five pillars."}</p>}
         {[...r.report.pillars, ...(r.report.context ? [r.report.context] : []), ...(r.report.delivery ? [r.report.delivery] : [])].map((p) => (
           <div key={p.key} className={"card" + (p.key === "delivery" || p.key === "context" ? " border-dashed" : "")}>
             <h2 className="font-medium">{ar ? AR[p.key] ?? p.title : p.title}</h2>

@@ -22,7 +22,7 @@ export default async function AiRoutinePage({ params }: { params: Promise<{ loca
       <PageHeader title={x("AI search routine", "روتين بحث الذكاء الاصطناعي")} sub={x("Weekly, monthly and quarterly checks for AI search. Automatic ticks come only from data DDSEO has observed.", "فحوصات أسبوعية وشهرية وربع سنوية لبحث الذكاء الاصطناعي. التعليم التلقائي يأتي فقط من بيانات رصدها DDSEO.")} />
       {org && project && routine?.ok && crawl?.ok && clarity?.ok
         ? <AiRoutine org={org} project={project} locale={locale} routine={routine.data} crawl={crawl.data} clarity={clarity.data} concepts={concepts?.ok ? concepts.data : null} canWrite={role !== undefined && role !== "client_viewer"} />
-        : <p role="alert" className="text-red-600">{x("The AI search routine could not load. Try again shortly.", "تعذّر تحميل روتين بحث الذكاء الاصطناعي. حاول لاحقًا.")}</p>}
+        : <p role="alert" className="text-[var(--danger)]">{x("The AI search routine could not load. Try again shortly.", "تعذّر تحميل روتين بحث الذكاء الاصطناعي. حاول لاحقًا.")}</p>}
     </section>
   );
 }

@@ -17,7 +17,7 @@ export default async function QuickWins({ params }: { params: Promise<{ locale: 
   return (
     <section className="grid gap-4">
       <PageHeader title={x("Quick wins: page-2 keywords", "فرص سريعة: كلمات الصفحة الثانية")} sub={x("Keywords ranking in positions 11 to 20, closest to page 1 first.", "كلمات في المراكز 11 إلى 20، الأقرب للصفحة الأولى أولًا.")} />
-      {!res?.ok ? <p role="alert" className="text-red-600">{x("Quick wins could not be loaded.", "تعذر تحميل الفرص السريعة.")}</p> : res.data.items.length === 0 ? (
+      {!res?.ok ? <p role="alert" className="text-[var(--danger)]">{x("Quick wins could not be loaded.", "تعذر تحميل الفرص السريعة.")}</p> : res.data.items.length === 0 ? (
         <div className="card" data-testid="quick-wins-empty"><p>{res.data.sources.rankTracker || res.data.sources.searchConsole ? x("No keywords are on page 2 right now.", "لا كلمات في الصفحة الثانية حاليًا.") : x("No rank data yet. Track some keywords or connect Google Search Console to see keywords that are close to page 1.", "لا بيانات ترتيب بعد. تتبّع بعض الكلمات أو اربط Google Search Console لترى الكلمات القريبة من الصفحة الأولى.")}</p><div className="mt-3 flex gap-2"><Link className="btn" href={`${lp(locale)}/dashboard/keywords`}>{x("Track keywords", "تتبّع الكلمات")}</Link><Link className="btn btn-ghost" href={`${lp(locale)}/dashboard/setup`}>{x("Connect Google", "اربط Google")}</Link></div></div>
       ) : (
         <div className="card overflow-x-auto p-0" data-testid="quick-wins">

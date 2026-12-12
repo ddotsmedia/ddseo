@@ -31,7 +31,7 @@ function Cell({ col, row, labels }: { col: Col; row: Record<string, unknown>; la
     case "usd": out = `$${Number(v).toFixed(2)}`; break;
     case "mono": out = <span className="font-mono text-xs">{String(v)}</span>; break;
     case "json": out = <code className="block max-w-xs truncate text-xs" title={JSON.stringify(v)}>{JSON.stringify(v)}</code>; break;
-    case "badge": out = <span className="inline-block whitespace-nowrap rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-700">{String(v)}</span>; break;
+    case "badge": out = <span className="inline-block whitespace-nowrap rounded-full bg-[var(--background)] px-2 py-0.5 text-xs font-medium text-[var(--muted)]">{String(v)}</span>; break;
     default: out = String(v);
   }
   return col.href && v !== null && v !== undefined && v !== "" ? <Link className="text-[var(--accent)] underline-offset-2 hover:underline" href={fill(col.href, row)}>{out}</Link> : <>{out}</>;
@@ -49,7 +49,7 @@ export function Dialog({ title, text, input, okLabel, cancelLabel, danger, onOk,
       {input && <label className="mt-3 grid gap-1 text-sm">{input.label}<textarea className="input" rows={3} value={v} onChange={(e) => setV(e.target.value)} maxLength={500} autoFocus /></label>}
       <div className="mt-4 flex flex-wrap justify-end gap-2">
         <button type="button" className="btn btn-ghost" onClick={onCancel}>{cancelLabel}</button>
-        <button type="button" className={`btn ${danger ? "!bg-red-700" : ""}`} disabled={!!input?.required && !v.trim()} onClick={() => onOk(v.trim())}>{okLabel}</button>
+        <button type="button" className={`btn ${danger ? "!bg-[var(--danger)]" : ""}`} disabled={!!input?.required && !v.trim()} onClick={() => onOk(v.trim())}>{okLabel}</button>
       </div>
     </dialog>
   );
@@ -88,9 +88,9 @@ export function ActionButton({ a, row, labels }: { a: RowAction; row: Record<str
   return (
     <span className="inline-flex flex-col items-start">
       {left === null
-        ? <button type="button" disabled={busy} onClick={click} className={`btn btn-ghost !px-2 !py-1 text-xs ${a.danger ? "text-red-700" : ""}`}>{a.label}</button>
+        ? <button type="button" disabled={busy} onClick={click} className={`btn btn-ghost !px-2 !py-1 text-xs ${a.danger ? "text-[var(--danger)]" : ""}`}>{a.label}</button>
         : <span className="inline-flex items-center gap-2 text-xs" role="status"><span>{a.label} · {l.undoIn} {left}s</span><button type="button" className="btn btn-ghost !px-2 !py-1 text-xs" onClick={undo}>{l.undo}</button></span>}
-      {msg && <span role="alert" className="mt-0.5 max-w-[16rem] break-words text-xs text-red-700">{msg}</span>}
+      {msg && <span role="alert" className="mt-0.5 max-w-[16rem] break-words text-xs text-[var(--danger)]">{msg}</span>}
       {dlg === "confirm" && <Dialog title={a.label} text={a.confirm} danger={a.danger} okLabel={a.label} cancelLabel={l.cancel} onCancel={() => setDlg(null)} onOk={() => { setDlg(null); start({ ...(a.body ?? {}) }); }} />}
       {dlg === "prompt" && <Dialog title={a.label} input={{ label: a.prompt!, required: true }} danger={a.danger} okLabel={a.label} cancelLabel={l.cancel} onCancel={() => setDlg(null)} onOk={(t) => { setDlg(null); start({ ...(a.body ?? {}), [a.promptKey ?? "reason"]: t }); }} />}
     </span>
@@ -150,7 +150,7 @@ export function DataTable({ cols, rows, actions = [], labels, pageSize = 20, sea
               {saved.map((f) => (
                 <span key={f.name} className="inline-flex items-center overflow-hidden rounded-full border border-[var(--border)]">
                   <button type="button" className="px-2 py-1 hover:bg-[var(--accent-tint)]" onClick={() => { setQ(f.q); setPage(0); }}>{f.name}</button>
-                  <button type="button" aria-label={`${f.name} ×`} className="px-1.5 py-1 text-[var(--muted)] hover:text-red-700" onClick={() => { const n = saved.filter((x) => x.name !== f.name); setSaved(n); writeSaved(filterKey, n); }}>×</button>
+                  <button type="button" aria-label={`${f.name} ×`} className="px-1.5 py-1 text-[var(--muted)] hover:text-[var(--danger)]" onClick={() => { const n = saved.filter((x) => x.name !== f.name); setSaved(n); writeSaved(filterKey, n); }}>×</button>
                 </span>
               ))}
             </span>
@@ -160,9 +160,9 @@ export function DataTable({ cols, rows, actions = [], labels, pageSize = 20, sea
       {selectable && sel.size > 0 && (
         <div className="card flex flex-wrap items-center gap-2 !py-2 text-sm" role="region" aria-label={l.selected}>
           <span className="font-medium">{sel.size} {l.selected}</span>
-          {bulk.map((b) => <button key={b.label} type="button" className={`btn btn-ghost !px-2 !py-1 text-xs ${b.danger ? "text-red-700" : ""}`} onClick={() => (b.danger && b.confirm ? setDlg({ kind: "bulk", b }) : void runBulk(b))}>{b.label}</button>)}
+          {bulk.map((b) => <button key={b.label} type="button" className={`btn btn-ghost !px-2 !py-1 text-xs ${b.danger ? "text-[var(--danger)]" : ""}`} onClick={() => (b.danger && b.confirm ? setDlg({ kind: "bulk", b }) : void runBulk(b))}>{b.label}</button>)}
           <button type="button" className="btn btn-ghost !px-2 !py-1 text-xs" onClick={() => setSel(new Set())}>{l.cancel}</button>
-          {bmsg && <span role="alert" className="text-xs text-red-700">{bmsg}</span>}
+          {bmsg && <span role="alert" className="text-xs text-[var(--danger)]">{bmsg}</span>}
         </div>
       )}
       {/* desktop: table */}

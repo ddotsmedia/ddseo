@@ -53,7 +53,7 @@ export default function SignIn() {
       <form onSubmit={onCode} className="mt-4 flex flex-col gap-3">
         <label className="flex flex-col gap-1 text-sm">{ar ? "الرمز من تطبيق المصادقة" : "Code from your authenticator app"}<input name="code" inputMode="numeric" autoComplete="one-time-code" required className="rounded border border-[var(--border)] bg-transparent px-2 py-1" /></label>
         <button type="submit" disabled={pending} className="btn justify-center">{ar ? "تأكيد" : "Confirm"}</button>
-        {error && <p role="alert" className="text-sm text-red-600">{ar ? "الرمز غير صحيح." : "That code is not right."}</p>}
+        {error && <p role="alert" className="text-sm text-[var(--danger)]">{ar ? "الرمز غير صحيح." : "That code is not right."}</p>}
       </form>
     </section>
   );
@@ -74,7 +74,7 @@ export default function SignIn() {
         <button type="submit" disabled={pending} className="btn justify-center">
           {t("submit")}
         </button>
-        {error && <p role="alert" className="text-sm text-red-600">{t("failed")}</p>}
+        {error && <p role="alert" className="text-sm text-[var(--danger)]">{t("failed")}</p>}
       </form>
       <p className="mt-3 text-sm"><a className="underline" href={`${lp(locale)}/forgot-password`}>{ar ? "نسيت كلمة المرور؟" : "Forgot your password?"}</a> · <a className="underline" href={`${lp(locale)}/sign-up`}>{ar ? "إنشاء حساب مجاني" : "Create a free account"}</a></p>
     </section>

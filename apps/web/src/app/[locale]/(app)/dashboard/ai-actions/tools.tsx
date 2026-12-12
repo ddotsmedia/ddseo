@@ -41,7 +41,7 @@ export function AiTools({ org, project, ar, initial, perception }: { org: string
   return (
     <div className="grid gap-5">
       <p className="text-sm text-[var(--muted)]">{ar ? "اقتراحات مكتوبة بالذكاء الاصطناعي (للكلمات فقط). تحقق منها قبل الاستخدام." : "AI-written suggestions (words only). Check them before you use them."}</p>
-      {err && <p role="alert" className="text-sm text-red-600">{err}</p>}
+      {err && <p role="alert" className="text-sm text-[var(--danger)]">{err}</p>}
       <div className="card grid gap-3">
         <h2 className="font-medium">{ar ? "أفكار كلمات مفتاحية طويلة" : "Long-tail keyword ideas"}</h2>
         <p className="text-sm text-[var(--muted)]">{ar ? "تُبنى من كلماتك المتتبَّعة واستعلامات Search Console. لا تتضمن أحجام بحث." : "Built from your tracked keywords and Search Console queries. No search volumes are claimed."}</p>

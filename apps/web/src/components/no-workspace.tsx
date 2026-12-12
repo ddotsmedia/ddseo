@@ -46,13 +46,13 @@ export function DeleteAccount({ locale }: { locale: string }) {
   }
   return (
     <details className="mt-8 max-w-md" data-testid="delete-account">
-      <summary className="cursor-pointer text-sm text-red-700">{t("title")}</summary>
+      <summary className="cursor-pointer text-sm text-[var(--danger)]">{t("title")}</summary>
       <form onSubmit={submit} className="card mt-2 grid gap-3">
         <p className="text-sm text-[var(--muted)]">{t("warn")}</p>
         <label className="grid gap-1 text-sm">{t("password")}<input name="current" type="password" required autoComplete="current-password" className="input" /></label>
         <label className="grid gap-1 text-sm">{t("confirm")}<input name="confirm" required autoComplete="off" className="input" /></label>
         <button className="btn w-fit" disabled={busy}>{t("btn")}</button>
-        {msg && <p role={msg.ok ? "status" : "alert"} className={msg.ok ? "text-sm text-emerald-700" : "text-sm text-red-600"}>{msg.text}</p>}
+        {msg && <p role={msg.ok ? "status" : "alert"} className={msg.ok ? "text-sm text-[var(--accent)]" : "text-sm text-[var(--danger)]"}>{msg.text}</p>}
       </form>
     </details>
   );

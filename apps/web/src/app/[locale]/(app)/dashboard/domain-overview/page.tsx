@@ -10,7 +10,7 @@ export default async function Page({ params }: { params: Promise<{ locale: strin
   const { org, project } = await resolveCtx();
   if (!org || !project) return <p className="text-[var(--muted)]">{x("No project yet.", "لا يوجد مشروع بعد.")}</p>;
   const [info, lists, orgs] = await Promise.all([apiGet<Info>(`/api/projects/${project}/keyword-intel`, org), apiGet<ListRow[]>(`/api/projects/${project}/keyword-lists`, org), getOrgs()]);
-  if (!info.ok) return <p role="alert" className="text-red-600">{x("This is not available right now. Please try again later.", "هذه الخدمة غير متاحة الآن. حاول لاحقًا.")}</p>;
+  if (!info.ok) return <p role="alert" className="text-[var(--danger)]">{x("This is not available right now. Please try again later.", "هذه الخدمة غير متاحة الآن. حاول لاحقًا.")}</p>;
   void orgs;
   return (
     <section className="grid max-w-6xl gap-4" data-testid="domain-overview-page">

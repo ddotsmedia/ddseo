@@ -19,12 +19,12 @@ export function OutreachLinks({ locale }: { locale: string }) {
           <label className="grid gap-1 text-sm">{x("Language", "اللغة")}<select className="input" value={lang} onChange={(e) => setLang(e.target.value)}><option value="en">English</option><option value="ar">العربية</option></select></label>
         </div>
         <button className="btn w-fit">{x("Make links", "أنشئ الروابط")}</button>
-        {err && <p role="alert" className="text-sm text-red-600">{err}</p>}
+        {err && <p role="alert" className="text-sm text-[var(--danger)]">{err}</p>}
       </form>
       {res && (
         <div className="card" data-testid="outreach-result">
           <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="font-medium">{res.links.length - res.invalid} {x("links", "رابط")}{res.invalid ? ` · ${res.invalid} ${x("not valid", "غير صالح")}` : ""}</h2><CopyButton text={all} label={x("Copy all", "نسخ الكل")} /></div>
-          <ul className="mt-2 grid gap-1 text-sm">{res.links.map((l) => <li key={l.site} className="break-all" dir="ltr">{l.url ?? <span className="text-red-600">{l.site}: {x("not a valid website", "ليس موقعًا صالحًا")}</span>}</li>)}</ul>
+          <ul className="mt-2 grid gap-1 text-sm">{res.links.map((l) => <li key={l.site} className="break-all" dir="ltr">{l.url ?? <span className="text-[var(--danger)]">{l.site}: {x("not a valid website", "ليس موقعًا صالحًا")}</span>}</li>)}</ul>
         </div>)}
     </div>
   );

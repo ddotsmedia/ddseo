@@ -5,7 +5,7 @@ import { t2 } from "@/lib/public-content";
 
 const lines = (s: FormDataEntryValue | null) => String(s ?? "").split(/\r?\n/).map((x) => x.trim()).filter(Boolean);
 type Msg = { ok: boolean; text: string } | null;
-const Note = ({ m }: { m: Msg }) => (m ? <p role={m.ok ? "status" : "alert"} className={m.ok ? "text-sm text-emerald-700" : "text-sm text-red-600"}>{m.text}</p> : null);
+const Note = ({ m }: { m: Msg }) => (m ? <p role={m.ok ? "status" : "alert"} className={m.ok ? "text-sm text-[var(--accent)]" : "text-sm text-[var(--danger)]"}>{m.text}</p> : null);
 
 export function FactsForm({ org, project, facts, locale }: { org: string; project: string; facts: Record<string, any> | null; locale: string }) {
   const [msg, setMsg] = useState<Msg>(null); const [issues, setIssues] = useState<string[]>([]); const [busy, setBusy] = useState(false);
@@ -42,7 +42,7 @@ export function FactsForm({ org, project, facts, locale }: { org: string; projec
       <label className="grid gap-1 text-sm">{L("Official profiles (sameAs, one URL per line)", "الحسابات الرسمية (sameAs، رابط لكل سطر)")}<textarea name="sameAs" rows={3} defaultValue={(facts?.sameAs ?? []).join("\n")} className="input" /></label>
       <button disabled={busy} className="btn w-fit">{L("Save facts", "حفظ الحقائق")}</button>
       <Note m={msg} />
-      {issues.length > 0 && <ul className="text-sm text-amber-700">{issues.map((i) => <li key={i}>• {i}</li>)}</ul>}
+      {issues.length > 0 && <ul className="text-sm text-[var(--warn)]">{issues.map((i) => <li key={i}>• {i}</li>)}</ul>}
     </form>
   );
 }
@@ -59,11 +59,11 @@ export function Publisher({ org, project, locale }: { org: string; project: stri
     <div className="card grid gap-3">
       <h2 className="font-medium">{L("Draft JSON-LD and llms.txt", "مسودة JSON-LD وllms.txt")}</h2>
       <button type="button" onClick={build} className="btn w-fit">{L("Generate draft", "أنشئ المسودة")}</button>
-      {err && <p role="alert" className="text-sm text-red-600">{err}</p>}
+      {err && <p role="alert" className="text-sm text-[var(--danger)]">{err}</p>}
       {out && <>
         <p className="text-xs text-[var(--muted)]">{out.note}</p>
-        <pre className="max-h-64 overflow-auto rounded bg-slate-50 p-2 text-xs" dir="ltr">{JSON.stringify(out.jsonLd, null, 2)}</pre>
-        <pre className="max-h-48 overflow-auto rounded bg-slate-50 p-2 text-xs" dir="ltr">{out.llmsTxt}</pre>
+        <pre className="max-h-64 overflow-auto rounded bg-[var(--background)] p-2 text-xs" dir="ltr">{JSON.stringify(out.jsonLd, null, 2)}</pre>
+        <pre className="max-h-48 overflow-auto rounded bg-[var(--background)] p-2 text-xs" dir="ltr">{out.llmsTxt}</pre>
       </>}
     </div>
   );
@@ -90,7 +90,7 @@ export function Templates({ org, locale }: { org: string; locale: string }) {
         <label className="grid gap-1 text-sm">{L("Language", "اللغة")}<select name="lang" defaultValue={locale} className="input"><option value="en">English</option><option value="ar">العربية</option></select></label>
       </div>
       <button className="btn w-fit">{L("Generate prompts", "أنشئ الأسئلة")}</button>
-      {err && <p role="alert" className="text-sm text-red-600">{err}</p>}
+      {err && <p role="alert" className="text-sm text-[var(--danger)]">{err}</p>}
       {list && <ul className="grid gap-1 text-sm">{list.map((p) => <li key={p}>• {p}</li>)}</ul>}
     </form>
   );
@@ -117,7 +117,7 @@ export function EntityCheck({ org, project, locale }: { org: string; project: st
       <h2 className="font-medium">{L("Entity check (Wikidata and Google Knowledge Graph)", "فحص الكيان (Wikidata وGoogle Knowledge Graph)")}</h2>
       <p className="text-xs text-[var(--muted)]">{L("Sends only your brand name to Wikidata and Google, when you press the button.", "يرسل اسم علامتك فقط إلى Wikidata وGoogle عند الضغط على الزر.")}</p>
       <button type="button" onClick={run} disabled={busy} className="btn w-fit">{L("Check entities", "افحص الكيانات")}</button>
-      {err && <p role="alert" className="text-sm text-red-600">{err}</p>}
+      {err && <p role="alert" className="text-sm text-[var(--danger)]">{err}</p>}
       {r && <>
         <ul className="grid gap-1 text-sm"><li>Wikidata: {status(r.wikidata)}</li><li>Google Knowledge Graph: {status(r.knowledgeGraph)}</li></ul>
         {[...r.wikidata.matches, ...r.knowledgeGraph.matches].length > 0 && <ul className="grid gap-1 text-xs text-[var(--muted)]">{[...r.wikidata.matches, ...r.knowledgeGraph.matches].map((m) => <li key={m.id}>{m.label ?? m.name} ({m.id}){m.description ? ` — ${m.description}` : ""}</li>)}</ul>}

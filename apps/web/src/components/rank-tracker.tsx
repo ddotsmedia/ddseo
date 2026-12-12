@@ -41,10 +41,10 @@ export function RankChart({ series, depth, locale }: { series: { at: string; sta
   return (
     <svg viewBox={`0 0 ${W} ${H}`} className="w-full max-w-xl" role="img" aria-label={x("Position history, 1 is the top", "تاريخ الترتيب، 1 هو الأعلى")} data-testid="rank-chart">
       <line x1={P} x2={W - P} y1={H - P} y2={H - P} stroke="var(--border)" /><text x={4} y={P + 4} fontSize="10" fill="var(--muted)">1</text><text x={4} y={H - P + 4} fontSize="10" fill="var(--muted)">{max}</text>
-      {segs.map((d, i) => <path key={i} d={d} fill="none" stroke="var(--accent, #2563eb)" strokeWidth="2" />)}
+      {segs.map((d, i) => <path key={i} d={d} fill="none" stroke="var(--accent)" strokeWidth="2" />)}
       {series.map((s, i) => s.status !== "ok" ? <line key={i} x1={px(i)} x2={px(i)} y1={H - P - 4} y2={H - P + 4} stroke="var(--muted)" strokeWidth="2"><title>{x("Check failed", "فشل الفحص")} {day(s.at)}</title></line>
         : s.rank === null ? <circle key={i} cx={px(i)} cy={H - P} r="3.5" fill="none" stroke="var(--muted)"><title>{x(`Outside the top ${max}`, `خارج أول ${max}`)} {day(s.at)}</title></circle>
-        : <circle key={i} cx={px(i)} cy={py(s.rank)} r="3" fill="var(--accent, #2563eb)"><title>#{s.rank} {day(s.at)}</title></circle>)}
+        : <circle key={i} cx={px(i)} cy={py(s.rank)} r="3" fill="var(--accent)"><title>#{s.rank} {day(s.at)}</title></circle>)}
       <text x={P} y={H - 4} fontSize="10" fill="var(--muted)">{day(series[0]!.at)}</text><text x={W - P} y={H - 4} fontSize="10" textAnchor="end" fill="var(--muted)">{day(series[series.length - 1]!.at)}</text>
     </svg>
   );
@@ -106,7 +106,7 @@ export function RankTracker({ org, project, locale, data, canWrite, filters }: {
       {data.distribution ? (
         <div className="card" data-testid="distribution">
           <h2 className="mb-2 font-medium">{x("Where your keywords rank", "أين تترتب كلماتك")}</h2>
-          <ul className="grid gap-1 text-sm">{BUCKETS.map(([k, label]) => <li key={k} className="grid grid-cols-[4rem_1fr_3rem] items-center gap-2"><span>{label}</span><span className="h-3 rounded bg-[var(--border)]"><span className="block h-3 rounded bg-[var(--accent,#2563eb)]" style={{ width: `${data.distribution!.total ? (data.distribution![k] / data.distribution!.total) * 100 : 0}%` }} /></span><span className="text-end">{data.distribution![k]}</span></li>)}
+          <ul className="grid gap-1 text-sm">{BUCKETS.map(([k, label]) => <li key={k} className="grid grid-cols-[4rem_1fr_3rem] items-center gap-2"><span>{label}</span><span className="h-3 rounded bg-[var(--border)]"><span className="block h-3 rounded bg-[var(--accent)]" style={{ width: `${data.distribution!.total ? (data.distribution![k] / data.distribution!.total) * 100 : 0}%` }} /></span><span className="text-end">{data.distribution![k]}</span></li>)}
             <li className="grid grid-cols-[4rem_1fr_3rem] items-center gap-2 text-[var(--muted)]"><span>{x("Outside", "خارج")}</span><span className="h-3 rounded bg-[var(--border)]"><span className="block h-3 rounded bg-[var(--muted)]" style={{ width: `${(data.distribution.outside / data.distribution.total) * 100}%` }} /></span><span className="text-end">{data.distribution.outside}</span></li></ul>
           <p className="mt-1 text-xs text-[var(--muted)]">{x(`${data.distribution.total} keyword checks that succeeded; failed or missing checks are left out.`, `${data.distribution.total} فحصًا ناجحًا؛ الفحوص الفاشلة أو الناقصة مستبعدة.`)}</p>
         </div>
@@ -121,7 +121,7 @@ export function RankTracker({ org, project, locale, data, canWrite, filters }: {
                 <td className="p-3">{r.keyword}<div className="text-xs text-[var(--muted)]">{r.setName}{r.tags.length ? ` · ${r.tags.join(", ")}` : ""}</div></td>
                 <td className="p-3 text-xs">{eng(r.engine)} · {r.device === "mobile" ? x("Phone", "هاتف") : x("Computer", "حاسوب")} · {r.country}{r.city ? ` · ${r.city}` : ""}</td>
                 <td className="p-3">{rankText(r, x, depthOf(r.setId))}</td>
-                <td className="p-3">{r.change === null || r.change === 0 ? dash : r.change > 0 ? <span className="text-emerald-700">▲ {r.change}</span> : <span className="text-red-700">▼ {-r.change}</span>}</td>
+                <td className="p-3">{r.change === null || r.change === 0 ? dash : r.change > 0 ? <span className="text-[var(--accent)]">▲ {r.change}</span> : <span className="text-[var(--danger)]">▼ {-r.change}</span>}</td>
                 <td className="break-all p-3 text-xs" dir="ltr">{r.url ?? dash}</td>
                 <td className="p-3 text-xs">{day(r.observedAt)}</td>
                 <td className="p-3"><History org={org} project={project} row={r} depth={depthOf(r.setId)} locale={locale} /></td>

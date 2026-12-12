@@ -43,23 +43,23 @@ export function TwoFactor() {
       {on === null ? null : codes ? (
         <div className="mt-3 grid gap-3 text-sm" data-testid="backup-codes">
           <p>{t("Backup codes. Each works once if you lose your authenticator. They are shown only now.", "رموز احتياطية. يعمل كل رمز مرة واحدة إذا فقدت تطبيق المصادقة. تظهر الآن فقط.")}</p>
-          <pre className="overflow-x-auto rounded bg-slate-100 p-2" dir="ltr">{codes.join("\n")}</pre>
+          <pre className="overflow-x-auto rounded bg-[var(--background)] p-2" dir="ltr">{codes.join("\n")}</pre>
           <div className="flex flex-wrap gap-2"><button type="button" className="btn btn-ghost" onClick={() => copy("codes", codes.join("\n"))}>{copied === "codes" ? t("Copied", "تم النسخ") : t("Copy", "نسخ")}</button><button type="button" className="btn btn-ghost" onClick={() => download(codes.join("\n"))}>{t("Download", "تنزيل")}</button><button type="button" className="btn" data-testid="codes-saved" onClick={() => setCodes(null)}>{t("Saved them", "حفظتها")}</button></div>
         </div>
       ) : setup ? (
         <div className="mt-3 grid gap-3 text-sm">
           <p>{t("Scan this QR code with your authenticator app.", "امسح رمز QR هذا بتطبيق المصادقة.")}</p>
-          {qr ? <img src={qr} alt={t("Two-factor QR code", "رمز QR للمصادقة الثنائية")} width={224} height={224} className="max-w-full rounded bg-white" data-testid="totp-qr" /> : <div className="h-56 w-56 max-w-full animate-pulse rounded bg-slate-100" />}
+          {qr ? <img src={qr} alt={t("Two-factor QR code", "رمز QR للمصادقة الثنائية")} width={224} height={224} className="max-w-full rounded bg-white" data-testid="totp-qr" /> : <div className="h-56 w-56 max-w-full animate-pulse rounded bg-[var(--background)]" />}
           <p className="text-[var(--muted)]">{t("Can't scan? In your authenticator app choose 'Enter a setup key'", "لا يمكنك المسح؟ في تطبيق المصادقة اختر «إدخال مفتاح الإعداد»")}</p>
-          <div className="flex flex-wrap items-center gap-2"><code className="break-all rounded bg-slate-100 p-2" dir="ltr" data-testid="totp-secret">{setup.secret}</code><button type="button" className="btn btn-ghost" onClick={() => copy("key", setup.secret)}>{copied === "key" ? t("Copied", "تم النسخ") : t("Copy", "نسخ")}</button></div>
+          <div className="flex flex-wrap items-center gap-2"><code className="break-all rounded bg-[var(--background)] p-2" dir="ltr" data-testid="totp-secret">{setup.secret}</code><button type="button" className="btn btn-ghost" onClick={() => copy("key", setup.secret)}>{copied === "key" ? t("Copied", "تم النسخ") : t("Copy", "نسخ")}</button></div>
           <form onSubmit={verify} className="flex flex-wrap items-end gap-2"><label className="grid gap-1">{t("6-digit code", "الرمز المكوّن من 6 أرقام")}<input name="code" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} required className={cls} /></label><button className="btn">{t("Confirm", "تأكيد")}</button></form>
         </div>
       ) : on ? (
-        <form onSubmit={disable} className="mt-3 flex flex-wrap items-end gap-2 text-sm"><span className="font-medium text-emerald-700">{t("On", "مفعّل")}</span><label className="grid gap-1">{t("Password to turn off", "كلمة المرور للإيقاف")}<input name="password" type="password" required autoComplete="current-password" className={cls} /></label><button className="btn btn-ghost">{t("Turn off", "إيقاف")}</button></form>
+        <form onSubmit={disable} className="mt-3 flex flex-wrap items-end gap-2 text-sm"><span className="font-medium text-[var(--accent)]">{t("On", "مفعّل")}</span><label className="grid gap-1">{t("Password to turn off", "كلمة المرور للإيقاف")}<input name="password" type="password" required autoComplete="current-password" className={cls} /></label><button className="btn btn-ghost">{t("Turn off", "إيقاف")}</button></form>
       ) : (
         <form onSubmit={enable} className="mt-3 flex flex-wrap items-end gap-2 text-sm"><label className="grid gap-1">{t("Password", "كلمة المرور")}<input name="password" type="password" required autoComplete="current-password" className={cls} /></label><button className="btn">{t("Turn on", "تفعيل")}</button></form>
       )}
-      {msg && <p role={msg.ok ? "status" : "alert"} className={`mt-2 text-sm ${msg.ok ? "text-green-600" : "text-red-600"}`}>{msg.text}</p>}
+      {msg && <p role={msg.ok ? "status" : "alert"} className={`mt-2 text-sm ${msg.ok ? "text-[var(--accent)]" : "text-[var(--danger)]"}`}>{msg.text}</p>}
     </div>
   );
 }

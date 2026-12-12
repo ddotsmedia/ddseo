@@ -31,7 +31,7 @@ export function AdminForm({ path, method = "POST", fields, submit, okText, reloa
     <form onSubmit={onSubmit} className="card grid max-w-2xl gap-3">
       <div className="grid gap-3 sm:grid-cols-2">{fields.map((fl) => <label key={fl.name} className="grid gap-1 text-sm">{fl.label}<input name={fl.name} type={fl.type ?? "text"} placeholder={fl.placeholder} defaultValue={fl.defaultValue ?? undefined} className="input" /></label>)}</div>
       <button className="btn w-fit" disabled={busy}>{submit}</button>
-      {msg && <p role={msg.ok ? "status" : "alert"} className={`text-sm ${msg.ok ? "text-emerald-700" : "text-red-700"}`}>{msg.text}</p>}
+      {msg && <p role={msg.ok ? "status" : "alert"} className={`text-sm ${msg.ok ? "text-[var(--accent)]" : "text-[var(--danger)]"}`}>{msg.text}</p>}
     </form>
   );
 }
@@ -98,7 +98,7 @@ export function SendEmailForm({ userId, templates, labels }: { userId: string; t
       <label className="grid gap-1 text-sm">{labels.subject}<input className="input" value={subject} onChange={(e) => setSubject(e.target.value)} required maxLength={200} dir={loc === "ar" ? "rtl" : "ltr"} /></label>
       <label className="grid gap-1 text-sm">{labels.message}<textarea className="input" rows={6} value={body} onChange={(e) => setBody(e.target.value)} required maxLength={4000} dir={loc === "ar" ? "rtl" : "ltr"} /></label>
       <button className="btn w-fit" disabled={busy}>{labels.send}</button>
-      {msg && <p role={msg.ok ? "status" : "alert"} className={`text-sm ${msg.ok ? "text-emerald-700" : "text-red-700"}`}>{msg.text}</p>}
+      {msg && <p role={msg.ok ? "status" : "alert"} className={`text-sm ${msg.ok ? "text-[var(--accent)]" : "text-[var(--danger)]"}`}>{msg.text}</p>}
     </form>
   );
 }

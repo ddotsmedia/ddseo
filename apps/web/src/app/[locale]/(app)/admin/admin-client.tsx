@@ -28,7 +28,7 @@ export function CreateBatch() {
           <label className="grid gap-1 text-sm">{t("bindDomain")}<input name="domain" className="input" placeholder="company.com" /></label>
         </div>
         <button className="btn w-fit">{t("generate")}</button>
-        {err && <p role="alert" className="text-sm text-red-600">{err}</p>}
+        {err && <p role="alert" className="text-sm text-[var(--danger)]">{err}</p>}
       </form>
       {res && (
         <div className="card max-w-xl">
@@ -50,7 +50,7 @@ export function RowActions({ id, status, suspended }: { id: string; status: stri
       {status === "unused" && <button className="btn btn-ghost" onClick={() => { const e = window.prompt("Bind to email (empty = none)"); if (e !== null) act("bind", { email: e || undefined }); }}>Bind</button>}
       {status === "redeemed" && <button className="btn btn-ghost" onClick={() => act("extend", { days: 30 })}>{t("extend")}</button>}
       {status === "redeemed" && <button className="btn btn-ghost" onClick={() => act(suspended ? "unsuspend" : "suspend")}>{suspended ? t("unsuspend") : t("suspend")}</button>}
-      {status !== "revoked" && <button className="btn btn-ghost text-red-700" onClick={() => { if (confirm(t("confirmRevoke"))) act("revoke"); }}>{t("revoke")}</button>}
+      {status !== "revoked" && <button className="btn btn-ghost text-[var(--danger)]" onClick={() => { if (confirm(t("confirmRevoke"))) act("revoke"); }}>{t("revoke")}</button>}
     </span>
   );
 }

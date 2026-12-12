@@ -13,7 +13,7 @@ export default async function Migration({ params }: { params: Promise<{ locale: 
   return (
     <section className="grid max-w-5xl gap-4">
       <PageHeader title={x("Site migration assistant", "مساعد نقل الموقع")} sub={x("Moving to a new address or platform? Map every old page to its new page and check nothing was lost.", "تنقل إلى عنوان أو منصة جديدة؟ طابِق كل صفحة قديمة بصفحتها الجديدة وتأكد أنه لم يضِع شيء.")} />
-      {runs.ok ? <MigrationTool org={org} project={project} locale={locale} runs={runs.data} /> : <p role="alert" className="text-red-600">{x("Crawls could not be loaded. Try again shortly.", "تعذر تحميل الزحوفات. حاول مجددًا بعد قليل.")}</p>}
+      {runs.ok ? <MigrationTool org={org} project={project} locale={locale} runs={runs.data} /> : <p role="alert" className="text-[var(--danger)]">{x("Crawls could not be loaded. Try again shortly.", "تعذر تحميل الزحوفات. حاول مجددًا بعد قليل.")}</p>}
     </section>
   );
 }

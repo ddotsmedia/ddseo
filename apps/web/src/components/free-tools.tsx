@@ -30,7 +30,7 @@ function Frame({ slug, children, hint, fields }: { slug: string; hint?: ReactNod
       </form>
       {fields}
       {hint && <p className="mt-2 text-xs text-[var(--muted)]">{hint}</p>}
-      {err && <p role="alert" className="mt-3 text-sm text-red-600">{err}</p>}
+      {err && <p role="alert" className="mt-3 text-sm text-[var(--danger)]">{err}</p>}
       {r && <section className="mt-6 grid gap-4" data-testid={`tool-result-${slug}`}>{children(r, locale)}<p className="text-xs text-[var(--muted)]">{r.note}</p><Cta locale={locale} /></section>}
     </div>
   );
@@ -46,9 +46,9 @@ function Cta({ locale }: { locale: string }) {
   );
 }
 
-const sevCls = (s: string) => (s === "error" ? "text-red-600" : "text-amber-600");
+const sevCls = (s: string) => (s === "error" ? "text-[var(--danger)]" : "text-[var(--warn)]");
 function IssueList({ issues, locale }: { issues: Issue[]; locale: string }) {
-  if (!issues.length) return <p className="text-sm text-green-700">{t2({ en: "No problems found.", ar: "لم نجد مشكلات." }, locale)}</p>;
+  if (!issues.length) return <p className="text-sm text-[var(--accent)]">{t2({ en: "No problems found.", ar: "لم نجد مشكلات." }, locale)}</p>;
   return <ul className="grid gap-1 text-sm">{issues.map((i, n) => <li key={n} className={sevCls(i.severity)}>{i.severity === "error" ? "✕ " : "! "}{issueText(i, locale)}</li>)}</ul>;
 }
 const word = (s: string, locale: string) => t2(({ allowed: { en: "allowed", ar: "مسموح" }, blocked: { en: "blocked", ar: "محظور" }, unknown: { en: "unknown", ar: "غير معروف" } } as Record<string, { en: string; ar: string }>)[s] ?? { en: s, ar: s }, locale);
@@ -58,7 +58,7 @@ export function RobotsTool() {
     <>
       <h2 className="text-xl font-semibold">{r.host}</h2>
       {!r.read && <p className="text-sm text-[var(--muted)]">{t2({ en: "We could not read robots.txt, so access is unknown for some bots.", ar: "تعذّرت قراءة robots.txt، فوصول بعض البوتات غير معروف." }, l)}</p>}
-      <ul className="flex flex-wrap gap-2 text-sm">{r.bots.map((b: Any) => <li key={b.bot} className="card px-3 py-1">{b.bot}: <strong className={b.status === "blocked" ? "text-red-600" : ""}>{word(b.status, l)}</strong></li>)}</ul>
+      <ul className="flex flex-wrap gap-2 text-sm">{r.bots.map((b: Any) => <li key={b.bot} className="card px-3 py-1">{b.bot}: <strong className={b.status === "blocked" ? "text-[var(--danger)]" : ""}>{word(b.status, l)}</strong></li>)}</ul>
       {r.sitemaps.length > 0 && <p className="text-sm" dir="ltr">Sitemap: {r.sitemaps.join(", ")}</p>}
     </>
   )}</Frame>;
@@ -83,7 +83,7 @@ export function SchemaTool() {
       {d.blocks.length === 0 && <p className="text-sm text-[var(--muted)]">{t2({ en: "No JSON-LD found on this page.", ar: "لا توجد بيانات JSON-LD في هذه الصفحة." }, locale)}</p>}
       {d.blocks.map((b: Any, i: number) => (
         <div key={i} className="card grid gap-2 p-3">
-          {!b.ok && <p className="text-sm text-red-600">{t2({ en: "Not valid JSON", ar: "JSON غير صالح" }, locale)}: <span dir="ltr">{b.error}</span></p>}
+          {!b.ok && <p className="text-sm text-[var(--danger)]">{t2({ en: "Not valid JSON", ar: "JSON غير صالح" }, locale)}: <span dir="ltr">{b.error}</span></p>}
           {b.nodes.map((n: Any, j: number) => <div key={j}><h3 className="font-medium" dir="ltr">{n.type}</h3><IssueList issues={n.issues} locale={locale} /></div>)}
         </div>
       ))}
@@ -101,7 +101,7 @@ export function SchemaTool() {
           <button type="submit" disabled={busy} className="btn w-fit">{busy ? "…" : t2({ en: "Check", ar: "افحص" }, locale)}</button>
         </form>
       )}
-      {err && <p role="alert" className="mt-3 text-sm text-red-600">{err}</p>}
+      {err && <p role="alert" className="mt-3 text-sm text-[var(--danger)]">{err}</p>}
       {r && show(r)}
     </div>
   );
@@ -155,7 +155,7 @@ export function MetaTool() {
         <input value={url} onChange={(e) => setUrl(e.target.value)} placeholder={L("example.com/page (optional, loads its title and description)", "example.com/page (اختياري، لتحميل عنوانها ووصفها)")} className="input min-w-0" dir="ltr" aria-label={L("Page address", "عنوان الصفحة")} />
         <button type="submit" disabled={busy || !url} className="btn btn-ghost">{busy ? "…" : L("Load from page", "حمّل من الصفحة")}</button>
       </form>
-      {err && <p role="alert" className="text-sm text-red-600">{err}</p>}
+      {err && <p role="alert" className="text-sm text-[var(--danger)]">{err}</p>}
       <div className="grid gap-2">
         <label className="grid gap-1 text-sm">{L("Title", "العنوان")} <span className="text-xs text-[var(--muted)]">{title.length} / {GOOGLE_TITLE}</span><input value={title} onChange={(e) => setTitle(e.target.value)} className="input" dir="auto" data-testid="meta-title" /></label>
         <label className="grid gap-1 text-sm">{L("Description", "الوصف")} <span className="text-xs text-[var(--muted)]">{desc.length} / {GOOGLE_DESC}</span><textarea value={desc} onChange={(e) => setDesc(e.target.value)} rows={3} className="input" dir="auto" data-testid="meta-desc" /></label>

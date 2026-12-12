@@ -13,7 +13,7 @@ export default async function VoicePage({ params }: { params: Promise<{ locale: 
   return (
     <section className="grid gap-4">
       <PageHeader title={x("Brand voice check", "فحص صوت العلامة")} sub={x("Set your voice rules once. AI drafts, title options and any text you paste are checked against them.", "حدّد قواعد صوتك مرة واحدة. تُفحص مسودات الذكاء وخيارات العناوين وأي نص تلصقه وفقها.")} />
-      {org && project && res?.ok ? <BrandVoiceForm org={org} project={project} locale={locale} initial={res.data.voice} /> : <p role="alert" className="text-red-600">{x("Brand voice could not be loaded.", "تعذر تحميل صوت العلامة.")}</p>}
+      {org && project && res?.ok ? <BrandVoiceForm org={org} project={project} locale={locale} initial={res.data.voice} /> : <p role="alert" className="text-[var(--danger)]">{x("Brand voice could not be loaded.", "تعذر تحميل صوت العلامة.")}</p>}
     </section>
   );
 }

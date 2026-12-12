@@ -67,7 +67,7 @@ export function AdminToolbar({ locale, s }: { locale: string; s: Strings }) {
       <button type="button" className="btn btn-ghost !min-h-9 text-sm" onClick={() => setOpen(true)} aria-label={s.search}>🔍 {s.search} <kbd className="ms-2 hidden rounded border border-[var(--border)] px-1 text-xs sm:inline">Ctrl K</kbd></button>
       <div className="relative">
         <button type="button" className="btn btn-ghost !min-h-9 text-sm" aria-label={s.bell} aria-expanded={bell} onClick={() => setBell((b) => !b)}>
-          🔔{unseen > 0 && <span className="rounded-full bg-red-600 px-1.5 text-xs text-white" data-testid="bell-count">{unseen}</span>}
+          🔔{unseen > 0 && <span className="rounded-full bg-[var(--danger)] px-1.5 text-xs text-white" data-testid="bell-count">{unseen}</span>}
         </button>
         {bell && (
           <div className="absolute end-0 z-30 mt-1 w-72 max-w-[90vw] rounded-lg border border-[var(--border)] bg-[var(--surface)] p-2 shadow" role="region" aria-label={s.bell}>

@@ -13,7 +13,7 @@ export default async function Referral({ params }: { params: Promise<{ locale: s
   return (
     <section className="grid max-w-3xl gap-4">
       <PageHeader title={x("Invite a company", "ادعُ شركة")} sub={x("Earn 30 extra licence days for every company that redeems a key.", "اكسب 30 يومًا إضافيًا على ترخيصك عن كل شركة تستخدم مفتاحًا.")} />
-      {res.ok ? <ReferralPanel org={org} locale={locale} data={res.data} /> : <p role="alert" className="text-red-600">{x("This is not available right now. Please try again later.", "الخدمة غير متاحة الآن. حاول لاحقًا.")}</p>}
+      {res.ok ? <ReferralPanel org={org} locale={locale} data={res.data} /> : <p role="alert" className="text-[var(--danger)]">{x("This is not available right now. Please try again later.", "الخدمة غير متاحة الآن. حاول لاحقًا.")}</p>}
     </section>
   );
 }

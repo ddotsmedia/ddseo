@@ -13,7 +13,7 @@ export default async function Team({ params }: { params: Promise<{ locale: strin
   return (
     <section className="grid max-w-3xl gap-4">
       <PageHeader title={x("Team", "الفريق")} sub={x("Invite colleagues and clients and choose what each person can do.", "ادعُ زملاءك وعملاءك وحدّد ما يستطيع كل شخص فعله.")} />
-      {org && res?.ok ? <TeamManager org={org} locale={locale} data={res.data} /> : <p role="alert" className="text-red-600">{x("Team could not be loaded. Try again shortly.", "تعذر تحميل الفريق. حاول مجددًا بعد قليل.")}</p>}
+      {org && res?.ok ? <TeamManager org={org} locale={locale} data={res.data} /> : <p role="alert" className="text-[var(--danger)]">{x("Team could not be loaded. Try again shortly.", "تعذر تحميل الفريق. حاول مجددًا بعد قليل.")}</p>}
     </section>
   );
 }

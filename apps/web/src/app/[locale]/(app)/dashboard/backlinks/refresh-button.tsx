@@ -12,7 +12,7 @@ export function RefreshButton({ org, project, ar, available }: { org: string; pr
     <div className="flex flex-wrap items-center gap-3">
       <button className="btn" disabled={busy || !available} onClick={go}>{ar ? "حدّث الروابط الخلفية" : "Refresh backlinks"}</button>
       {!available && <span className="text-xs text-[var(--muted)]">{ar ? "غير مفعّل بعد: يحتاج حساب DataForSEO." : "Not set up yet: needs a DataForSEO account."}</span>}
-      {err && <span role="alert" className="text-sm text-red-600">{err}</span>}
+      {err && <span role="alert" className="text-sm text-[var(--danger)]">{err}</span>}
     </div>
   );
 }

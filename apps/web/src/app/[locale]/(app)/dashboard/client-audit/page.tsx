@@ -13,7 +13,7 @@ export default async function ClientAuditPage({ params }: { params: Promise<{ lo
   return (
     <section className="grid max-w-4xl gap-4">
       <PageHeader title={x("Client audit in 6 steps", "تدقيق العميل في 6 خطوات")} sub={x("Crawl, speed, titles, content gaps, links and the action plan. Each step shows its status, top issues and one fix. No overall score.", "الزحف والسرعة والعناوين وفجوات المحتوى والروابط وخطة العمل. كل خطوة تعرض حالتها وأهم المشكلات وإصلاحاً واحداً. بلا درجة إجمالية.")} />
-      {res?.ok ? <ClientAuditView locale={locale} audit={res.data} /> : <p role="alert" className="text-red-600">{x("The audit could not be loaded.", "تعذر تحميل التدقيق.")}</p>}
+      {res?.ok ? <ClientAuditView locale={locale} audit={res.data} /> : <p role="alert" className="text-[var(--danger)]">{x("The audit could not be loaded.", "تعذر تحميل التدقيق.")}</p>}
     </section>
   );
 }

@@ -12,7 +12,7 @@ export default async function Changes({ params }: { params: Promise<{ locale: st
   const { org, project } = await resolveCtx();
   if (!org || !project) return <p className="text-[var(--muted)]">{T("No project yet.", "لا يوجد مشروع بعد.")}</p>;
   const [cs, tk] = await Promise.all([apiGet<{ changes: Ch[] }>(`/api/projects/${project}/changes`, org), apiGet<Tok[]>(`/api/projects/${project}/delivery-tokens`, org)]);
-  if (!cs.ok) return <p role="alert" className="text-red-600">{T("This is not available right now. Please try again later.", "الخدمة غير متاحة الآن. حاول لاحقًا.")}</p>;
+  if (!cs.ok) return <p role="alert" className="text-[var(--danger)]">{T("This is not available right now. Please try again later.", "الخدمة غير متاحة الآن. حاول لاحقًا.")}</p>;
   const label: Record<string, string> = { pending_approval: T("Waiting for approval", "بانتظار الموافقة"), approved: T("Approved, waiting for your agent", "موافَق عليه بانتظار الوكيل"), scheduled: T("Scheduled", "مجدول"), paused: T("Paused", "متوقف"), delivered: T("Sent to your agent", "أُرسل إلى الوكيل"), applied: T("Applied, not yet checked", "طُبّق ولم يُفحص"), verified: T("Verified on the live page", "تم التحقق على الصفحة الحية"), failed_verification: T("Applied but the live page does not match", "طُبّق لكن الصفحة الحية لا تطابق"), conflict: T("Stopped: the page changed since this was prepared", "أُوقف: تغيّرت الصفحة منذ التحضير"), rejected: T("Rejected", "مرفوض"), rollback_requested: T("Rollback requested", "طُلب التراجع"), rolled_back: T("Rolled back", "تم التراجع"), rollback_conflict: T("Not rolled back: someone edited the page since", "لم يتم التراجع: عُدّلت الصفحة منذ ذلك") };
   const P = `/api/changes`;
   return (

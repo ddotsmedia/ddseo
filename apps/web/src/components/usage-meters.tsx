@@ -20,7 +20,7 @@ export function UsageMeters({ meters, locale }: { meters: Meter[]; locale: strin
       {meters.map((m) => {
         const lab = LIMIT_LABELS[m.kind]; if (!lab) return null;
         const pct = m.limit > 0 ? Math.min(100, Math.round((m.used / m.limit) * 100)) : 100;
-        const colour = pct >= 100 ? "bg-red-600" : pct >= 80 ? "bg-amber-500" : "bg-[var(--accent)]";
+        const colour = pct >= 100 ? "bg-[var(--danger)]" : pct >= 80 ? "bg-[var(--amber)]" : "bg-[var(--accent)]";
         const per = PERIOD[lab.period]![ar ? "ar" : "en"];
         return (
           <li key={m.kind}>

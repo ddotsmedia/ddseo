@@ -22,7 +22,7 @@ function Verify() {
     <div className="max-w-md">
       <h1 className="text-3xl font-semibold">{t2({ en: "Your free licence key", ar: "مفتاح ترخيصك المجاني" }, locale)}</h1>
       {!res && !err && <p className="mt-3 text-[var(--muted)]">…</p>}
-      {err && <p role="alert" className="mt-3 text-red-600">{err}</p>}
+      {err && <p role="alert" className="mt-3 text-[var(--danger)]">{err}</p>}
       {res?.status === "pending_approval" && <div className="card mt-4 p-4" role="status"><p className="font-medium">{t2({ en: "Email confirmed", ar: "تم تأكيد البريد" }, locale)}</p><p className="mt-1 text-sm">{t2({ en: "Your request is being reviewed. We will email your licence key when it is approved.", ar: "طلبك قيد المراجعة. سنرسل مفتاح الترخيص إلى بريدك عند الموافقة." }, locale)}</p></div>}
       {res?.key && (
         <div className="card mt-4 p-4" role="status">

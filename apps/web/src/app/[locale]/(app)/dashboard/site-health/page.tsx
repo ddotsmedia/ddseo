@@ -23,7 +23,7 @@ export default async function SiteHealth({ params, searchParams }: { params: Pro
   const { org, project } = await resolveCtx();
   if (!org || !project) return <p className="text-[var(--muted)]">{ct("empty")}</p>;
   const res = await apiGet<Finding[]>(`/api/projects/${project}/findings`, org);
-  if (!res.ok) return <p role="alert" className="text-red-600">{ct("apiUnavailable")}</p>;
+  if (!res.ok) return <p role="alert" className="text-[var(--danger)]">{ct("apiUnavailable")}</p>;
 
   const all = res.data;
   const uniq = (k: "rule_id" | "template_key") => [...new Set(all.map((f) => f[k]))].sort();

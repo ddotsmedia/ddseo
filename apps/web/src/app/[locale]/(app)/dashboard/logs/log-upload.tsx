@@ -18,7 +18,7 @@ export function LogUpload({ org, project, ar }: { org: string; project: string; 
   return (
     <div className="grid gap-2">
       <input type="file" accept=".log,.txt,text/plain" disabled={busy} aria-label={ar ? "ملف السجل" : "Log file"} onChange={async (e) => { const f = e.target.files?.[0]; if (f) await send(await f.text()); }} />
-      {msg && <p role={msg.ok ? "status" : "alert"} className={`text-sm ${msg.ok ? "text-[var(--muted)]" : "text-red-600"}`}>{msg.t}</p>}
+      {msg && <p role={msg.ok ? "status" : "alert"} className={`text-sm ${msg.ok ? "text-[var(--muted)]" : "text-[var(--danger)]"}`}>{msg.t}</p>}
     </div>
   );
 }

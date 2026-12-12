@@ -23,7 +23,7 @@ export function ChecklistWidget({ steps, locale, labels, optional = [] }: { step
         <button type="button" className="text-sm text-[var(--muted)] underline" onClick={() => { setHidden(true); try { localStorage.setItem("ddseo_checklist_dismissed", "1"); } catch { /* ignore */ } }}>{labels.dismiss}</button></div>
       <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-[var(--border)]" role="progressbar" aria-valuemin={0} aria-valuemax={steps.length} aria-valuenow={n}><div className="h-full bg-[var(--accent)]" style={{ width: `${(n / steps.length) * 100}%` }} /></div>
       <ol className="mt-3 grid gap-1.5 text-sm">{steps.map((s) => { const l = labels.steps[s.id]; if (!l) return null; const d = isDone(s); return (
-        <li key={s.id} className="flex flex-wrap items-center gap-2"><span aria-hidden className={d ? "text-emerald-600" : "text-[var(--muted)]"}>{d ? "✓" : "○"}</span>{d ? <span className="text-[var(--muted)] line-through">{l.label}</span> : <Link href={appPath(locale, l.href)} className="text-[var(--accent)] hover:underline">{l.label}</Link>}<span className="sr-only">{d ? labels.done : ""}</span>
+        <li key={s.id} className="flex flex-wrap items-center gap-2"><span aria-hidden className={d ? "text-[var(--accent)]" : "text-[var(--muted)]"}>{d ? "✓" : "○"}</span>{d ? <span className="text-[var(--muted)] line-through">{l.label}</span> : <Link href={appPath(locale, l.href)} className="text-[var(--accent)] hover:underline">{l.label}</Link>}<span className="sr-only">{d ? labels.done : ""}</span>
           {!d && optional.includes(s.id) && labels.skip && <button type="button" className="text-xs text-[var(--muted)] underline" onClick={() => skip(s.id)}>{labels.skip}</button>}</li>); })}</ol>
     </section>
   );

@@ -36,7 +36,7 @@ function Accept() {
         <div className="mt-3 grid gap-3 text-sm">
           <p>{x(`You were invited to "${info.workspace}" as ${ROLE_NAME[info.role]?.en ?? info.role}.`, `تمت دعوتك إلى «${info.workspace}» بدور ${ROLE_NAME[info.role]?.ar ?? info.role}.`)}</p>
           {info.matches ? <button type="button" className="btn w-fit" onClick={accept}>{x("Join workspace", "الانضمام إلى مساحة العمل")}</button> : <p role="alert">{x(`This invitation was sent to ${info.email}. Sign out and sign in with that address.`, `أُرسلت هذه الدعوة إلى ${info.email}. سجّل الخروج ثم الدخول بهذا العنوان.`)}</p>}
-          {err && <p role="alert" className="text-red-600">{err}</p>}
+          {err && <p role="alert" className="text-[var(--danger)]">{err}</p>}
         </div>)}
       {state === "done" && <p role="status" className="mt-3 text-sm">{x("Joined. Opening the workspace…", "تم الانضمام. جارٍ فتح مساحة العمل…")}</p>}
     </section>

@@ -16,7 +16,7 @@ export default async function Geo({ params }: { params: Promise<{ locale: string
   const { org, project } = await resolveCtx();
   if (!org || !project) return <p className="text-[var(--muted)]">{ct("empty")}</p>;
   const detail = await loadGeo(org, project);
-  if (!detail) return <p role="alert" className="text-red-600">{ct("apiUnavailable")}</p>;
+  if (!detail) return <p role="alert" className="text-[var(--danger)]">{ct("apiUnavailable")}</p>;
   return (
     <section className="grid gap-6">
       <PageHeader title={t("title")} sub={t("intro")} />

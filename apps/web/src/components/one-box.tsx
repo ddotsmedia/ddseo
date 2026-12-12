@@ -39,7 +39,7 @@ export function OneBox({ org }: { org: string }) {
         <button type="submit" className="btn" disabled={busy}>{busy ? t("oneBoxWorking") : t("oneBoxButton")}</button>
       </form>
       <p className="mt-2 text-xs text-[var(--muted)]">{t("oneBoxHint")}</p>
-      {err && <p role="alert" className="mt-3 text-sm text-red-600">{err}{existing && <> <button type="button" className="font-medium underline" onClick={() => { setCtx(org, existing); router.refresh(); }}>{t("oneBoxOpen")}</button></>}</p>}
+      {err && <p role="alert" className="mt-3 text-sm text-[var(--danger)]">{err}{existing && <> <button type="button" className="font-medium underline" onClick={() => { setCtx(org, existing); router.refresh(); }}>{t("oneBoxOpen")}</button></>}</p>}
     </section>
   );
 }

@@ -55,10 +55,10 @@ export function Board({ org, project, locale, data, canWrite, hooks }: { org: st
                   <button type="button" className="w-full text-start font-medium" onClick={() => setOpen(open === k.id ? null : k.id)} aria-expanded={open === k.id}>{k.title}</button>
                   <div className="mt-1 flex flex-wrap items-center gap-1 text-xs text-[var(--muted)]">
                     {k.severity && <span className={k.severity === "critical" ? "chip chip-fail" : k.severity === "high" ? "chip chip-needs" : "chip chip-neutral"}>{k.severity}</span>}
-                    {k.dueDate && <span className={k.overdue ? "font-semibold text-red-600" : ""}>{k.overdue ? x("Overdue ", "متأخرة ") : ""}{k.dueDate}</span>}
+                    {k.dueDate && <span className={k.overdue ? "font-semibold text-[var(--danger)]" : ""}>{k.overdue ? x("Overdue ", "متأخرة ") : ""}{k.dueDate}</span>}
                     {k.assignee && <span dir="ltr">{k.assignee.split("@")[0]}</span>}
                     {k.status === "awaiting_verification" && <span>{x("re-check running", "إعادة الفحص جارية")}</span>}
-                    {k.status === "failed_verification" && <span className="text-red-600">{x("not fixed yet", "لم يُصلح بعد")}</span>}
+                    {k.status === "failed_verification" && <span className="text-[var(--danger)]">{x("not fixed yet", "لم يُصلح بعد")}</span>}
                     {k.comments > 0 && <span>{k.comments} {x("comments", "تعليقات")}</span>}
                   </div>
                   {canWrite && k.status !== "awaiting_verification" && k.status !== "verified" && (

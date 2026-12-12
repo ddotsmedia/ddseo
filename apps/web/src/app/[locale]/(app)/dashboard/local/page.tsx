@@ -19,10 +19,10 @@ export default async function LocalPage({ params }: { params: Promise<{ locale: 
   const { org, project } = await resolveCtx();
   if (!org || !project) return <p className="text-[var(--muted)]">{T("No project yet.", "لا يوجد مشروع بعد.")}</p>;
   const res = await apiGet<Local>(`/api/projects/${project}/local`, org);
-  if (!res.ok) return <p role="alert" className="text-red-600">{T("This is not available right now. Please try again later.", "الخدمة غير متاحة الآن. حاول لاحقًا.")}</p>;
+  if (!res.ok) return <p role="alert" className="text-[var(--danger)]">{T("This is not available right now. Please try again later.", "الخدمة غير متاحة الآن. حاول لاحقًا.")}</p>;
   const l = res.data;
   const pct = (v: number | null) => (v === null ? "—" : `${Math.round(v * 100)}%`);
-  const color = (c: Cell) => c.state !== "measured" ? "bg-[var(--border)] text-[var(--muted)]" : c.rank === null ? "bg-red-100 text-red-900" : c.rank <= 3 ? "bg-green-100 text-green-900" : c.rank <= 10 ? "bg-amber-100 text-amber-900" : "bg-red-100 text-red-900";
+  const color = (c: Cell) => c.state !== "measured" ? "bg-[var(--border)] text-[var(--muted)]" : c.rank === null ? "bg-[var(--danger-bg)] text-[var(--danger)]" : c.rank <= 3 ? "bg-[var(--accent-tint)] text-[var(--accent)]" : c.rank <= 10 ? "bg-[var(--warn-bg)] text-[var(--warn)]" : "bg-[var(--danger-bg)] text-[var(--danger)]";
   return (
     <section className="grid gap-4">
       <h1 className="text-2xl font-semibold">{T("Local SEO", "السيو المحلي")}</h1><PageSub k="local" />
@@ -32,7 +32,7 @@ export default async function LocalPage({ params }: { params: Promise<{ locale: 
         {l.listing === null ? <p className="text-sm text-[var(--muted)]">{T("No listing data yet.", "لا بيانات قائمة بعد.")}</p> : (<div className="text-sm">
           <p><b>{l.listing.current.name ?? "—"}</b> · {l.listing.current.phone ?? "—"} · {l.listing.current.address ?? "—"}</p>
           <p className="text-[var(--muted)]">{l.listing.current.categories.join(", ") || "—"} · {l.listing.current.hours ?? T("hours not set", "الساعات غير محددة")}</p>
-          {l.listing.consistency && (l.listing.consistency.mismatches.length ? <p role="alert" className="mt-1 text-red-700">{T("Differs from your brand facts", "يختلف عن حقائق علامتك")}: {l.listing.consistency.checks.filter((c) => !c.ok).map((c) => `${c.field} (${c.listing ?? "—"} ≠ ${c.fact})`).join("; ")}</p> : <p className="mt-1">{T("Matches your brand facts.", "يطابق حقائق علامتك.")}</p>)}
+          {l.listing.consistency && (l.listing.consistency.mismatches.length ? <p role="alert" className="mt-1 text-[var(--danger)]">{T("Differs from your brand facts", "يختلف عن حقائق علامتك")}: {l.listing.consistency.checks.filter((c) => !c.ok).map((c) => `${c.field} (${c.listing ?? "—"} ≠ ${c.fact})`).join("; ")}</p> : <p className="mt-1">{T("Matches your brand facts.", "يطابق حقائق علامتك.")}</p>)}
           {l.listing.changes && (l.listing.changes.changed.length + l.listing.changes.categoriesAdded.length + l.listing.changes.categoriesRemoved.length > 0) && <p className="mt-1">{T("Changed since the last check", "تغيّر منذ آخر فحص")}: {[...l.listing.changes.changed.map((c) => `${c.field}: ${c.from ?? "—"} → ${c.to ?? "—"}`), ...l.listing.changes.categoriesAdded.map((c) => `+ ${c}`), ...l.listing.changes.categoriesRemoved.map((c) => `− ${c}`)].join("; ")}</p>}</div>)}</div>
       <div className="card grid gap-3"><h2 className="font-medium">{T("Reviews and ratings", "المراجعات والتقييمات")}</h2>
         <ApiForm org={org} project={project} path="/api/projects/{project}/local/reviews/refresh" fields={[{ name: "googleKeyword", label: T("Business name and city (for the Google listing)", "اسم النشاط والمدينة (لقائمة Google)") }, { name: "trustpilotDomain", label: T("Domain (for Trustpilot)", "النطاق (لـ Trustpilot)") }]} button={T("Refresh ratings", "حدّث التقييمات")} ok={T("Done.", "تم.")} disabledReason={l.reviewsAvailable ? undefined : T("Not set up yet: needs a DataForSEO account.", "غير مفعّل بعد: يحتاج حساب DataForSEO.")} />

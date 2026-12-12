@@ -38,7 +38,7 @@ export function ContactForm() {
       <label className="grid gap-1 text-sm">{L("Email", "البريد الإلكتروني")}<input className="input" type="email" required dir="ltr" value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} /></label>
       <label className="grid gap-1 text-sm">{L("Message", "الرسالة")}<textarea className="input" required rows={6} minLength={10} maxLength={4000} dir="auto" value={f.message} onChange={(e) => setF({ ...f, message: e.target.value })} /></label>
       <Turnstile onToken={setToken} />
-      {err && <p role="alert" className="text-sm text-red-600">{err}</p>}
+      {err && <p role="alert" className="text-sm text-[var(--danger)]">{err}</p>}
       <button type="submit" disabled={busy} className="btn w-fit">{busy ? "…" : L("Send message", "أرسل الرسالة")}</button>
     </form>
   );
@@ -69,7 +69,7 @@ export function NewsletterForm({ compact = false }: { compact?: boolean }) {
       <label className="text-sm font-medium" htmlFor="nl-email">{L("Get new guides and updates by email", "احصل على الأدلة والتحديثات الجديدة بالبريد")}</label>
       <div className="flex gap-2"><input id="nl-email" className="input min-w-0 flex-1" type="email" required dir="ltr" placeholder="you@example.com" value={email} onChange={(e) => setEmail(e.target.value)} /><button type="submit" disabled={busy} className="btn">{busy ? "…" : L("Subscribe", "اشترك")}</button></div>
       <Turnstile onToken={setToken} />
-      {err && <p role="alert" className="text-sm text-red-600">{err}</p>}
+      {err && <p role="alert" className="text-sm text-[var(--danger)]">{err}</p>}
       <p className="text-xs text-[var(--muted)]">{L("We email you a confirmation link first. Unsubscribe any time.", "نرسل لك رابط تأكيد أولًا. ويمكنك إلغاء الاشتراك في أي وقت.")}</p>
     </form>
   );
@@ -90,7 +90,7 @@ export function NewsletterAction({ action }: { action: "confirm" | "unsubscribe"
   return (
     <div className="grid max-w-md gap-3">
       <button onClick={go} disabled={!token || state === "busy"} className="btn w-fit" data-testid="newsletter-action">{action === "confirm" ? L("Confirm my subscription", "أكّد اشتراكي") : L("Unsubscribe", "إلغاء الاشتراك")}</button>
-      {state === "bad" && <p role="alert" className="text-sm text-red-600">{L("This link is not valid or has expired.", "هذا الرابط غير صالح أو انتهت صلاحيته.")}</p>}
+      {state === "bad" && <p role="alert" className="text-sm text-[var(--danger)]">{L("This link is not valid or has expired.", "هذا الرابط غير صالح أو انتهت صلاحيته.")}</p>}
       {!token && <p className="text-sm text-[var(--muted)]">{L("Open the link from your email.", "افتح الرابط من بريدك.")}</p>}
     </div>
   );

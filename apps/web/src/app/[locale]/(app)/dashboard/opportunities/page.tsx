@@ -13,7 +13,7 @@ export default async function Opportunities({ params }: { params: Promise<{ loca
   return (
     <section className="grid max-w-5xl gap-4">
       <PageHeader title={x("Opportunities", "الفرص")} sub={x("Where moving up would bring the most extra clicks (estimated).", "أين يجلب الارتقاء أكبر عدد من النقرات الإضافية (تقديري).")} />
-      {res.ok ? <OpportunityList org={org} project={project} locale={locale} data={res.data} /> : <p role="alert" className="text-red-600">{x("This is not available right now. Please try again later.", "الخدمة غير متاحة الآن. حاول لاحقًا.")}</p>}
+      {res.ok ? <OpportunityList org={org} project={project} locale={locale} data={res.data} /> : <p role="alert" className="text-[var(--danger)]">{x("This is not available right now. Please try again later.", "الخدمة غير متاحة الآن. حاول لاحقًا.")}</p>}
     </section>
   );
 }

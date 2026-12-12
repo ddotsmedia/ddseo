@@ -16,7 +16,7 @@ export default async function SearchConsoleReportsPage({ params }: { params: Pro
       <PageHeader title={x("Search Console reports", "تقارير Search Console")} sub={x("Discover, sitemaps, links, rich results, crawl stats from your logs, and manual actions. Each label shows where the data comes from; missing data is never shown as zero.", "Discover والخرائط والروابط والنتائج الغنية وإحصاءات الزحف من سجلاتك والإجراءات اليدوية. كل تسمية تبين مصدر البيانات؛ البيانات الناقصة لا تظهر صفرًا أبدًا.")} />
       {data.ok
         ? <SearchConsoleReports org={org} project={project} locale={locale} data={data.data} />
-        : <p role="alert" className="text-red-600">{x("This is not available right now. Please try again later.", "هذه الخدمة غير متاحة الآن. حاول لاحقًا.")}</p>}
+        : <p role="alert" className="text-[var(--danger)]">{x("This is not available right now. Please try again later.", "هذه الخدمة غير متاحة الآن. حاول لاحقًا.")}</p>}
     </section>
   );
 }

@@ -28,7 +28,7 @@ export default async function FindingDetail({ params }: { params: Promise<{ loca
   const { org } = await resolveCtx();
   if (!org) return <p className="text-[var(--muted)]">{ct("empty")}</p>;
   const [res, gres, mode] = await Promise.all([apiGet<Finding>(`/api/findings/${id}`, org), apiGet<Guide>(`/api/findings/${id}/guide?lang=${locale}`, org), getMode()]);
-  if (!res.ok) return <p role="alert" className="text-red-600">{ct("apiUnavailable")}</p>;
+  if (!res.ok) return <p role="alert" className="text-[var(--danger)]">{ct("apiUnavailable")}</p>;
   const f = res.data;
   const g = gres.ok ? gres.data.guide : null;
   const expert = mode === "expert";

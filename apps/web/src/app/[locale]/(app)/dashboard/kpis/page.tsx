@@ -27,13 +27,13 @@ export default async function Kpis({ params }: { params: Promise<{ locale: strin
       <h1 className="text-2xl font-semibold">{L("Goals and outcomes", "الأهداف والنتائج")}</h1>
       <div className="grid gap-3">
         <h2 className="font-medium">{L("KPI targets", "أهداف KPI")}</h2>
-        {!k.ok ? <p role="alert" className="text-red-600">{L("Could not load targets. Try again shortly.", "تعذّر تحميل الأهداف. حاول لاحقًا.")}</p>
+        {!k.ok ? <p role="alert" className="text-[var(--danger)]">{L("Could not load targets. Try again shortly.", "تعذّر تحميل الأهداف. حاول لاحقًا.")}</p>
           : k.data.length === 0 ? <p className="card text-[var(--muted)]">{L("No targets yet. Add one below; its starting value is recorded now.", "لا أهداف بعد. أضف هدفًا أدناه وتُسجَّل قيمته الابتدائية الآن.")}</p>
           : <ul className="grid gap-3">{k.data.map((x) => (
             <li key={x.id} className="card grid gap-2">
               <div className="flex flex-wrap items-center justify-between gap-2"><span className="font-medium">{D[x.metric] ? t2(D[x.metric]!, locale) : x.metric}</span><ArchiveKpi org={org} id={x.id} label={L("Remove", "إزالة")} /></div>
               <div className="text-sm text-[var(--muted)]">{L("Start", "البداية")} {val(x.metric, x.baseline)} → {L("now", "الآن")} <span className="text-[var(--foreground)]">{val(x.metric, x.current)}</span>{x.denominator ? ` (${x.denominator} ${L("answers/keywords", "إجابة/كلمة")})` : ""} → {L("target", "الهدف")} {val(x.metric, x.target)}{x.due_date ? ` · ${x.due_date}` : ""}</div>
-              <div className="h-2 overflow-hidden rounded bg-slate-200" role="progressbar" aria-valuenow={x.pct === null ? undefined : Math.round(x.pct * 100)} aria-valuemin={0} aria-valuemax={100}><div className="h-full bg-[var(--accent)]" style={{ width: `${Math.round((x.pct ?? 0) * 100)}%` }} /></div>
+              <div className="h-2 overflow-hidden rounded bg-[var(--border)]" role="progressbar" aria-valuenow={x.pct === null ? undefined : Math.round(x.pct * 100)} aria-valuemin={0} aria-valuemax={100}><div className="h-full bg-[var(--accent)]" style={{ width: `${Math.round((x.pct ?? 0) * 100)}%` }} /></div>
               <div className="text-xs">{t2(STATE[x.state] ?? { en: x.state, ar: x.state }, locale)}{x.pct !== null ? ` · ${Math.round(x.pct * 100)}%` : ""}</div>
             </li>))}</ul>}
         <AddKpi org={org} project={project} locale={locale} metrics={(defs.ok ? defs.data : []).map((m) => ({ key: m.key, label: t2(m, locale), rate: m.unit === "rate" }))} />

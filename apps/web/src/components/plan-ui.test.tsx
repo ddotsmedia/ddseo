@@ -27,7 +27,7 @@ describe("free-tier UI (plan 3A)", () => {
   it("usage meters write the numbers out, in both languages, and flag full bars", () => {
     const m = [{ kind: "crawledPagesPerMonth", used: 100, limit: 100, remaining: 0 }, { kind: "keywordLookupsPerDay", used: 3, limit: 10, remaining: 7 }];
     const e = renderToString(<UsageMeters meters={m} locale="en" />).replace(/<!-- -->/g, "");
-    expect(e).toContain("Pages audited"); expect(e).toContain("100 / 100"); expect(e).toContain("bg-red-600"); expect(e).toContain("per day");
+    expect(e).toContain("Pages audited"); expect(e).toContain("100 / 100"); expect(e).toContain("bg-[var(--danger)]"); expect(e).toContain("per day");
     expect(renderToString(<UsageMeters meters={m} locale="ar" />)).toContain("صفحات تم فحصها");
   });
   it("checklist shows open steps as links and disappears when everything is done", () => {

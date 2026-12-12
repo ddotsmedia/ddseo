@@ -43,7 +43,7 @@ export default function FreeAudit() {
         <input name="url" value={url} onChange={(e) => setUrl(e.target.value)} required placeholder="example.com" className="input min-w-0 flex-1" aria-label="Website" />
         <button type="submit" disabled={state === "running"} className="btn">{state === "running" ? t2({ en: "Auditing…", ar: "جارٍ الفحص…" }, locale) : t2({ en: "Run audit", ar: "ابدأ الفحص" }, locale)}</button>
       </form>
-      {err && <p role="alert" className="mt-3 text-sm text-red-600">{err}</p>}
+      {err && <p role="alert" className="mt-3 text-sm text-[var(--danger)]">{err}</p>}
       {state === "running" && <p className="mt-4 text-sm text-[var(--muted)]">{t2({ en: "This takes up to a couple of minutes.", ar: "يستغرق ذلك حتى دقيقتين." }, locale)}</p>}
       {res && (
         <section className="mt-8 grid gap-6" data-testid="audit-result">

@@ -14,7 +14,7 @@ export default async function GeoCompetitors({ params }: { params: Promise<{ loc
   const { org, project } = await resolveCtx();
   if (!org || !project) return <p className="text-[var(--muted)]">{ct("empty")}</p>;
   const [comps, detail] = await Promise.all([apiGet<{ id: string; domain: string }[]>(`/api/projects/${project}/competitors`, org), loadGeo(org, project)]);
-  if (!comps.ok || !detail) return <p role="alert" className="text-red-600">{ct("apiUnavailable")}</p>;
+  if (!comps.ok || !detail) return <p role="alert" className="text-[var(--danger)]">{ct("apiUnavailable")}</p>;
   return (
     <section className="grid gap-6">
       <PageHeader title={t("competitorsTitle")} sub={t("competitorsSub")} />

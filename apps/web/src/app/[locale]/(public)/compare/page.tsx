@@ -9,7 +9,7 @@ export default async function Compare({ params }: { params: Promise<{ locale: st
   const { locale } = await params;
   return (
     <article className="max-w-3xl">
-      <p role="note" className="mb-4 rounded border border-amber-400 bg-amber-50 px-3 py-2 text-sm text-amber-900">{t2(COMPARE.draft, locale)}</p>
+      <p role="note" className="mb-4 rounded border border-[var(--amber)] bg-[var(--warn-bg)] px-3 py-2 text-sm text-[var(--warn)]">{t2(COMPARE.draft, locale)}</p>
       <h1 className="text-3xl font-semibold">{t2(COMPARE.title, locale)}</h1>
       <p className="mt-2 text-[var(--muted)]">{t2(COMPARE.intro, locale)}</p>
       <ol className="mt-6 grid gap-4">

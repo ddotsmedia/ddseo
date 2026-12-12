@@ -19,7 +19,7 @@ function BriefView({ b, locale }: { b: Brief; locale: string }) {
   const x = bi(locale);
   return (
     <div className="card grid gap-2 text-sm" data-testid="brief-result">
-      <p className="flex flex-wrap items-center gap-2 text-xs text-[var(--muted)]"><span className="rounded border border-amber-400 bg-amber-50 px-2 py-0.5 text-amber-900">{x("AI generated", "مولّد بالذكاء الاصطناعي")}</span>{b.model && <span>{b.model}</span>}</p>
+      <p className="flex flex-wrap items-center gap-2 text-xs text-[var(--muted)]"><span className="rounded border border-[var(--amber)] bg-[var(--warn-bg)] px-2 py-0.5 text-[var(--warn)]">{x("AI generated", "مولّد بالذكاء الاصطناعي")}</span>{b.model && <span>{b.model}</span>}</p>
       <h3 className="text-base font-medium">{b.result.title}</h3>
       <p>{b.result.audience}</p>
       <ol className="ms-5 list-decimal">{b.result.outline.map((o, i) => <li key={i}><b>{o.heading}</b><ul className="ms-4 list-disc">{o.points.map((p, j) => <li key={j}>{p}</li>)}</ul></li>)}</ol>

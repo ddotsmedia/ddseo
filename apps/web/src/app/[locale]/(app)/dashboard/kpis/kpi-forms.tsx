@@ -29,7 +29,7 @@ export function AddKpi({ org, project, locale, metrics }: { org: string; project
         <label className="grid gap-1 text-sm">{L("Due date (optional)", "الموعد (اختياري)")}<input name="due" type="date" className="input" /></label>
       </div>
       <button disabled={busy} className="btn w-fit">{L("Add target", "أضف الهدف")}</button>
-      {msg && <p role={msg.ok ? "status" : "alert"} className={msg.ok ? "text-sm text-emerald-700" : "text-sm text-red-600"}>{msg.text}</p>}
+      {msg && <p role={msg.ok ? "status" : "alert"} className={msg.ok ? "text-sm text-[var(--accent)]" : "text-sm text-[var(--danger)]"}>{msg.text}</p>}
     </form>
   );
 }

@@ -47,7 +47,7 @@ export function SearchConsoleReports({ org, project, locale, data }: { org: stri
           </div>
           <p className="text-xs text-[var(--muted)]">{s.note}</p>
           {s.status === "no_data" && <p className="text-sm">{s.key === "crawl_stats" ? x("Upload your server access log on the Bot logs page to see Googlebot hits.", "ارفع سجل الوصول للخادم في صفحة سجلات الزواحف لرؤية زيارات Googlebot.") : s.key === "manual_actions" ? x("Enter the date you checked on the AI search routine page.", "أدخل تاريخ الفحص في صفحة روتين بحث الذكاء الاصطناعي.") : s.key === "links" ? x("Run a crawl first; internal links come from it.", "شغّل زحفًا أولًا؛ الروابط الداخلية تأتي منه.") : x("Nothing observed yet. Search Console data appears after the connection collects it; this is not a zero.", "لا شيء مرصود بعد. تظهر بيانات Search Console بعد أن يجمعها الاتصال؛ هذا ليس صفرًا.")}</p>}
-          {s.status === "failed" && <p role="alert" className="text-sm text-red-600">{x("The last fetch failed. The page is not zero; it will retry on the next run.", "فشل الجلب الأخير. الصفحة ليست صفرًا؛ ستُعاد المحاولة في التشغيل القادم.")}</p>}
+          {s.status === "failed" && <p role="alert" className="text-sm text-[var(--danger)]">{x("The last fetch failed. The page is not zero; it will retry on the next run.", "فشل الجلب الأخير. الصفحة ليست صفرًا؛ ستُعاد المحاولة في التشغيل القادم.")}</p>}
           {s.rows.length > 0 && (
             <>
               <div className="flex justify-end">

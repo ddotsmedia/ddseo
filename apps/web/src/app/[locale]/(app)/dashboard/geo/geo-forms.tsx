@@ -27,7 +27,7 @@ export function AddCohort({ org, project }: { org: string; project: string }) {
       <label className="grid gap-1 text-sm">{t("prompts")}<textarea name="prompts" required rows={4} className="input" /></label>
       <label className="grid gap-1 text-sm">{t("aliases")}<textarea name="aliases" required rows={3} className="input" /></label>
       <button className="btn w-fit">{t("create")}</button>
-      {msg && <p role={msg.ok ? "status" : "alert"} className={msg.ok ? "text-sm text-emerald-700" : "text-sm text-red-600"}>{msg.text}</p>}
+      {msg && <p role={msg.ok ? "status" : "alert"} className={msg.ok ? "text-sm text-[var(--accent)]" : "text-sm text-[var(--danger)]"}>{msg.text}</p>}
     </form>
   );
 }

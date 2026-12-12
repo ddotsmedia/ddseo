@@ -12,7 +12,7 @@ export default async function Rendering({ params }: { params: Promise<{ locale: 
   const { org, project } = await resolveCtx();
   if (!org || !project) return <p className="text-[var(--muted)]">{T("No project yet.", "لا يوجد مشروع بعد.")}</p>;
   const [rc, mc] = await Promise.all([apiGet<{ checks: Check[] | null }>(`/api/projects/${project}/render-checks`, org), apiGet<Merchant>(`/api/projects/${project}/merchant`, org)]);
-  if (!rc.ok) return <p role="alert" className="text-red-600">{T("This is not available right now. Please try again later.", "الخدمة غير متاحة الآن. حاول لاحقًا.")}</p>;
+  if (!rc.ok) return <p role="alert" className="text-[var(--danger)]">{T("This is not available right now. Please try again later.", "الخدمة غير متاحة الآن. حاول لاحقًا.")}</p>;
   return (
     <section className="grid gap-4">
       <h1 className="text-2xl font-semibold">{T("Rendering and shopping checks", "فحوص العرض والتسوق")}</h1>

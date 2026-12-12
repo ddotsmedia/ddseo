@@ -23,7 +23,7 @@ export function RedeemForm({ org }: { org: string }) {
     <form onSubmit={submit} className="grid gap-3" data-testid="redeem-form">
       <label className="grid gap-1 text-sm">{t("key")}<input name="key" required placeholder="DDSEO-XXXX-XXXX-XXXX" className="input font-mono" /></label>
       <button className="btn w-fit" disabled={busy}>{t("redeemBtn")}</button>
-      {msg && <p role={msg.ok ? "status" : "alert"} className={msg.ok ? "text-sm text-emerald-700" : "text-sm text-red-600"}>{msg.text}</p>}
+      {msg && <p role={msg.ok ? "status" : "alert"} className={msg.ok ? "text-sm text-[var(--accent)]" : "text-sm text-[var(--danger)]"}>{msg.text}</p>}
     </form>
   );
 }
@@ -31,5 +31,5 @@ export function RedeemForm({ org }: { org: string }) {
 export function RenewalButton({ org }: { org: string }) {
   const t = useTranslations("licenceUi");
   const [done, setDone] = useState(false);
-  return done ? <span role="status" className="text-sm text-emerald-700">{t("renewalSent")}</span> : <button className="btn" onClick={async () => { const r = await post("/api/licence/request-renewal", org); setDone(r.ok); }}>{t("requestRenewal")}</button>;
+  return done ? <span role="status" className="text-sm text-[var(--accent)]">{t("renewalSent")}</span> : <button className="btn" onClick={async () => { const r = await post("/api/licence/request-renewal", org); setDone(r.ok); }}>{t("requestRenewal")}</button>;
 }

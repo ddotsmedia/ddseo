@@ -39,7 +39,7 @@ export function ProjectForm({ org }: { org: string }) {
       </div>
       <button className="btn w-fit" disabled={saving}>{saving ? t("creating") : t("create")}</button>
       {msg && (
-        <p role={msg.ok ? "status" : "alert"} className={msg.ok ? "text-sm text-emerald-700" : "text-sm text-red-600"}>
+        <p role={msg.ok ? "status" : "alert"} className={msg.ok ? "text-sm text-[var(--accent)]" : "text-sm text-[var(--danger)]"}>
           {msg.text}
           {msg.existing && <> <button type="button" className="font-medium underline" onClick={() => { setCtx(org, msg.existing!); router.push(`${lp(locale)}/dashboard`); router.refresh(); }}>{t("openIt")}</button></>}
         </p>

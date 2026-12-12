@@ -15,7 +15,7 @@ export default async function SetupPage({ params }: { params: Promise<{ locale: 
   const { org, project } = await resolveCtx();
   if (!org || !project) return <p className="text-[var(--muted)]">{ct("empty")}</p>;
   const res = await apiGet<Setup>(`/api/projects/${project}/setup`, org);
-  if (!res.ok) return <p role="alert" className="text-red-600">{ct("apiUnavailable")}</p>;
+  if (!res.ok) return <p role="alert" className="text-[var(--danger)]">{ct("apiUnavailable")}</p>;
   const kind = (s: string) => (s === "done" || s === "confirmed" ? "pass" : s === "todo" ? "fail" : "unknown") as "pass" | "fail" | "unknown";
   return (
     <section>

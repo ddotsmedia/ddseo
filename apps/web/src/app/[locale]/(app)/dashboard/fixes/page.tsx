@@ -18,7 +18,7 @@ export default async function FixesPage({ params }: { params: Promise<{ locale: 
   return (
     <section className="grid max-w-4xl gap-4">
       <PageHeader title={x("Speed and duplicate fixes", "إصلاحات السرعة والتكرار")} sub={x("Ordered speed fixes per page with estimated savings, and one canonical target per duplicate group.", "إصلاحات سرعة مرتبة لكل صفحة مع توفير تقديري، ورابط معياري واحد لكل مجموعة مكررة.")} />
-      {org && project && cwv?.ok && dup?.ok ? <FixList org={org} project={project} locale={locale} cwv={cwv.data} duplicates={dup.data} canWrite={role !== undefined && role !== "client_viewer"} /> : <p role="alert" className="text-red-600">{x("Fixes could not be loaded.", "تعذر تحميل الإصلاحات.")}</p>}
+      {org && project && cwv?.ok && dup?.ok ? <FixList org={org} project={project} locale={locale} cwv={cwv.data} duplicates={dup.data} canWrite={role !== undefined && role !== "client_viewer"} /> : <p role="alert" className="text-[var(--danger)]">{x("Fixes could not be loaded.", "تعذر تحميل الإصلاحات.")}</p>}
     </section>
   );
 }

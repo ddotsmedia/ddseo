@@ -14,7 +14,7 @@ export default async function BoardPage({ params }: { params: Promise<{ locale: 
   return (
     <section className="grid gap-4">
       <PageHeader title={x("Actions board", "لوحة الإجراءات")} sub={x("Plan the work: drag cards between columns, set due dates, assign people and comment.", "خطّط للعمل: اسحب البطاقات بين الأعمدة وحدّد المواعيد وعيّن المسؤولين وعلّق.")} />
-      {board.ok ? <Board org={org} project={project} locale={locale} data={board.data} canWrite={role !== "client_viewer"} hooks={hooks.ok ? hooks.data.filter((h) => h.kind === "webhook") : []} /> : <p role="alert" className="text-red-600">{x("The board could not be loaded. Try again shortly.", "تعذر تحميل اللوحة. حاول مجددًا بعد قليل.")}</p>}
+      {board.ok ? <Board org={org} project={project} locale={locale} data={board.data} canWrite={role !== "client_viewer"} hooks={hooks.ok ? hooks.data.filter((h) => h.kind === "webhook") : []} /> : <p role="alert" className="text-[var(--danger)]">{x("The board could not be loaded. Try again shortly.", "تعذر تحميل اللوحة. حاول مجددًا بعد قليل.")}</p>}
     </section>
   );
 }

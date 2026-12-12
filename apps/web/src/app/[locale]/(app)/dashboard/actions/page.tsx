@@ -16,7 +16,7 @@ export default async function Actions({ params }: { params: Promise<{ locale: st
   const { org, project } = await resolveCtx();
   if (!org || !project) return <p className="text-[var(--muted)]">{ct("empty")}</p>;
   const res = await apiGet<ActionItem[]>(`/api/projects/${project}/actions`, org);
-  if (!res.ok) return <p role="alert" className="text-red-600">{ct("apiUnavailable")}</p>;
+  if (!res.ok) return <p role="alert" className="text-[var(--danger)]">{ct("apiUnavailable")}</p>;
   return (
     <section>
       <h1 className="text-2xl font-semibold">{t("title")}</h1><PageSub k="actions" />

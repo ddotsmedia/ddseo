@@ -16,7 +16,7 @@ export default async function Integrations({ params }: { params: Promise<{ local
   return (
     <section className="grid max-w-3xl gap-4">
       <PageHeader title={x("Integrations", "التكاملات")} sub={x("Connect DDSEO to your chat, your tools and your own code.", "اربط DDSEO بالدردشة وأدواتك وكودك.")} action={<InstallButton locale={locale} />} />
-      {eps.ok && keys.ok && sheets.ok ? <IntegrationsManager org={org} locale={locale} data={{ endpoints: eps.data, keys: keys.data, sheets: sheets.data, projects: projects.ok ? projects.data.map((p) => ({ id: p.id, name: p.name })) : [], canManage: role === "owner" || role === "admin", project: project ?? null, base }} /> : <p role="alert" className="text-red-600">{x("Integrations could not be loaded. Try again shortly.", "تعذر تحميل التكاملات. حاول مجددًا بعد قليل.")}</p>}
+      {eps.ok && keys.ok && sheets.ok ? <IntegrationsManager org={org} locale={locale} data={{ endpoints: eps.data, keys: keys.data, sheets: sheets.data, projects: projects.ok ? projects.data.map((p) => ({ id: p.id, name: p.name })) : [], canManage: role === "owner" || role === "admin", project: project ?? null, base }} /> : <p role="alert" className="text-[var(--danger)]">{x("Integrations could not be loaded. Try again shortly.", "تعذر تحميل التكاملات. حاول مجددًا بعد قليل.")}</p>}
     </section>
   );
 }

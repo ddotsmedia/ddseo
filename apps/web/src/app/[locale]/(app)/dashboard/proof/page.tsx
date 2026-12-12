@@ -11,7 +11,7 @@ export default async function Proof({ params }: { params: Promise<{ locale: stri
   const { org, project } = await resolveCtx();
   if (!org || !project) return <p className="text-[var(--muted)]">{ar ? "لا يوجد مشروع بعد." : "No project yet."}</p>;
   const res = await apiGet<R>(`/api/projects/${project}/proof-inventory`, org);
-  if (!res.ok) return <p role="alert" className="text-red-600">{ar ? "الخدمة غير متاحة الآن. حاول لاحقًا." : "This is not available right now. Please try again later."}</p>;
+  if (!res.ok) return <p role="alert" className="text-[var(--danger)]">{ar ? "الخدمة غير متاحة الآن. حاول لاحقًا." : "This is not available right now. Please try again later."}</p>;
   const r = res.data;
   const T: [keyof NonNullable<R["buckets"]>, string, string, string, string][] = [
     ["data", "Data and tables", "بيانات وجداول", "Pages with a real HTML table (original data, comparisons).", "صفحات فيها جدول HTML حقيقي (بيانات أصلية ومقارنات)."],

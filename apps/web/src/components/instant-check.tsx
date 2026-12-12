@@ -7,10 +7,10 @@ import { t2 } from "@/lib/public-content";
 import { lp } from "@/lib/paths";
 
 const ICON: Record<string, { mark: string; cls: string; en: string; ar: string }> = {
-  good: { mark: "✓", cls: "bg-emerald-100 text-emerald-800", en: "Good", ar: "جيد" },
-  warn: { mark: "!", cls: "bg-amber-100 text-amber-800", en: "Could be better", ar: "يمكن تحسينه" },
-  bad: { mark: "✕", cls: "bg-red-100 text-red-800", en: "Needs fixing", ar: "يحتاج إصلاحاً" },
-  unknown: { mark: "?", cls: "bg-slate-100 text-slate-700", en: "Not sure", ar: "غير متأكد" },
+  good: { mark: "✓", cls: "bg-[var(--accent-tint)] text-[var(--accent)]", en: "Good", ar: "جيد" },
+  warn: { mark: "!", cls: "bg-[var(--warn-bg)] text-[var(--warn)]", en: "Could be better", ar: "يمكن تحسينه" },
+  bad: { mark: "✕", cls: "bg-[var(--danger-bg)] text-[var(--danger)]", en: "Needs fixing", ar: "يحتاج إصلاحاً" },
+  unknown: { mark: "?", cls: "bg-[var(--background)] text-[var(--muted)]", en: "Not sure", ar: "غير متأكد" },
 };
 
 /** Home-page instant check: one field, five plain results in about 30 seconds, no sign-up. Nothing about the visitor's site is stored. */
@@ -43,7 +43,7 @@ export function InstantCheck({ locale, id = "instant-check", dark = false }: { l
         {[{ en: "Free, no card", ar: "مجاني بلا بطاقة" }, { en: "About 30 seconds", ar: "نحو 30 ثانية" }, { en: "No sign-up needed", ar: "بلا تسجيل" }].map((x) => <li key={x.en}>✓ {t2(x, locale)}</li>)}
       </ul>
       {busy && <p role="status" className={`mt-3 text-sm ${dark ? "text-[var(--on-dark)]" : "text-[var(--muted)]"}`}>{t2({ en: "Reading your home page… this takes up to 30 seconds.", ar: "نقرأ صفحتك الرئيسية… يستغرق ذلك حتى 30 ثانية." }, locale)}</p>}
-      {err && <p role="alert" className="mt-3 rounded bg-white/90 px-3 py-2 text-sm text-red-700">{err}</p>}
+      {err && <p role="alert" className="mt-3 rounded bg-white/90 px-3 py-2 text-sm text-[var(--danger)]">{err}</p>}
       {res && (
         <section ref={out} tabIndex={-1} className="card mt-4 grid gap-3 text-[var(--ink)]" data-testid="instant-result" aria-label={res.host}>
           <h2 className="text-lg font-semibold">{res.host} — {good} {t2({ en: "of 5 look good", ar: "من 5 جيدة" }, locale)}</h2>

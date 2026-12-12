@@ -21,7 +21,7 @@ function Labels({ info, locale }: { info: Info; locale: string }) {
   const x = bi(locale);
   return (
     <p className="flex flex-wrap items-center gap-2 text-xs text-[var(--muted)]">
-      {info.sample && <span className="rounded border border-amber-400 bg-amber-50 px-2 py-0.5 text-amber-900" data-testid="sample-badge">{x("Sample data", "بيانات تجريبية")}</span>}
+      {info.sample && <span className="rounded border border-[var(--amber)] bg-[var(--warn-bg)] px-2 py-0.5 text-[var(--warn)]" data-testid="sample-badge">{x("Sample data", "بيانات تجريبية")}</span>}
       <span className="rounded border border-[var(--border)] px-2 py-0.5">{x("Estimate", "تقدير")}</span>
       <span>{x("Source: DataForSEO Labs. Numbers are provider estimates, not measured by DDSEO.", "المصدر: DataForSEO Labs. الأرقام تقديرات من المزوّد وليست قياسًا من DDSEO.")}</span>
     </p>
@@ -112,7 +112,7 @@ export function KeywordExplorer({ org, project, locale, info, lists }: { org: st
           </div></details>
         <div className="flex flex-wrap items-center gap-3">
           <button className="btn" disabled={busy || !seed.trim()}>{busy ? x("Searching…", "جارٍ البحث…") : x("Find keywords", "ابحث عن كلمات")}</button>
-          {err && <span role="alert" className="text-sm text-red-600">{err}</span>}
+          {err && <span role="alert" className="text-sm text-[var(--danger)]">{err}</span>}
         </div>
         <SavedSearches info={info} kind="explore" org={org} project={project} locale={l} label={seed} params={() => ({ seed, market, lang, variants, f })} onLoad={load} />
       </form>
@@ -149,7 +149,7 @@ export function DomainOverview({ org, project, locale, info }: { org: string; pr
         <MarketSelect info={info} value={market} set={setMarket} locale={l} />
         <button className="btn" disabled={busy || !domain.trim()}>{busy ? x("Loading…", "جارٍ التحميل…") : x("Show overview", "اعرض النظرة العامة")}</button>
         {info.domain && <button type="button" className="btn btn-ghost" onClick={() => setDomain(info.domain!)}>{x("Use my site", "استخدم موقعي")}</button>}
-        {err && <span role="alert" className="text-sm text-red-600">{err}</span>}
+        {err && <span role="alert" className="text-sm text-[var(--danger)]">{err}</span>}
       </form>
       {res && !o && <p className="text-sm text-[var(--muted)]">{NOANS(x, res.status)}</p>}
       {res && o && (<>
@@ -195,14 +195,14 @@ export function KeywordGap({ org, project, locale, info, lists }: { org: string;
         <label className="grid gap-1 text-sm">{x("Rivals: up to 4 websites, one per line", "المنافسون: حتى 4 مواقع، كل موقع في سطر")}<textarea className="input" rows={4} value={rivals} onChange={(e) => setRivals(e.target.value)} placeholder="rival.com" data-testid="rivals" /></label>
         <div className="flex flex-wrap items-end gap-3"><MarketSelect info={info} value={market} set={setMarket} locale={l} />
           <button className="btn" disabled={busy || !rv().length || rv().length > 4}>{busy ? x("Comparing…", "جارٍ المقارنة…") : x("Compare keywords", "قارن الكلمات")}</button>
-          {rv().length > 4 && <span className="text-sm text-red-600">{x("At most 4 rivals.", "4 منافسين كحد أقصى.")}</span>}
-          {err && <span role="alert" className="text-sm text-red-600">{err}</span>}</div>
+          {rv().length > 4 && <span className="text-sm text-[var(--danger)]">{x("At most 4 rivals.", "4 منافسين كحد أقصى.")}</span>}
+          {err && <span role="alert" className="text-sm text-[var(--danger)]">{err}</span>}</div>
         <SavedSearches info={info} kind="gap" org={org} project={project} locale={l} label={rv().join(", ")} params={() => ({ rivals, market })} onLoad={(p) => { setRivals(p.rivals ?? ""); setMarket(p.market ?? "AE"); }} />
       </form>
       {res && !res.counts && <p className="text-sm text-[var(--muted)]">{NOANS(x, res.status)}</p>}
       {res?.counts && (
         <div className="card grid gap-3" data-testid="gap-results">
-          {res.failedRivals.length > 0 && <p role="note" className="text-sm text-amber-900">{x("No data for: ", "لا بيانات لـ: ")}{res.failedRivals.join(", ")}</p>}
+          {res.failedRivals.length > 0 && <p role="note" className="text-sm text-[var(--warn)]">{x("No data for: ", "لا بيانات لـ: ")}{res.failedRivals.join(", ")}</p>}
           <div className="flex flex-wrap gap-2" role="tablist">{VIEWS.map(([k, en, ar, hint]) => <button key={k} role="tab" aria-selected={view === k} title={hint} className={`btn ${view === k ? "" : "btn-ghost"}`} onClick={() => setView(k)}>{x(en, ar)} ({res.counts![k]})</button>)}</div>
           <p className="text-xs text-[var(--muted)]">{VIEWS.find((v) => v[0] === view)![3]}</p>
           <div className="overflow-x-auto"><table className="w-full text-sm"><thead><tr className="text-[var(--muted)]"><th></th><th className="text-start">{x("Keyword", "الكلمة")}</th><th>{x("Searches/mo", "بحث/شهر")}</th><th>{x("How hard", "الصعوبة")}</th><th>{x("You", "أنت")}</th>{res.rivals.map((r) => <th key={r} dir="ltr">{r}</th>)}<th></th></tr></thead>
@@ -236,7 +236,7 @@ export function KeywordLists({ org, project, locale, lists, info, canWrite }: { 
           <span className="flex gap-2"><button className="btn btn-ghost" onClick={() => show(li.id)}>{x("Open", "افتح")}</button><button className="btn btn-ghost" onClick={() => downloadFile(`/api/projects/${project}/keyword-lists/${li.id}/export`, org, `${li.name}.csv`).then(csvFail(x))}>CSV</button>{canWrite && <button className="btn btn-ghost" onClick={() => drop(li.id)}>{x("Delete", "احذف")}</button>}</span></li>)}</ul>)}
       {open && <div className="card"><h2 className="mb-2 font-medium">{open.name}</h2>
         <table className="w-full text-sm"><thead><tr className="text-[var(--muted)]"><th className="text-start">{x("Keyword", "الكلمة")}</th><th>{x("Searches/mo", "بحث/شهر")}</th><th>{x("How hard", "الصعوبة")}</th><th>{x("Wants to", "الهدف")}</th><th></th></tr></thead>
-          <tbody>{open.items.map((i) => <tr key={i.keyword} className="border-t border-[var(--border)]"><td>{i.keyword}{i.is_demo && <span className="ms-1 rounded border border-amber-400 px-1 text-xs">{x("Sample data", "بيانات تجريبية")}</span>}</td><td>{n(i.volume, l)}</td><td>{n(i.kd, l)}</td><td>{intentLabel(i.intent, l)}</td><td>{canWrite && <button className="btn btn-ghost !px-2 !py-0.5 text-xs" onClick={() => removeKw(i.keyword)}>{x("Remove", "أزل")}</button>}</td></tr>)}</tbody></table>
+          <tbody>{open.items.map((i) => <tr key={i.keyword} className="border-t border-[var(--border)]"><td>{i.keyword}{i.is_demo && <span className="ms-1 rounded border border-[var(--amber)] px-1 text-xs">{x("Sample data", "بيانات تجريبية")}</span>}</td><td>{n(i.volume, l)}</td><td>{n(i.kd, l)}</td><td>{intentLabel(i.intent, l)}</td><td>{canWrite && <button className="btn btn-ghost !px-2 !py-0.5 text-xs" onClick={() => removeKw(i.keyword)}>{x("Remove", "أزل")}</button>}</td></tr>)}</tbody></table>
         {open.items.length === 0 && <p className="text-sm text-[var(--muted)]">{x("This list is empty.", "هذه القائمة فارغة.")}</p>}</div>}
     </div>
   );

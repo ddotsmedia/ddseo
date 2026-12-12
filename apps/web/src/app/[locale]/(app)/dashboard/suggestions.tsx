@@ -30,7 +30,7 @@ export function Suggestions({ org, project, items, ar }: { org: string; project:
           </li>
         ))}
       </ol>
-      {err && <p role="alert" className="mt-2 text-sm text-red-600">{ar ? "تعذّر إنشاء الإجراء. حاول مرة أخرى." : "Could not create the action. Please try again."}</p>}
+      {err && <p role="alert" className="mt-2 text-sm text-[var(--danger)]">{ar ? "تعذّر إنشاء الإجراء. حاول مرة أخرى." : "Could not create the action. Please try again."}</p>}
     </div>
   );
 }

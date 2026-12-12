@@ -13,7 +13,7 @@ export default async function AgencyIssuesPage({ params }: { params: Promise<{ l
   return (
     <section className="grid max-w-4xl gap-4">
       <PageHeader title={x("Cross-client issues", "مشكلات مشتركة بين العملاء")} sub={x("The same problem on several client sites, with one shared fix guide. Pick the clients and create an action in each of their workspaces.", "المشكلة نفسها في عدة مواقع عملاء مع دليل إصلاح واحد. اختر العملاء وأنشئ إجراءً في مساحة كل منهم.")} />
-      {res?.ok ? <AgencyIssues org={org!} locale={locale} data={res.data} canWrite /> : <p role="alert" className="text-red-600">{x("Cross-client issues could not be loaded.", "تعذر تحميل المشكلات المشتركة.")}</p>}
+      {res?.ok ? <AgencyIssues org={org!} locale={locale} data={res.data} canWrite /> : <p role="alert" className="text-[var(--danger)]">{x("Cross-client issues could not be loaded.", "تعذر تحميل المشكلات المشتركة.")}</p>}
     </section>
   );
 }

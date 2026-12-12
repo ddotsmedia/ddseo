@@ -13,7 +13,7 @@ export default async function Monitor({ params }: { params: Promise<{ locale: st
   return (
     <section className="grid max-w-4xl gap-4">
       <PageHeader title={x("Site monitor and uptime", "مراقبة الموقع والتوفّر")} sub={x("Get told when something important on your own site changes or goes down.", "اعرف عندما يتغيّر شيء مهم في موقعك أو يتوقف.")} />
-      {res.ok ? <MonitorPanel org={org} project={project} locale={locale} data={res.data} /> : <p role="alert" className="text-red-600">{x("The monitor could not be loaded. Try again shortly.", "تعذر تحميل المراقبة. حاول مجددًا بعد قليل.")}</p>}
+      {res.ok ? <MonitorPanel org={org} project={project} locale={locale} data={res.data} /> : <p role="alert" className="text-[var(--danger)]">{x("The monitor could not be loaded. Try again shortly.", "تعذر تحميل المراقبة. حاول مجددًا بعد قليل.")}</p>}
     </section>
   );
 }

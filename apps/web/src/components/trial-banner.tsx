@@ -11,7 +11,7 @@ export function TrialBanner({ trial, labels, href }: { trial: TrialView; labels:
     </div>
   );
   return (
-    <div className={`flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border)] px-4 py-1.5 text-xs md:px-6 ${trial.cta ? "bg-amber-50 dark:bg-amber-950" : "bg-[var(--surface)]"}`} data-testid="trial-banner" data-state="active" data-day={trial.day} role="note">
+    <div className={`flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border)] px-4 py-1.5 text-xs md:px-6 ${trial.cta ? "bg-[var(--warn-bg)] dark:bg-amber-950" : "bg-[var(--surface)]"}`} data-testid="trial-banner" data-state="active" data-day={trial.day} role="note">
       <span>{labels.daysLeft}</span>
       {trial.cta && <Link href={href} className="font-medium text-[var(--accent)] underline" data-testid="trial-cta">{labels.cta}</Link>}
     </div>

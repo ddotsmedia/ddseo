@@ -36,7 +36,7 @@ export default function FreeAiCheck() {
         <button type="submit" disabled={busy} className="btn">{busy ? "…" : t2({ en: "Check", ar: "افحص" }, locale)}</button>
       </form>
       <ul className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-[var(--muted)]" data-testid="trust-ticks">{TRUST_TICKS.map((x) => <li key={x.en}>✓ {t2(x, locale)}</li>)}</ul>
-      {err && <p role="alert" className="mt-3 text-sm text-red-600">{err}</p>}
+      {err && <p role="alert" className="mt-3 text-sm text-[var(--danger)]">{err}</p>}
       {r && (
         <section className="mt-8 grid gap-5" data-testid="aicheck-result">
           <h2 className="text-xl font-semibold">{r.host}</h2>

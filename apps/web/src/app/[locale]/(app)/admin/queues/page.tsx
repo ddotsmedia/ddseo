@@ -19,7 +19,7 @@ export default async function Queues({ params }: { params: Promise<{ locale: str
       <div className="grid gap-3 md:grid-cols-2">
         {r.data.queues.map((q) => (
           <div key={q.name} className="card">
-            <div className="flex items-center justify-between"><h2 className="font-mono text-sm font-medium">{q.name}</h2>{q.paused && <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs text-amber-800">{t("Paused", "متوقفة")}</span>}</div>
+            <div className="flex items-center justify-between"><h2 className="font-mono text-sm font-medium">{q.name}</h2>{q.paused && <span className="rounded-full bg-[var(--warn-bg)] px-2 py-0.5 text-xs text-[var(--warn)]">{t("Paused", "متوقفة")}</span>}</div>
             {q.waiting === undefined ? <p className="mt-2 text-sm text-[var(--muted)]">{t("Not reachable.", "غير متاح.")}</p> : (
               <dl className="mt-2 grid grid-cols-5 gap-2 text-center text-sm">{([["waiting", t("Waiting", "منتظرة")], ["active", t("Active", "نشطة")], ["delayed", t("Delayed", "مؤجلة")], ["failed", t("Failed", "فاشلة")], ["completed", t("Done", "منجزة")]] as const).map(([k, l]) => <div key={k}><dt className="text-xs text-[var(--muted)]">{l}</dt><dd className="text-lg font-semibold">{q[k]}</dd></div>)}</dl>
             )}

@@ -12,13 +12,13 @@ export default async function Reputation({ params }: { params: Promise<{ locale:
   const { org, project } = await resolveCtx();
   if (!org || !project) return <p className="text-[var(--muted)]">{T("No project yet.", "لا يوجد مشروع بعد.")}</p>;
   const [rep, men] = await Promise.all([apiGet<Rep>(`/api/projects/${project}/reputation`, org), apiGet<Men>(`/api/projects/${project}/mentions`, org)]);
-  if (!rep.ok || !men.ok) return <p role="alert" className="text-red-600">{T("This is not available right now. Please try again later.", "الخدمة غير متاحة الآن. حاول لاحقًا.")}</p>;
+  if (!rep.ok || !men.ok) return <p role="alert" className="text-[var(--danger)]">{T("This is not available right now. Please try again later.", "الخدمة غير متاحة الآن. حاول لاحقًا.")}</p>;
   const r = rep.data, m = men.data;
   const pct = (v: number | null) => (v === null ? "—" : `${Math.round(v * 100)}%`);
   return (
     <section className="grid gap-4">
       <h1 className="text-2xl font-semibold">{T("Reputation", "السمعة")}</h1>
-      {r.mentionSentiment.alert && <p role="alert" className="rounded border border-red-300 bg-red-50 px-3 py-2 text-sm text-red-900">{T(`Negative mentions are ${pct(r.mentionSentiment.recentShare)} of the last 30 days, up from your own ${pct(r.mentionSentiment.baselineShare)} before. Estimated from provider sentiment.`, `الإشارات السلبية ${pct(r.mentionSentiment.recentShare)} في آخر 30 يومًا، مقابل ${pct(r.mentionSentiment.baselineShare)} سابقًا لديك. تقدير من نموذج المزوّد.`)}</p>}
+      {r.mentionSentiment.alert && <p role="alert" className="rounded border border-[var(--danger)] bg-[var(--danger-bg)] px-3 py-2 text-sm text-[var(--danger)]">{T(`Negative mentions are ${pct(r.mentionSentiment.recentShare)} of the last 30 days, up from your own ${pct(r.mentionSentiment.baselineShare)} before. Estimated from provider sentiment.`, `الإشارات السلبية ${pct(r.mentionSentiment.recentShare)} في آخر 30 يومًا، مقابل ${pct(r.mentionSentiment.baselineShare)} سابقًا لديك. تقدير من نموذج المزوّد.`)}</p>}
       <div className="card"><h2 className="mb-1 font-medium">{T("Brand mentions (estimate)", "إشارات العلامة (تقدير)")}</h2>
         <ApiForm org={org} project={project} path="/api/projects/{project}/mentions/refresh" fields={[]} button={T("Find mentions", "ابحث عن الإشارات")} ok={T("Updated.", "تم التحديث.")} disabledReason={m.available ? undefined : T("Not set up yet: needs a DataForSEO account.", "غير مفعّل بعد: يحتاج حساب DataForSEO.")} />
         {m.mentions === null ? <p className="mt-2 text-sm text-[var(--muted)]">{T("No data yet.", "لا بيانات بعد.")}</p> : <div className="mt-2 text-sm"><p>{m.mentions.total} {T("pages mention you", "صفحة تذكرك")} · {T("without a link", "بلا رابط")}: <b>{m.mentions.unlinked}</b> · {T("link status unknown", "حالة الرابط غير معروفة")}: {m.mentions.linkStatusUnknown} · {Object.entries(m.mentions.sentiment).map(([k, v]) => `${k}: ${v}`).join(" · ")}</p>

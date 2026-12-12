@@ -15,7 +15,7 @@ export default async function RedirectsPage({ params }: { params: Promise<{ loca
   return (
     <section className="grid max-w-4xl gap-4">
       <PageHeader title={x("Redirect and 404 cleanup", "تنظيف التحويلات و404")} sub={x("Broken pages and redirect chains turned into one-hop 301 rules for nginx, Apache, Cloudflare, Vercel, Netlify and WordPress.", "الصفحات المعطلة وسلاسل التحويل تتحول إلى قواعد 301 بقفزة واحدة لـ nginx وApache وCloudflare وVercel وNetlify وWordPress.")} />
-      {org && project && res?.ok ? <RedirectCleanup org={org} project={project} locale={locale} batches={res.data} canWrite={role !== undefined && role !== "client_viewer"} /> : <p role="alert" className="text-red-600">{x("Redirect batch could not be loaded.", "تعذر تحميل دفعة التحويلات.")}</p>}
+      {org && project && res?.ok ? <RedirectCleanup org={org} project={project} locale={locale} batches={res.data} canWrite={role !== undefined && role !== "client_viewer"} /> : <p role="alert" className="text-[var(--danger)]">{x("Redirect batch could not be loaded.", "تعذر تحميل دفعة التحويلات.")}</p>}
     </section>
   );
 }

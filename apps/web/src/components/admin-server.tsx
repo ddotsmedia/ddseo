@@ -37,7 +37,7 @@ export function Stat({ label, value, hint, tip }: { label: string; value: ReactN
 }
 
 /** Accessible SVG bar chart: one bar per day, title + text summary for screen readers. */
-export function BarChart({ title, data, color = "#1d4ed8", caption, tip }: { title: string; data: { day: string; n: number }[]; color?: string; caption?: string; tip?: string }) {
+export function BarChart({ title, data, color = "var(--chart-2)", caption, tip }: { title: string; data: { day: string; n: number }[]; color?: string; caption?: string; tip?: string }) {
   const max = Math.max(1, ...data.map((d) => d.n)), w = 600, h = 120, bw = w / data.length;
   const total = data.reduce((s, d) => s + d.n, 0);
   return (
@@ -54,7 +54,7 @@ export function BarChart({ title, data, color = "#1d4ed8", caption, tip }: { tit
   );
 }
 
-const PALETTE = ["#10b981", "#0e5e55", "#7fd6b5", "#ba7517", "#1d4ed8", "#be123c"];
+const PALETTE = ["var(--chart-1)", "var(--chart-2)", "var(--chart-3)", "var(--chart-4)", "var(--accent)", "var(--danger)"];
 /** Stacked daily spend per provider (USD). */
 export function SpendChart({ title, data, empty }: { title: string; data: { day: string; byProvider: Record<string, number> }[]; empty: string }) {
   const providers = [...new Set(data.flatMap((d) => Object.keys(d.byProvider)))];

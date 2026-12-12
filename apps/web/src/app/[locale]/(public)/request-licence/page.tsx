@@ -63,7 +63,7 @@ export default function RequestLicence() {
               <label className="grid gap-1 text-sm">{t2({ en: "Phone or WhatsApp", ar: "الهاتف أو واتساب" }, locale)}<input name="phone" value={phone} onChange={(e) => setPhone(e.target.value)} className="input" autoComplete="tel" inputMode="tel" dir="ltr" /></label>
               <label className="grid gap-1 text-sm">{t2({ en: "What will you use DDSEO for?", ar: "ما استخدامك لـ DDSEO؟" }, locale)}<textarea name="note" value={note} onChange={(e) => setNote(e.target.value)} maxLength={500} className="input" rows={3} /></label>
               <button type="submit" disabled={more === "saving" || !(company || phone || note)} className="btn btn-ghost justify-center">{t2({ en: "Save details", ar: "حفظ البيانات" }, locale)}</button>
-              {err && <p role="alert" className="text-sm text-red-600">{err}</p>}
+              {err && <p role="alert" className="text-sm text-[var(--danger)]">{err}</p>}
             </form>
           )}
         </div>
@@ -73,7 +73,7 @@ export default function RequestLicence() {
           <label className="grid gap-1 text-sm">{t2({ en: "Your website", ar: "موقعك" }, locale)}<input name="site" value={site} onChange={(e) => setSite(e.target.value)} className="input" autoComplete="url" inputMode="url" placeholder="example.com" dir="ltr" /></label>
           {SITE_KEY && <div ref={box} />}
           <button type="submit" disabled={busy} className="btn justify-center">{t2({ en: "Send confirmation email", ar: "أرسل رسالة التأكيد" }, locale)}</button>
-          {err && <p role="alert" className="text-sm text-red-600">{err}</p>}
+          {err && <p role="alert" className="text-sm text-[var(--danger)]">{err}</p>}
           <p className="text-xs text-[var(--muted)]">{t2({ en: "No sign-up needed to ask. Already using the free plan? Sign in and enter the key under Settings, then Plan.", ar: "لا حاجة للتسجيل للطلب. تستخدم الخطة المجانية؟ سجّل الدخول وأدخل المفتاح في الإعدادات ثم الخطة." }, locale)}</p>
         </form>
       )}

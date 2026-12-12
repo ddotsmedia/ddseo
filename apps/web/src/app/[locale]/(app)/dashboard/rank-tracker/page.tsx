@@ -13,7 +13,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const f = { tag: sp.tag || undefined, set: sp.set || undefined, device: sp.device || undefined, engine: sp.engine || undefined };
   const qs = new URLSearchParams(Object.entries(f).filter(([, v]) => v) as [string, string][]).toString();
   const [data, orgs] = await Promise.all([apiGet<Tracker>(`/api/projects/${project}/rank-tracker${qs ? `?${qs}` : ""}`, org), getOrgs()]);
-  if (!data.ok) return <p role="alert" className="text-red-600">{x("This is not available right now. Please try again later.", "هذه الخدمة غير متاحة الآن. حاول لاحقًا.")}</p>;
+  if (!data.ok) return <p role="alert" className="text-[var(--danger)]">{x("This is not available right now. Please try again later.", "هذه الخدمة غير متاحة الآن. حاول لاحقًا.")}</p>;
   const canWrite = orgs.ok && ["owner", "admin", "analyst"].includes(orgs.data.find((o) => o.id === org)?.role ?? "");
   return (
     <section className="grid max-w-6xl gap-4" data-testid="rank-tracker-page">

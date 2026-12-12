@@ -34,7 +34,7 @@ export function CrawlButton({ org, project, activeRun, activeStatus, disabledRea
       <button className="btn" disabled={!!run || !!disabledReason} title={disabledReason} onClick={start}>{t("runCrawl")}</button>
       {disabledReason && <span className="max-w-xs text-xs text-[var(--muted)]">{disabledReason}</span>}
       {run && <span role="status" data-testid="crawl-status" className="text-sm text-[var(--muted)]">{t("crawling", { status: status ?? "queued" })}</span>}
-      {failed && <span role="alert" className="text-sm text-red-600">{t("crawlFailed")}</span>}
+      {failed && <span role="alert" className="text-sm text-[var(--danger)]">{t("crawlFailed")}</span>}
     </div>
   );
 }

@@ -47,7 +47,7 @@ function Form({ kind }: { kind: "email" | "password" }) {
         <input name="current" type="password" required autoComplete="current-password" className={cls} />
       </label>
       <button type="submit" disabled={pending} className="btn justify-center">{t("save")}</button>
-      {msg && <p role={msg.ok ? "status" : "alert"} className={`text-sm ${msg.ok ? "text-green-600" : "text-red-600"}`}>{msg.text}</p>}
+      {msg && <p role={msg.ok ? "status" : "alert"} className={`text-sm ${msg.ok ? "text-[var(--accent)]" : "text-[var(--danger)]"}`}>{msg.text}</p>}
     </form>
   );
 }
