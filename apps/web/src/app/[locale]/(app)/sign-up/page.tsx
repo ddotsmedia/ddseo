@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { post } from "@/lib/client";
 import { lp } from "@/lib/paths";
+import { shouldShowOnboarding } from "@/lib/onboarding-gate";
 import { SignedInRedirect } from "@/components/signed-in-redirect";
 
 /** Free account: no card, no licence key. Sign-up creates the account and its free workspace, then onboarding starts. */
@@ -28,7 +29,7 @@ export default function SignUp() {
       const nx = nextPath();
       if (nx) { window.location.href = nx; return; }   // an invitation link: join that workspace instead of creating a free one first
       const w = await post("/api/account/workspace", "");
-      window.location.href = `${lp(locale)}/dashboard${w.ok ? "/onboarding" : ""}`;
+      window.location.href = `${lp(locale)}/dashboard${w.ok && shouldShowOnboarding({ projects: 0 }, window.location.host) ? "/onboarding" : ""}`;
     } catch { setError(t("failed")); setPending(false); }
   }
 

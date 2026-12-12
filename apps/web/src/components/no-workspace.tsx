@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import { post } from "@/lib/client";
 import { lp } from "@/lib/paths";
+import { shouldShowOnboarding } from "@/lib/onboarding-gate";
 
 /** Account without a workspace: the free workspace is created automatically (nobody is asked for a licence key), then the app opens. */
 export function AutoWorkspace({ locale }: { locale: string }) {
@@ -13,7 +14,7 @@ export function AutoWorkspace({ locale }: { locale: string }) {
   async function create() {
     setBusy(true); setFailed(false);
     const r = await post("/api/account/workspace", "");
-    if (r.ok) window.location.href = `${lp(locale)}/dashboard/onboarding`; else { setFailed(true); setBusy(false); }
+    if (r.ok) window.location.href = `${lp(locale)}/dashboard${shouldShowOnboarding({ projects: 0 }, window.location.host) ? "/onboarding" : ""}`; else { setFailed(true); setBusy(false); }
   }
   useEffect(() => { if (!started.current) { started.current = true; void create(); } }, []);   // eslint-disable-line react-hooks/exhaustive-deps
   return (

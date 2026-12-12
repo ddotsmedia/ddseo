@@ -16,6 +16,8 @@ import { getMode } from "@/lib/mode";
 import { WorkflowHome } from "@/components/workflow-home";
 import { WhiteLabelButton } from "@/components/p1-misc";
 import { lp, appPath } from "@/lib/paths";
+import { headers } from "next/headers";
+import { isAdminHost, shouldShowOnboarding } from "@/lib/onboarding-gate";
 
 type Q3 = { citedByAi: { citationRate: number | null; answers: number | null }; contentMatchesIntent: { ctaMissingPages: number | null; contactRouteMissingPages: number | null; bofuGaps: number | null }; proofWeShow: { pages: number | null; data: number | null; examples: number | null; authors: number | null } };
 
@@ -43,13 +45,21 @@ export default async function Overview({ params }: { params: Promise<{ locale: s
   const mode = await getMode();
   const expert = mode === "expert";
   const et = await getTranslations("easy");
-  if (org && !project) redirect(`${lp(locale)}/dashboard/onboarding`);   // three short questions replace the empty start screen
+  let ownerWs = false;
+  if (org && !project) {
+    // Owner workspace, admin host and zero projects never go to the wizard (lib/onboarding-gate.ts). Unknown owner status counts as owner: no redirect.
+    const plan = await apiGet<{ ownerWorkspace?: boolean }>("/api/plan", org);
+    ownerWs = !plan.ok || plan.data.ownerWorkspace === true;
+    const h = (await headers()).get("x-forwarded-host") ?? (await headers()).get("host");
+    if (isAdminHost(h, process.env.ADMIN_HOST)) redirect(`${lp(locale)}/admin`);
+    if (shouldShowOnboarding({ ownerWorkspace: ownerWs, projects: 0 }, h, process.env.ADMIN_HOST)) redirect(`${lp(locale)}/dashboard/onboarding`);   // three short questions replace the empty start screen
+  }
   if (!org || !project) return (
     <section className="card max-w-xl text-center" data-testid="no-project">
       <h1 className="text-2xl">{t("title")}</h1>
       <p className="mt-2 text-[var(--muted)]">{t("body")}</p>
       <p className="mt-1 text-sm text-[var(--muted)]">{t("createHint")}</p>
-      <Link href={`${lp(locale)}/dashboard/projects`} className="btn mt-4">{t("createFirst")}</Link>
+      <Link href={`${lp(locale)}/dashboard/projects`} className="btn mt-4">{t(ownerWs ? "addFirstProject" : "createFirst")}</Link>
     </section>
   );
   const ot = await getTranslations("checklist");

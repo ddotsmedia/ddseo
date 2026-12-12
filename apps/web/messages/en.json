@@ -57,6 +57,7 @@
     "viewAll": "View all",
     "sampleNote": "Counts are observed from the crawl; no composite score is shown.",
     "createFirst": "Create your first project",
+    "addFirstProject": "Add your first project",
     "createHint": "Add your website and DDSEO will start the first crawl.",
     "crawlStarted": "Crawl started. We will tell you when it is done.",
     "crawlDone": "Check finished. Your results are updated."
@@ -557,6 +558,7 @@
     "reportsTitle": "No reports yet",
     "reportsBody": "Create a monthly report to share with your team or clients, then save it as PDF.",
     "reportsCta": "Create a monthly report",
+    "printPdf": "Save as PDF",
     "actionsTitle": "No actions yet",
     "actionsBody": "Turn a finding into an action with an owner and a due date, and track it here.",
     "actionsCta": "Open site health"
@@ -790,6 +792,7 @@
     "verifySent": "Verification email sent. Check your inbox.",
     "verifyDevLink": "Open the verification link (test mode)",
     "verifyFailed": "Could not send the email. Try again shortly.",
+    "dismissNotice": "Hide",
     "label": {
       "projects": "projects",
       "crawledPagesPerMonth": "audited pages",
